@@ -17,8 +17,28 @@ object Pistes {
         val t = "${p.Title ?: ""} ${p.DisplayTitle ?: ""}"
         tag.findAll(t).map { it.groupValues[1].lowercase(Locale.ROOT) }.firstOrNull { it.substringBefore('-') !in pasLangue }?.let { return it }
         prefixe.find(p.Title ?: "")?.groupValues?.get(1)?.lowercase(Locale.ROOT)?.takeIf { it.substringBefore('-') !in pasLangue }?.let { return it }
+        // langue écrite en toutes lettres dans le nom de la piste (« Français VFF DTS-HD MA 7.1 ») : plus fiable
+        // que l'étiquette du fichier, parfois fausse (Divergente 3 : toutes les pistes étiquetées « div »)
+        val nom = (p.Title ?: "").lowercase(Locale.ROOT)
+        motsLangue.firstOrNull { (re, _) -> re.containsMatchIn(nom) }?.let { return it.second }
         return (p.Language ?: "").lowercase(Locale.ROOT)
     }
+
+    private val motsLangue: List<Pair<Regex, String>> = listOf(
+        "\\b(vfq|qu[ée]b[ée]cois|canadien)" to "fr-ca",
+        "\\b(fran[çc]ais|french|truefrench|vff|vfi|vf2?)\\b" to "fr",
+        "\\b(anglais|english)\\b" to "en",
+        "\\b(allemand|german|deutsch)\\b" to "de",
+        "\\b(espagnol|spanish|espa[ñn]ol|castellano|castillan)\\b" to "es",
+        "\\b(italien|italian|italiano)\\b" to "it",
+        "\\b(japonais|japanese)\\b" to "ja",
+        "\\b(portugais|portuguese|portugu[êe]s)\\b" to "pt",
+        "\\b(n[ée]erlandais|dutch|flamand)\\b" to "nl",
+        "\\b(russe|russian)\\b" to "ru",
+        "\\b(chinois|chinese|mandarin|cantonais|cantonese)\\b" to "zh",
+        "\\b(cor[ée]en|korean)\\b" to "ko",
+        "\\b(arabe|arabic)\\b" to "ar",
+    ).map { (motif, code) -> Regex(motif) to code }
     fun estFr(p: Piste) = Regex("^(fr|fre|fra)(-|$)").containsMatchIn(code(p))
     fun vfq(p: Piste) = Regex("^(fr|fre|fra)-ca$").matches(code(p)) || Regex("\\bVFQ\\b|qu[ée]b", RegexOption.IGNORE_CASE).containsMatchIn(p.Title ?: "")
     private fun titre(p: Piste) = "${p.Title ?: ""} ${p.DisplayTitle ?: ""}"
