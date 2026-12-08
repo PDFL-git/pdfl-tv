@@ -336,7 +336,12 @@ object BandeAnnonce {
                         }
                     }
                     val img = Image.makeRaster(info, octets, larg * 4)
-                    if (g == generation) { publier(img); numero.intValue++; if (!affichee.value) affichee.value = true } else img.close()
+                    if (g == generation) {
+                        publier(img)
+                        // états de l'écran changés sur le fil de l'écran (depuis le fil de mpv, l'affichage pouvait ne plus
+                        // suivre après être sorti puis revenu sur l'accueil)
+                        javax.swing.SwingUtilities.invokeLater { if (g == generation) { numero.intValue++; if (!affichee.value) affichee.value = true } }
+                    } else img.close()
                     rendus++
                 }
             }
@@ -362,8 +367,9 @@ fun BoxScope.BandeAnnonceFond(yt: String?, delai: Long = 2500, coinSon: Modifier
     val visible = demarree && BandeAnnonce.affichee.value && BandeAnnonce.enCours.value == yt
     val opacite by animateFloatAsState(if (visible) 1f else 0f, tween(900), label = "ba")
     if (opacite > 0f) {
+        val n = BandeAnnonce.numero.intValue   // lu ici : le dessin est forcément refait à chaque nouvelle image
         Canvas(Modifier.fillMaxSize().clipToBounds().alpha(opacite)) {
-            BandeAnnonce.numero.intValue      // lu ici : seul le dessin est refait à chaque image
+            if (n < 0) return@Canvas
             val (bh, bb) = BandeAnnonce.bandes
             BandeAnnonce.dessiner { im ->
                 // sans les bandes noires, puis remplir la zone en gardant les proportions (comme ContentScale.Crop, calé en haut)
