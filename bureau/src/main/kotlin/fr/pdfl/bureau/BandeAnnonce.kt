@@ -322,6 +322,9 @@ object BandeAnnonce {
                     dernierRendu = System.currentTimeMillis()
                     l.mpv_render_context_render(c, rendu)
                     tampon.read(0, octets, 0, octets.size)
+                    // octet de transparence laissé à 0 par mpv : mis à 255, sinon la carte graphique mélange la vidéo
+                    // avec l'image de fond (le réglage « opaque » seul ne suffit pas)
+                    var i = 3; while (i < octets.size) { octets[i] = -1; i += 4 }
                     // bandes noires (film en 2.39 dans une vidéo 16/9) : cherchées de temps en temps, on garde les plus fines
                     // trouvées (une scène sombre en donne de trop grandes ; une image toute noire est ignorée)
                     if (rendus % 12 == 0) {

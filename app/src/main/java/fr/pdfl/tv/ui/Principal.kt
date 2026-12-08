@@ -259,8 +259,13 @@ fun LigneMeta(note: Int?, annee: Int?, age: String, longueur: String, genres: Li
 private fun NotesPubliques(n: Notes, taille: androidx.compose.ui.unit.TextUnit) {
     n.imdb?.let {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text("IMDb", color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.Black,
-                modifier = Modifier.background(Color(0xFFF5C518), RoundedCornerShape(3.dp)).padding(horizontal = 4.dp))
+            Box(Modifier.height(17.dp).background(Color(0xFFF5C518), RoundedCornerShape(3.dp)).padding(horizontal = 5.dp),
+                contentAlignment = Alignment.Center) {
+                Text("IMDb", color = Color.Black, maxLines = 1, softWrap = false, style = androidx.compose.ui.text.TextStyle(
+                    fontSize = 11.sp, fontWeight = FontWeight.Black,
+                    lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+                        androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None)))
+            }
             Text(String.format(java.util.Locale.FRANCE, "%.1f", it), color = Color.White, fontSize = taille, fontWeight = FontWeight.Bold)
         }
     }
