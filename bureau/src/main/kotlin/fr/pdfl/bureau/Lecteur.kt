@@ -86,6 +86,8 @@ object Lecteur {
     fun avancer(s: Int) = cmd("seek", s.toString(), "relative+exact")
     fun allerA(s: Double) = cmd("seek", "%.2f".format(java.util.Locale.ROOT, s), "absolute")
     fun volume(v: Float) { val x = v.coerceIn(0f, 130f); EtatLecture.volume.floatValue = x; prop("volume", x.toInt().toString()); if (x > 0) muet(false) }
+    /** Commandes affichées : les sous-titres remontent au-dessus de la barre (comme Netflix) au lieu d'être assombris. */
+    fun remonterSousTitres(oui: Boolean) = prop("sub-pos", if (oui) "84" else "100")
     fun muet(m: Boolean) { EtatLecture.muet.value = m; prop("mute", if (m) "yes" else "no") }
     fun episodeSuivant() = cmd("seek", "100", "absolute-percent")
 

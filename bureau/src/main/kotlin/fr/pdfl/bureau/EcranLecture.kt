@@ -245,10 +245,11 @@ private fun Commandes() {
             },
     ) {
         if (e.attente.value) CircularProgressIndicator(color = Couleurs.rouge, strokeWidth = 5.dp, modifier = Modifier.align(Alignment.Center).size(64.dp))
+        LaunchedEffect(visibles) { Lecteur.remonterSousTitres(visibles) }
         AnimatedVisibility(visibles, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxWidth().height(140.dp).align(Alignment.TopStart).background(Brush.verticalGradient(listOf(Color(0xB3000000), Color.Transparent))))
-                Box(Modifier.fillMaxWidth().height(220.dp).align(Alignment.BottomStart).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xD9000000)))))
+                Box(Modifier.fillMaxWidth().height(170.dp).align(Alignment.BottomStart).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000)))))
                 // haut : retour
                 Row(Modifier.padding(24.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconeBouton(Icons.AutoMirrored.Filled.ArrowBack, "Retour", 40) { Lecteur.arreter() }
