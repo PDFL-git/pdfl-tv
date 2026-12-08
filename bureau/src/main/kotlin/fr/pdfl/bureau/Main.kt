@@ -55,8 +55,28 @@ object App {
     val version: Int by lazy { System.getProperty("jpackage.app-version")?.substringAfterLast('.')?.toIntOrNull() ?: 0 }
 }
 
+/** Journal de l'appli : %LOCALAPPDATA%\PDFL\journal-pdfl.txt (pour comprendre un plantage). */
+object Journal {
+    private val fichier: File? = runCatching {
+        File(System.getenv("LOCALAPPDATA") ?: System.getProperty("user.home"), "PDFL").apply { mkdirs() }.resolve("journal-pdfl.txt")
+    }.getOrNull()
+    fun ecrire(t: String) {
+        runCatching { fichier?.appendText("${java.time.LocalDateTime.now().withNano(0)}  $t\n") }
+    }
+    fun erreur(t: String, e: Throwable) = ecrire(t + " : " + e.stackTraceToString())
+}
+
 fun main() {
     System.setProperty("jna.encoding", "UTF-8")
+    Journal.ecrire("démarrage PDFL ${System.getProperty("jpackage.app-version") ?: "dev"}, Java ${System.getProperty("java.version")}, ${System.getProperty("os.name")}")
+    Thread.setDefaultUncaughtExceptionHandler { t, e -> Journal.erreur("plantage (${t.name})", e) }
+    try { lancerFenetre() } catch (e: Throwable) {
+        Journal.erreur("plantage au démarrage", e)
+        runCatching { javax.swing.JOptionPane.showMessageDialog(null, "PDFL n'a pas pu démarrer :\n${e.message}\n\nDétails dans %LOCALAPPDATA%\\PDFL\\journal-pdfl.txt", "PDFL", javax.swing.JOptionPane.ERROR_MESSAGE) }
+    }
+}
+
+private fun lancerFenetre() {
     application {
         val etat = rememberWindowState(placement = WindowPlacement.Maximized, size = DpSize(1600.dp, 900.dp))
         val icone = androidx.compose.runtime.remember { runCatching { BitmapPainter(org.jetbrains.skia.Image.makeFromEncoded(File(App.ressources, "icone.png").readBytes()).toComposeImageBitmap()) }.getOrNull() }

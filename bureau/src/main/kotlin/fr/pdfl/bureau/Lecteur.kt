@@ -62,7 +62,7 @@ object Lecteur {
         if (poignee != null) { App.message.value = "Une lecture est déjà en cours."; return }
         thread(name = "pdfl-lecteur", isDaemon = true) {
             runCatching { jouer(ids, version, audio, sous, debut) }
-                .onFailure { App.message.value = "Lecture impossible : ${it.message ?: it.javaClass.simpleName}" }
+                .onFailure { Journal.erreur("lecture", it); App.message.value = "Lecture impossible : ${it.message ?: it.javaClass.simpleName}" }
             poignee = null
             App.retourLecture.value++
         }
