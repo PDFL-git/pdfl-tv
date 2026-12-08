@@ -70,6 +70,8 @@ object BandeAnnonce {
         fun mpv_render_context_free(ctx: Pointer)
         fun mpv_render_context_set_update_callback(ctx: Pointer, cb: Rappel?, donnee: Pointer?)
         fun mpv_request_log_messages(h: Pointer, niveau: String): Int
+        fun mpv_get_property_string(h: Pointer, nom: String): Pointer?
+        fun mpv_free(p: Pointer)
     }
     /** Appelé par mpv quand une nouvelle image est prête. */
     fun interface Rappel : com.sun.jna.Callback { fun invoke(donnee: Pointer?) }
@@ -182,6 +184,13 @@ object BandeAnnonce {
         }
     }
 
+    /** Télécharge la bande-annonce à l'avance (en arrière-plan), pour qu'elle démarre tout de suite ensuite. */
+    private val prechargements = java.util.concurrent.Executors.newFixedThreadPool(2) { r -> Thread(r, "pdfl-ba-avance").apply { isDaemon = true } }
+    fun precharger(yt: String?) {
+        if (yt == null || !Reglages.bandesAnnonces.value || fichiersDe(yt).isNotEmpty()) return
+        prechargements.execute { runCatching { fichiers(yt) } }
+    }
+
     /** Lance la bande-annonce (remplace celle en cours). */
     fun lire(yt: String) {
         if (enCours.value == yt) return
@@ -229,6 +238,8 @@ object BandeAnnonce {
             l.mpv_request_log_messages(h, "warn")
             var dernierRendu = System.currentTimeMillis()
             if (g == generation) proprietes = { n, v -> runCatching { l.mpv_set_property_string(h, n, v) } }
+            // son dans un fichier à part (YouTube sépare image et son) : donné avant l'ouverture
+            if (urls.size > 1) l.mpv_set_property_string(h, "audio-files", urls[1])
             l.mpv_command(h, StringArray(arrayOf("loadfile", urls[0], "replace"), "UTF-8"))
             val larg = 1920; val haut = 1080
             val taille = Memory(8).apply { setInt(0, larg); setInt(4, haut) }
@@ -246,9 +257,11 @@ object BandeAnnonce {
                 when (ev.getInt(0)) {
                     1 -> break                                           // arrêt
                     2 -> runCatching { val m = ev.getPointer(16); Journal.ecrire("bande-annonce mpv [${m.getPointer(0).getString(0)}] ${m.getPointer(16).getString(0).trim()}") }
-                    8 -> if (!audioAjoute && urls.size > 1) {            // fichier ouvert : on ajoute le son (flux séparé)
+                    8 -> if (!audioAjoute) {                             // fichier ouvert : piste son choisie ?
                         audioAjoute = true
-                        l.mpv_command(h, StringArray(arrayOf("audio-add", urls[1], "select"), "UTF-8"))
+                        val lire = { n: String -> l.mpv_get_property_string(h, n)?.let { x -> val v = x.getString(0, "UTF-8"); l.mpv_free(x); v } }
+                        if (lire("aid") == "no" && urls.size > 1) l.mpv_command(h, StringArray(arrayOf("audio-add", urls[1], "select"), "UTF-8"))
+                        Journal.ecrire("bande-annonce $yt : lecture (son ${lire("aid")}, coupé ${lire("mute")}, ${lire("current-ao") ?: "pas de sortie son"})")
                     }
                     7 -> { fini.intValue++; break }                      // fin de la bande-annonce
                 }
@@ -283,7 +296,7 @@ object BandeAnnonce {
 fun BoxScope.BandeAnnonceFond(yt: String?, delai: Long = 2500, coinSon: Modifier = Modifier.align(Alignment.BottomEnd).padding(end = 56.dp, bottom = 40.dp)) {
     if (yt == null || !Reglages.bandesAnnonces.value) return
     var demarree by remember(yt) { mutableStateOf(false) }
-    LaunchedEffect(yt) { delay(delai); demarree = true; BandeAnnonce.lire(yt) }
+    LaunchedEffect(yt) { BandeAnnonce.precharger(yt); delay(delai); demarree = true; BandeAnnonce.lire(yt) }
     DisposableEffect(yt) { onDispose { if (BandeAnnonce.enCours.value == yt) BandeAnnonce.arreter() } }
     val img = BandeAnnonce.image.value
     val visible = demarree && img != null && BandeAnnonce.enCours.value == yt
