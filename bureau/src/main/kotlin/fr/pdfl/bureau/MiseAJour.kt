@@ -69,7 +69,7 @@ object MiseAJourPc {
     }
 
     /** Télécharge l'installateur, le lance (installation par-dessus, sans droits administrateur) et ferme l'appli. */
-    suspend fun installer(n: NouveautePc, progression: (Float) -> Unit) = withContext(Dispatchers.IO) {
+    suspend fun installer(n: NouveautePc, progression: (Float) -> Unit): Nothing = withContext(Dispatchers.IO) {
         val fichier = File(System.getProperty("java.io.tmpdir"), "pdfl-pc-${n.numero}.msi")
         http.newCall(Request.Builder().url(n.url).header("User-Agent", "pdfl-pc").build()).execute().use { r ->
             if (!r.isSuccessful) throw Exception("téléchargement impossible (HTTP ${r.code})")
