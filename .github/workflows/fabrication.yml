@@ -3,6 +3,7 @@ name: Fabrication
 on:
   push:
     branches: [main]
+    paths: ["app/**", "commun/**", "build.gradle.kts", "settings.gradle.kts", "gradle.properties", "gradle/**", ".github/workflows/fabrication.yml"]
   workflow_dispatch:
 permissions:
   contents: write

@@ -45,6 +45,8 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true; buildConfig = true }
+    // code commun avec l'appli PC (modèles, règle des pistes, connexion au serveur)
+    sourceSets["main"].java.srcDir("../commun")
 }
 
 dependencies {

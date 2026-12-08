@@ -1,8 +1,10 @@
 package fr.pdfl.tv
 
 import android.content.Context
+import android.os.Build
 import fr.pdfl.tv.data.Bibliotheque
 import fr.pdfl.tv.data.Serveur
+import fr.pdfl.tv.data.Stockage
 
 /** Accès partagé au serveur (une seule connexion pour toute l'appli). */
 object App {
@@ -10,7 +12,12 @@ object App {
     lateinit var bib: Bibliotheque
     fun preparer(contexte: Context) {
         if (::serveur.isInitialized) return
-        serveur = Serveur(contexte.applicationContext)
+        val prefs = contexte.applicationContext.getSharedPreferences("pdfl", Context.MODE_PRIVATE)
+        val stockage = object : Stockage {
+            override fun lire(cle: String): String? = prefs.getString(cle, null)
+            override fun ecrire(cle: String, valeur: String) { prefs.edit().putString(cle, valeur).apply() }
+        }
+        serveur = Serveur(stockage, Build.MODEL ?: "Android TV")
         bib = Bibliotheque(serveur)
     }
 }

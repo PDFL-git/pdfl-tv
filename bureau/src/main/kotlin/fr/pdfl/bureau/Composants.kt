@@ -1,0 +1,224 @@
+package fr.pdfl.bureau
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import coil3.compose.AsyncImage
+import fr.pdfl.tv.data.Badge
+import fr.pdfl.tv.data.Vignette
+import kotlinx.coroutines.launch
+
+fun duree(minutes: Int?): String {
+    val m = minutes ?: 0
+    if (m <= 0) return ""
+    return if (m >= 60) "${m / 60} h ${"%02d".format(m % 60)} min" else "$m min"
+}
+
+fun couleur(hex: String): Color = runCatching { Color(java.awt.Color.decode(hex).rgb) }.getOrDefault(Couleurs.rouge)
+
+fun Modifier.main(): Modifier = this.pointerHoverIcon(PointerIcon.Hand)
+
+@Composable
+fun LigneBadges(liste: List<Badge>, modifier: Modifier = Modifier, petit: Boolean = false) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(if (petit) 4.dp else 6.dp)) {
+        liste.forEach { b ->
+            val rouge = b.k == "res"
+            Text(
+                b.t, fontSize = if (petit) 10.sp else 12.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                modifier = Modifier.clip(RoundedCornerShape(3.dp))
+                    .background(if (rouge) Couleurs.rouge else Color(0xCC000000))
+                    .then(if (rouge) Modifier else Modifier.border(1.dp, Color(0x99FFFFFF), RoundedCornerShape(3.dp)))
+                    .padding(horizontal = if (petit) 4.dp else 6.dp, vertical = if (petit) 1.dp else 2.dp),
+            )
+        }
+    }
+}
+
+/** Ligne « 84 % de recommandation · 2022 · 16+ · 2 h 10 min ». */
+@Composable
+fun LigneMeta(note: Int?, annee: String?, age: String, longueur: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (note != null && note > 0) Text("$note % de recommandation", color = Couleurs.vert, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        if (!annee.isNullOrEmpty()) Text(annee, color = Couleurs.gris, fontSize = 16.sp)
+        val a = if (Regex("^\\d+$").matches(age)) "$age+" else age
+        if (a.isNotEmpty()) Text(a, color = Color.White, fontSize = 13.sp,
+            modifier = Modifier.border(1.dp, Color(0x99FFFFFF), RoundedCornerShape(3.dp)).padding(horizontal = 6.dp, vertical = 1.dp))
+        if (longueur.isNotEmpty()) Text(longueur, color = Couleurs.gris, fontSize = 16.sp)
+    }
+}
+
+// ---------------- vignette paysage (survol : agrandie, bouton ▶) ----------------
+@Composable
+fun Carte(e: Vignette, largeur: Int = 300, modifier: Modifier = Modifier, lire: ((Vignette) -> Unit)? = null, onClick: (Vignette) -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val survol by source.collectIsHoveredAsState()
+    val echelle by animateFloatAsState(if (survol) 1.07f else 1f, label = "carte")
+    val haut = remember(e.id) { e.badges.filter { it.k.isNotEmpty() } }
+    Box(
+        modifier.width(largeur.dp).aspectRatio(16f / 9f).zIndex(if (survol) 1f else 0f).scale(echelle)
+            .clip(RoundedCornerShape(6.dp))
+            .border(if (survol) BorderStroke(2.dp, Color.White) else BorderStroke(0.dp, Color.Transparent), RoundedCornerShape(6.dp))
+            .background(Couleurs.carte)
+            .hoverable(source).main()
+            .clickable(interactionSource = source, indication = null) { onClick(e) },
+    ) {
+        if (e.fond != null) AsyncImage(e.fond, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xAA000000)), startY = 90f)))
+        if (e.logo != null) AsyncImage(e.logo, e.titre, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
+            modifier = Modifier.align(Alignment.BottomStart).padding(10.dp).fillMaxWidth(0.6f).height((largeur * 0.16f).dp))
+        else Text(e.titre, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.BottomStart).padding(10.dp))
+        if (haut.isNotEmpty()) LigneBadges(haut, Modifier.align(Alignment.TopStart).padding(6.dp), petit = true)
+        if (e.estEpisode && e.episode != null) Text(e.episode, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = if (haut.isEmpty()) 6.dp else 26.dp, end = 8.dp))
+        if (e.vu) Icon(Icons.Filled.Visibility, "vu", tint = Color.White,
+            modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(20.dp).clip(CircleShape).background(Color(0x99000000)).padding(2.dp))
+        if (survol && lire != null && (e.type == "film" || e.estEpisode)) {
+            Box(Modifier.align(Alignment.BottomEnd).padding(10.dp).size(40.dp).clip(CircleShape).background(Color.White)
+                .main().clickable { lire(e) }, contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.PlayArrow, "Lecture", tint = Color.Black, modifier = Modifier.size(28.dp))
+            }
+        }
+        if (e.progression > 0.01f && !e.vu) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0x66FFFFFF))) {
+            Box(Modifier.fillMaxWidth(e.progression).height(4.dp).background(Couleurs.rouge))
+        }
+    }
+}
+
+/** Rangée façon Netflix : titre + vignettes qui défilent avec les flèches (au survol) ou Maj + molette. */
+@Composable
+fun Rangee(titre: String, elements: List<Vignette>, largeur: Int = 300, lire: ((Vignette) -> Unit)? = null, onClick: (Vignette) -> Unit) {
+    if (elements.isEmpty()) return
+    val etat = rememberLazyListState()
+    val portee = rememberCoroutineScope()
+    val source = remember { MutableInteractionSource() }
+    val survol by source.collectIsHoveredAsState()
+    val pas = largeur * 3.2f * androidx.compose.ui.platform.LocalDensity.current.density
+    Column(Modifier.padding(bottom = 26.dp)) {
+        Text(titre, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 56.dp, bottom = 8.dp))
+        Box(Modifier.hoverable(source)) {
+            LazyRow(state = etat, contentPadding = PaddingValues(horizontal = 56.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(elements, key = { it.id }) { e -> Carte(e, largeur, lire = lire, onClick = onClick) }
+            }
+            if (survol && etat.canScrollBackward) Fleche(Icons.Filled.ChevronLeft, Modifier.align(Alignment.CenterStart)) {
+                portee.launch { etat.animateScrollBy(-pas) }
+            }
+            if (survol && etat.canScrollForward) Fleche(Icons.Filled.ChevronRight, Modifier.align(Alignment.CenterEnd)) {
+                portee.launch { etat.animateScrollBy(pas) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Fleche(icone: ImageVector, modifier: Modifier, onClick: () -> Unit) {
+    Box(modifier.width(56.dp).fillMaxHeight().background(Color(0x88000000)).main().clickable { onClick() }, contentAlignment = Alignment.Center) {
+        Icon(icone, null, tint = Color.White, modifier = Modifier.size(44.dp))
+    }
+}
+
+// ---------------- boutons ----------------
+@Composable
+fun Bouton(texte: String?, icone: ImageVector? = null, principal: Boolean = false, actif: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val survol by source.collectIsHoveredAsState()
+    val rond = texte == null
+    val fond = when {
+        principal -> if (survol) Color(0xCCFFFFFF) else Color.White
+        rond -> if (survol) Color(0x33FFFFFF) else Color(0x99141414)
+        else -> if (survol) Color(0x99808080) else Color(0x666D6D6D)
+    }
+    val c = if (principal) Color.Black else Color.White
+    Row(
+        modifier.clip(if (rond) CircleShape else RoundedCornerShape(5.dp))
+            .then(if (rond) Modifier.border(2.dp, if (actif || survol) Color.White else Color(0xB3FFFFFF), CircleShape) else Modifier)
+            .background(fond).hoverable(source).main()
+            .clickable(interactionSource = source, indication = null) { onClick() }
+            .padding(horizontal = if (rond) 10.dp else 24.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icone != null) Icon(icone, texte, tint = c, modifier = Modifier.size(if (rond) 24.dp else 28.dp))
+        if (icone != null && texte != null) Spacer(Modifier.width(8.dp))
+        if (texte != null) Text(texte, color = c, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** Petit menu déroulant (version, audio, sous-titres, saison). */
+@Composable
+fun Choix(titre: String, valeur: String, options: List<Pair<String, String>>, actuel: String?, choisir: (String) -> Unit) {
+    var ouvert by remember { mutableStateOf(false) }
+    val source = remember { MutableInteractionSource() }
+    val survol by source.collectIsHoveredAsState()
+    Box {
+        Column(
+            Modifier.clip(RoundedCornerShape(5.dp)).background(if (survol) Color(0x55808080) else Color(0x33808080))
+                .hoverable(source).main().clickable { ouvert = true }.padding(horizontal = 14.dp, vertical = 7.dp),
+        ) {
+            Text(titre, color = Couleurs.grisFonce, fontSize = 12.sp)
+            Text("$valeur ▾", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+        DropdownMenu(ouvert, onDismissRequest = { ouvert = false }, modifier = Modifier.background(Color(0xFF232323))) {
+            options.forEach { (v, nom) ->
+                DropdownMenuItem(
+                    text = { Text((if (v == actuel) "✓  " else "     ") + nom, color = Color.White, fontSize = 15.sp) },
+                    onClick = { ouvert = false; choisir(v) },
+                )
+            }
+        }
+    }
+}

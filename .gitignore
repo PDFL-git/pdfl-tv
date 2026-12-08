@@ -6,3 +6,8 @@ local.properties
 *.keystore
 .idea/
 *.iml
+
+# appli PC : libmpv copiée par la fabrication
+bureau/ressources/common/libmpv-2.dll
+bureau/build/
+bureau/.gradle/

@@ -1,8 +1,5 @@
 package fr.pdfl.tv.data
 
-import android.content.Context
-import android.content.SharedPreferences
-import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
@@ -13,12 +10,17 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.concurrent.TimeUnit
 
+/** Où l'appli garde l'adresse et les jetons (préférences privées d'Android, ou du compte Windows). */
+interface Stockage {
+    fun lire(cle: String): String?
+    fun ecrire(cle: String, valeur: String)
+}
+
 /**
  * Connexion au serveur PDFL : adresse, jeton de l'appareil (autorisé une fois) et jeton du profil ouvert.
- * Tout est gardé dans les préférences privées de l'appli (jamais dans le code).
+ * Code commun à l'appli TV (Android) et à l'appli PC (Windows).
  */
-class Serveur(contexte: Context) {
-    private val prefs: SharedPreferences = contexte.getSharedPreferences("pdfl", Context.MODE_PRIVATE)
+class Serveur(private val prefs: Stockage, val nomAppareil: String) {
 
     val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
@@ -26,20 +28,18 @@ class Serveur(contexte: Context) {
         .build()
 
     var adresse: String
-        get() = prefs.getString("adresse", "") ?: ""
-        set(v) = prefs.edit().putString("adresse", v.trim().trimEnd('/')).apply()
+        get() = prefs.lire("adresse") ?: ""
+        set(v) = prefs.ecrire("adresse", v.trim().trimEnd('/'))
 
     var jetonAppareil: String
-        get() = prefs.getString("appareil", "") ?: ""
-        set(v) = prefs.edit().putString("appareil", v).apply()
+        get() = prefs.lire("appareil") ?: ""
+        set(v) = prefs.ecrire("appareil", v)
 
     var jetonProfil: String
-        get() = prefs.getString("profil_jeton", "") ?: ""
-        set(v) = prefs.edit().putString("profil_jeton", v).apply()
+        get() = prefs.lire("profil_jeton") ?: ""
+        set(v) = prefs.ecrire("profil_jeton", v)
 
     var profil: Profil? = null
-
-    val nomAppareil: String = (Build.MODEL ?: "Android TV")
 
     fun url(chemin: String, params: Map<String, Any?> = emptyMap()): HttpUrl {
         val b = (adresse + chemin).toHttpUrl().newBuilder()

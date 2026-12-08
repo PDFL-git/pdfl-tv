@@ -1,0 +1,80 @@
+package fr.pdfl.bureau
+
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPlacement
+import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+import fr.pdfl.tv.data.Bibliotheque
+import fr.pdfl.tv.data.Serveur
+import fr.pdfl.tv.data.Stockage
+import java.io.File
+import java.net.InetAddress
+import java.util.prefs.Preferences
+
+/** Préférences du compte Windows (adresse du serveur, jetons, réglages). */
+object Prefs : Stockage {
+    private val p: Preferences = Preferences.userRoot().node("fr/pdfl/bureau")
+    override fun lire(cle: String): String? = p.get(cle, null)
+    override fun ecrire(cle: String, valeur: String) { p.put(cle, valeur); runCatching { p.flush() } }
+    fun oui(cle: String, defaut: Boolean) = p.getBoolean(cle, defaut)
+    fun ecrireOui(cle: String, v: Boolean) { p.putBoolean(cle, v); runCatching { p.flush() } }
+}
+
+/** Réglages de lecture de ce PC. */
+object Reglages {
+    /** Son envoyé tel quel à l'ampli (TrueHD, DTS-HD, Atmos) : seulement si le PC est branché sur un ampli. */
+    val passthrough = mutableStateOf(Prefs.oui("passthrough", false))
+    val pleinEcran = mutableStateOf(Prefs.oui("pleinEcran", true))
+    fun changerPassthrough(v: Boolean) { passthrough.value = v; Prefs.ecrireOui("passthrough", v) }
+    fun changerPleinEcran(v: Boolean) { pleinEcran.value = v; Prefs.ecrireOui("pleinEcran", v) }
+}
+
+object App {
+    val serveur = Serveur(Prefs, "PC " + runCatching { InetAddress.getLocalHost().hostName }.getOrDefault("Windows"))
+    val bib = Bibliotheque(serveur)
+    /** Augmente à chaque fin de lecture : les écrans se rechargent (progression, vu). */
+    val retourLecture = mutableIntStateOf(0)
+    /** Message d'erreur à afficher en bas de l'écran. */
+    val message = mutableStateOf("")
+
+    /** Dossier des ressources installées avec l'appli (libmpv-2.dll, icône). */
+    val ressources: File by lazy {
+        System.getProperty("compose.application.resources.dir")?.let { File(it) } ?: File("ressources/common")
+    }
+    /** Numéro de version (1.0.N → N) ; 0 hors installation. */
+    val version: Int by lazy { System.getProperty("jpackage.app-version")?.substringAfterLast('.')?.toIntOrNull() ?: 0 }
+}
+
+fun main() {
+    System.setProperty("jna.encoding", "UTF-8")
+    application {
+        val etat = rememberWindowState(placement = WindowPlacement.Maximized, size = DpSize(1600.dp, 900.dp))
+        val icone = androidx.compose.runtime.remember { runCatching { BitmapPainter(org.jetbrains.skia.Image.makeFromEncoded(File(App.ressources, "icone.png").readBytes()).toComposeImageBitmap()) }.getOrNull() }
+        val pile = androidx.compose.runtime.remember { Pile.depart() }
+        Window(
+            onCloseRequest = { Lecteur.arreter(); exitApplication() },
+            title = "PDFL",
+            state = etat,
+            icon = icone,
+            onPreviewKeyEvent = { e ->
+                if (e.type == KeyEventType.KeyDown && (e.key == Key.Escape || e.key == Key.Backspace && !Saisie.active)) pile.retour() else false
+            },
+        ) {
+            window.minimumSize = java.awt.Dimension(1100, 650)
+            ThemePdfl { AppPdfl(pile) }
+        }
+    }
+}
+
+/** Vrai quand un champ de texte a le focus (Retour arrière ne doit pas quitter la page). */
+object Saisie { @Volatile var active = false }

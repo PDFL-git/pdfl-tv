@@ -1,0 +1,300 @@
+package fr.pdfl.bureau
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import fr.pdfl.tv.data.ErreurServeur
+import fr.pdfl.tv.data.Rangee as RangeeDonnees
+import fr.pdfl.tv.data.Vignette
+import kotlinx.coroutines.delay
+
+/** Accueil gardé en mémoire (retour instantané depuis une fiche). */
+object CacheAccueil {
+    var rangees: List<RangeeDonnees> = emptyList()
+    var vedette: Vignette? = null
+    var date = 0L
+    var lecture = -1
+    fun vider() { rangees = emptyList(); vedette = null; date = 0L }
+}
+
+/** Ouvre la bonne fiche (un épisode ouvre sa série) ; lire = lancer tout de suite. */
+fun ouvrir(pile: Pile, v: Vignette) = pile.aller(Ecran.Fiche(if (v.estEpisode && v.serie != null) v.serie!! else v.id))
+fun lireVignette(v: Vignette) = Lecteur.lancer(listOf(v.id), debut = -1L)
+
+@Composable
+fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
+    var onglet by remember { mutableStateOf(ongletDepart) }
+    var recherche by remember { mutableStateOf("") }
+    val defile = rememberLazyListState()
+    val opaque by remember { derivedStateOf { defile.firstVisibleItemIndex > 0 || defile.firstVisibleItemScrollOffset > 40 } }
+    LaunchedEffect(Unit) {
+        runCatching { App.bib.moi() }.onSuccess { App.serveur.profil = it }
+            .onFailure { if (it is ErreurServeur && it.code == 401) { CacheAccueil.vider(); pile.remplacerTout(Ecran.Profils) } }
+    }
+    Box(Modifier.fillMaxSize()) {
+        when {
+            recherche.trim().length >= 2 -> Recherche(pile, recherche.trim())
+            onglet == Onglet.ACCUEIL -> Accueil(pile, defile)
+            onglet == Onglet.FILMS -> Grille("Films", onglet) { App.bib.films() }.let { GrilleVue(pile, it) }
+            onglet == Onglet.SERIES -> Grille("Séries", onglet) { App.bib.series() }.let { GrilleVue(pile, it) }
+            else -> Grille("Ma liste", onglet) { App.bib.maListe() }.let { GrilleVue(pile, it) }
+        }
+        BarreHaut(onglet, opaque || onglet != Onglet.ACCUEIL || recherche.isNotBlank(), recherche, { recherche = it }, { onglet = it; recherche = "" },
+            { CacheAccueil.vider(); App.serveur.jetonProfil = ""; pile.remplacerTout(Ecran.Profils) })
+    }
+}
+
+// ---------------- barre du haut (comme netflix.com) ----------------
+@Composable
+private fun BarreHaut(actuel: Onglet, opaque: Boolean, recherche: String, chercher: (String) -> Unit, choisir: (Onglet) -> Unit, changerProfil: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(68.dp)
+            .background(if (opaque) Brush.verticalGradient(listOf(Couleurs.fond, Couleurs.fond)) else Brush.verticalGradient(listOf(Color(0xCC000000), Color.Transparent)))
+            .padding(horizontal = 56.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("PDFL", color = Couleurs.rouge, fontSize = 30.sp, fontWeight = FontWeight.Black, modifier = Modifier.main().clickable { choisir(Onglet.ACCUEIL) })
+        Spacer(Modifier.width(40.dp))
+        listOf(Onglet.ACCUEIL, Onglet.SERIES, Onglet.FILMS, Onglet.MA_LISTE).forEach { o ->
+            LienHaut(o.nom, o == actuel && recherche.isBlank()) { choisir(o) }
+            Spacer(Modifier.width(22.dp))
+        }
+        Spacer(Modifier.weight(1f))
+        ChampRecherche(recherche, chercher)
+        Spacer(Modifier.width(22.dp))
+        MenuProfil(changerProfil)
+    }
+}
+
+@Composable
+private fun LienHaut(t: String, actif: Boolean, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val survol by source.collectIsHoveredAsState()
+    Text(t, color = if (actif) Color.White else if (survol) Color(0xFFCCCCCC) else Color(0xFFE5E5E5), fontSize = 16.sp,
+        fontWeight = if (actif) FontWeight.Bold else FontWeight.Normal,
+        modifier = Modifier.hoverable(source).main().clickable(interactionSource = source, indication = null) { onClick() })
+}
+
+@Composable
+private fun ChampRecherche(texte: String, change: (String) -> Unit) {
+    var ouvert by remember { mutableStateOf(texte.isNotEmpty()) }
+    val fr = remember { FocusRequester() }
+    if (!ouvert) {
+        Icon(Icons.Filled.Search, "Recherche", tint = Color.White, modifier = Modifier.size(28.dp).main().clickable { ouvert = true })
+        return
+    }
+    Row(Modifier.width(300.dp).height(38.dp).background(Color(0xE6000000)).border(1.dp, Color.White).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.Search, null, tint = Color.White, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(8.dp))
+        BasicTextField(
+            texte, change, singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 15.sp), cursorBrush = SolidColor(Color.White),
+            modifier = Modifier.weight(1f).focusRequester(fr).onFocusChanged { Saisie.active = it.isFocused },
+            decorationBox = { inner -> Box { if (texte.isEmpty()) Text("Titres, sagas, séries", color = Couleurs.grisFonce, fontSize = 15.sp); inner() } },
+        )
+        Icon(Icons.Filled.Close, "Fermer", tint = Color.White, modifier = Modifier.size(20.dp).main().clickable { change(""); ouvert = false })
+    }
+    LaunchedEffect(Unit) { delay(50); runCatching { fr.requestFocus() } }
+}
+
+@Composable
+private fun MenuProfil(changerProfil: () -> Unit) {
+    var ouvert by remember { mutableStateOf(false) }
+    val p = App.serveur.profil
+    Box {
+        Box(Modifier.size(34.dp).clip(RoundedCornerShape(4.dp)).background(couleur(p?.couleur ?: "#E50914")).main().clickable { ouvert = true },
+            contentAlignment = Alignment.Center) {
+            Text((p?.nom ?: "?").take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        }
+        DropdownMenu(ouvert, { ouvert = false }, modifier = Modifier.background(Color(0xEE141414)).width(340.dp)) {
+            Text(p?.nom ?: "", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            DropdownMenuItem(text = { Text("Changer de profil", color = Color.White) }, onClick = { ouvert = false; changerProfil() })
+            HorizontalDivider(color = Color(0x33FFFFFF))
+            Reglage("Lecture en plein écran", Reglages.pleinEcran.value) { Reglages.changerPleinEcran(it) }
+            Reglage("Son tel quel vers l'ampli (TrueHD, DTS-HD, Atmos)", Reglages.passthrough.value) { Reglages.changerPassthrough(it) }
+            Text("À activer seulement si ce PC est branché à un ampli en HDMI.", color = Couleurs.grisFonce, fontSize = 12.sp,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+            HorizontalDivider(color = Color(0x33FFFFFF))
+            Text("PDFL pour PC · version ${if (App.version > 0) "0.${App.version}" else "dev"}", color = Couleurs.grisFonce, fontSize = 12.sp,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        }
+    }
+}
+
+@Composable
+private fun Reglage(t: String, v: Boolean, change: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().main().clickable { change(!v) }.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(t, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Switch(v, change, colors = SwitchDefaults.colors(checkedTrackColor = Couleurs.rouge))
+    }
+}
+
+// ---------------- accueil : grande image en haut, rangées en dessous ----------------
+@Composable
+private fun Accueil(pile: Pile, defile: androidx.compose.foundation.lazy.LazyListState) {
+    var rangees by remember { mutableStateOf(CacheAccueil.rangees) }
+    var vedette by remember { mutableStateOf(CacheAccueil.vedette) }
+    var erreur by remember { mutableStateOf("") }
+    val lecture = App.retourLecture.value
+    LaunchedEffect(lecture) {
+        val frais = System.currentTimeMillis() - CacheAccueil.date < 2 * 60_000 && CacheAccueil.lecture == lecture
+        if (rangees.isNotEmpty() && frais) return@LaunchedEffect
+        runCatching { App.bib.accueil() }
+            .onSuccess { a ->
+                rangees = a.rangees.filter { it.elements.isNotEmpty() }
+                if (vedette == null || CacheAccueil.vedette == null) vedette = a.vedette.firstOrNull() ?: rangees.firstOrNull()?.elements?.firstOrNull()
+                CacheAccueil.rangees = rangees; CacheAccueil.vedette = vedette; CacheAccueil.date = System.currentTimeMillis(); CacheAccueil.lecture = lecture
+            }
+            .onFailure { if (rangees.isEmpty()) erreur = it.message ?: "erreur" }
+    }
+    if (rangees.isEmpty()) {
+        Text(if (erreur.isEmpty()) "Chargement…" else "Serveur injoignable : $erreur", color = Couleurs.gris, modifier = Modifier.fillMaxSize().padding(120.dp))
+        return
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val hauteurVedette = maxHeight * 0.82f
+        LazyColumn(state = defile, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 80.dp)) {
+            item { vedette?.let { Vedette(pile, it, Modifier.height(hauteurVedette)) } }
+            items(rangees, key = { it.titre }) { r ->
+                // les rangées remontent sur le bas de la grande image (comme Netflix)
+                Box(Modifier.offset(y = -(hauteurVedette * 0.16f))) {
+                    Rangee(r.titre, r.elements, lire = ::lireVignette) { ouvrir(pile, it) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Vedette(pile: Pile, v: Vignette, modifier: Modifier) {
+    Box(modifier.fillMaxWidth()) {
+        AsyncImage(v.fondGrand ?: v.fond, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xCC000000), 0.45f to Color(0x33000000), 0.7f to Color.Transparent)))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to Couleurs.fond)))
+        Column(Modifier.align(Alignment.CenterStart).padding(start = 56.dp, top = 40.dp).fillMaxWidth(0.4f)) {
+            if (v.logo != null) AsyncImage(v.logo, v.titre, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
+                modifier = Modifier.height(150.dp).fillMaxWidth(0.85f))
+            else Text(v.titre, color = Color.White, fontSize = 52.sp, fontWeight = FontWeight.Black, maxLines = 2)
+            Spacer(Modifier.height(16.dp))
+            LigneMeta(v.note, v.annee?.toString(), v.age, when {
+                v.estSaga -> (v.nombre ?: 0).let { if (it > 0) "$it films" else "" }
+                v.estSerie -> (v.saisons ?: 0).let { if (it > 0) "$it saison${if (it > 1) "s" else ""}" else "" }
+                else -> duree(v.duree)
+            })
+            Spacer(Modifier.height(10.dp))
+            if (v.badges.isNotEmpty()) LigneBadges(v.badges)
+            Spacer(Modifier.height(14.dp))
+            Text(v.resume, color = Color.White, fontSize = 18.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 26.sp)
+            Spacer(Modifier.height(22.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Bouton("Lecture", Icons.Filled.PlayArrow, principal = true) { if (v.type == "film") lireVignette(v) else ouvrir(pile, v) }
+                Bouton("Plus d'infos", Icons.Filled.Info) { ouvrir(pile, v) }
+            }
+        }
+    }
+}
+
+// ---------------- grilles : Films, Séries, Ma liste ----------------
+private class Grille(val titre: String, val cle: Any, val charger: suspend () -> List<Vignette>)
+
+@Composable
+private fun GrilleVue(pile: Pile, g: Grille) {
+    var l by remember(g.cle) { mutableStateOf<List<Vignette>?>(null) }
+    val lecture = App.retourLecture.value
+    LaunchedEffect(g.cle, lecture) { l = runCatching { g.charger() }.getOrDefault(emptyList()) }
+    Column(Modifier.fillMaxSize().padding(top = 84.dp)) {
+        Text(g.titre, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 56.dp, bottom = 6.dp))
+        val liste = l
+        when {
+            liste == null -> Text("Chargement…", color = Couleurs.gris, modifier = Modifier.padding(56.dp))
+            liste.isEmpty() -> Text("Rien ici pour l'instant.", color = Couleurs.gris, modifier = Modifier.padding(56.dp))
+            else -> LazyVerticalGrid(
+                columns = GridCells.Adaptive(290.dp),
+                contentPadding = PaddingValues(horizontal = 56.dp, vertical = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(34.dp),
+            ) { items(liste, key = { it.id }) { e -> CarteLarge(e, pile) } }
+        }
+    }
+}
+
+/** Vignette qui prend toute la largeur de sa case de grille. */
+@Composable
+private fun CarteLarge(e: Vignette, pile: Pile) {
+    BoxWithConstraints { Carte(e, maxWidth.value.toInt(), lire = ::lireVignette) { ouvrir(pile, it) } }
+}
+
+// ---------------- recherche ----------------
+@Composable
+private fun Recherche(pile: Pile, q: String) {
+    var res by remember { mutableStateOf<List<Vignette>?>(null) }
+    LaunchedEffect(q) { delay(300); res = runCatching { App.bib.recherche(q) }.getOrDefault(emptyList()) }
+    Column(Modifier.fillMaxSize().padding(top = 84.dp)) {
+        val l = res
+        Text(if (l == null) "Recherche…" else if (l.isEmpty()) "Aucun résultat pour « $q »" else "Résultats pour « $q »",
+            color = Couleurs.gris, fontSize = 17.sp, modifier = Modifier.padding(start = 56.dp, bottom = 8.dp))
+        if (!l.isNullOrEmpty()) LazyVerticalGrid(
+            columns = GridCells.Adaptive(290.dp),
+            contentPadding = PaddingValues(horizontal = 56.dp, vertical = 18.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(34.dp),
+        ) { items(l, key = { it.id }) { e -> CarteLarge(e, pile) } }
+    }
+}

@@ -1,0 +1,296 @@
+package fr.pdfl.bureau
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.ThumbDown
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import fr.pdfl.tv.data.Episode
+import fr.pdfl.tv.data.Fiche
+import fr.pdfl.tv.data.Piste
+import fr.pdfl.tv.data.Pistes
+import fr.pdfl.tv.data.Vignette
+import kotlinx.coroutines.launch
+import java.awt.Desktop
+import java.net.URI
+
+private fun reprise(position: Int) = (position - 5L).coerceAtLeast(0L)
+private fun nomSaga(n: String) = n.replace(Regex("\\s*[-–—:]\\s*saga\\b.*$", RegexOption.IGNORE_CASE), "")
+
+@Composable
+fun EcranFiche(pile: Pile, id: String) {
+    val portee = rememberCoroutineScope()
+    var f by remember(id) { mutableStateOf<Fiche?>(null) }
+    var erreur by remember(id) { mutableStateOf("") }
+    var similaires by remember(id) { mutableStateOf<List<Vignette>>(emptyList()) }
+    var saison by remember(id) { mutableStateOf<Int?>(null) }
+    var episodes by remember(id) { mutableStateOf<List<Episode>>(emptyList()) }
+    var version by remember(id) { mutableStateOf<String?>(null) }
+    var audio by remember(id) { mutableStateOf<Int?>(null) }
+    var sous by remember(id) { mutableStateOf<Int?>(null) }      // -1 = aucun, null = règle de la maison
+    val lecture = App.retourLecture.value
+
+    LaunchedEffect(id, lecture) {
+        runCatching { App.bib.fiche(id) }
+            .onSuccess { x ->
+                if (f == null) { version = x.choix.version; audio = x.choix.audio; sous = x.choix.sous }
+                f = x
+                if (x.estSerie && saison == null) saison = x.suivant?.saison ?: x.saisons.firstOrNull { it.numero > 0 }?.numero ?: x.saisons.firstOrNull()?.numero
+            }
+            .onFailure { if (f == null) erreur = it.message ?: "erreur" }
+    }
+    LaunchedEffect(id) { similaires = runCatching { App.bib.similaires(id) }.getOrDefault(emptyList()) }
+    LaunchedEffect(saison, lecture) {
+        val n = saison ?: return@LaunchedEffect
+        episodes = runCatching { App.bib.episodes(id, n) }.getOrDefault(emptyList())
+    }
+    val agir: (suspend () -> Fiche) -> Unit = { a -> portee.launch { runCatching { a() }.onSuccess { f = it } } }
+
+    val x = f
+    Box(Modifier.fillMaxSize()) {
+        if (x == null) {
+            Text(if (erreur.isEmpty()) "Chargement…" else "Impossible d'ouvrir ce titre : $erreur", color = Couleurs.gris, modifier = Modifier.align(Alignment.Center))
+            Retour(pile); return@Box
+        }
+        val versions = x.versions
+        val v = versions.firstOrNull { it.id == version } ?: versions.firstOrNull()
+        val pistes: List<Piste> = v?.pistes ?: emptyList()
+        val audioPiste = pistes.firstOrNull { it.Type == "Audio" && it.Index == audio } ?: Pistes.audioParDefaut(pistes)
+        val sousPiste: Piste? = if (sous == -1) null else pistes.firstOrNull { it.Type == "Subtitle" && it.Index == sous } ?: Pistes.sousTitreSelon(pistes, audioPiste)
+        val memoriser: (String?, Int?, Int?) -> Unit = { ve, a, st -> portee.launch { runCatching { App.bib.memoriserChoix(id, ve, a, st ?: -1) } } }
+
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val hautImage = maxHeight * 0.72f
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 80.dp)) {
+                // ---- grande image + titre + boutons ----
+                item {
+                    Box(Modifier.fillMaxWidth().height(hautImage)) {
+                        AsyncImage(x.fondGrand ?: x.fond, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
+                        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xE6000000), 0.5f to Color(0x55000000), 0.75f to Color.Transparent)))
+                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Couleurs.fond)))
+                        Column(Modifier.align(Alignment.BottomStart).padding(start = 56.dp, bottom = 26.dp).fillMaxWidth(0.5f)) {
+                            if (x.logo != null) AsyncImage(x.logo, x.titre, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
+                                modifier = Modifier.height(140.dp).fillMaxWidth(0.8f))
+                            else Text(x.titre, fontSize = 50.sp, fontWeight = FontWeight.Black, color = Color.White)
+                            Spacer(Modifier.height(16.dp))
+                            val annees = if (x.estSerie && x.anneeFin != null && x.anneeFin != x.annee) "${x.annee ?: ""}–${x.anneeFin}" else x.annee?.toString()
+                            LigneMeta(x.note, annees, x.age, when {
+                                x.estSaga -> x.films.size.let { if (it > 0) "$it films" else "" }
+                                x.estSerie -> x.saisons.count { it.numero > 0 }.let { if (it > 0) "$it saison${if (it > 1) "s" else ""}" else "" }
+                                else -> duree(x.duree)
+                            })
+                            Spacer(Modifier.height(10.dp))
+                            val b = if (v != null && versions.size > 1) v.badges else x.badges
+                            if (b.isNotEmpty()) LigneBadges(b)
+                            Spacer(Modifier.height(20.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                val enCours = x.estFilm && x.position > 0 && !x.vu
+                                when {
+                                    x.estSerie -> {
+                                        val ep = x.suivant
+                                        Bouton(if (ep != null) "${if (ep.position > 0) "Reprendre" else "Lecture"} S${ep.saison} É${ep.numero}" else "Lecture",
+                                            Icons.Filled.PlayArrow, principal = true) {
+                                            if (ep != null) Lecteur.lancer(listOf(ep.id), debut = reprise(ep.position))
+                                            else episodes.firstOrNull()?.let { Lecteur.lancer(listOf(it.id)) }
+                                        }
+                                    }
+                                    x.estSaga -> Bouton("Lecture", Icons.Filled.PlayArrow, principal = true) {
+                                        val l = x.films
+                                        val k = l.indexOfFirst { !it.vu }.coerceAtLeast(0)
+                                        if (l.isNotEmpty()) Lecteur.lancer(l.drop(k).map { it.id }, debut = -1L)
+                                    }
+                                    else -> {
+                                        Bouton(if (enCours) "Reprendre" else "Lecture", Icons.Filled.PlayArrow, principal = true) {
+                                            Lecteur.lancer(listOf(x.id), v?.id, audioPiste?.Index, sousPiste?.Index ?: -1, if (enCours) reprise(x.position) else 0L)
+                                        }
+                                        if (enCours) Bouton("Depuis le début", Icons.Filled.Replay) {
+                                            Lecteur.lancer(listOf(x.id), v?.id, audioPiste?.Index, sousPiste?.Index ?: -1, 0L)
+                                        }
+                                    }
+                                }
+                                x.bandesAnnonces.firstOrNull()?.let { ba ->
+                                    Bouton("Bande-annonce", Icons.Filled.Movie) { runCatching { Desktop.getDesktop().browse(URI("https://www.youtube.com/watch?v=${ba.yt}")) } }
+                                }
+                                Bouton(null, if (x.liste) Icons.Filled.Check else Icons.Filled.Add, actif = x.liste) { agir { App.bib.mettreDansListe(id, !x.liste) } }
+                                Bouton(null, Icons.Filled.ThumbUp, actif = x.maNote == 1) { agir { App.bib.noter(id, if (x.maNote == 1) 0 else 1) } }
+                                Bouton(null, Icons.Filled.ThumbDown, actif = x.maNote == -1) { agir { App.bib.noter(id, if (x.maNote == -1) 0 else -1) } }
+                                Bouton(null, if (x.vu) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, actif = x.vu) { agir { App.bib.marquerVu(id, !x.vu) } }
+                            }
+                        }
+                    }
+                }
+                // ---- résumé + distribution ----
+                item {
+                    Row(Modifier.padding(horizontal = 56.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(48.dp)) {
+                        Column(Modifier.weight(0.62f)) {
+                            if (x.slogan.isNotEmpty()) Text(x.slogan, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+                            Text(x.resume, color = Color(0xFFE5E5E5), fontSize = 17.sp, lineHeight = 25.sp)
+                            if (x.estFilm && v != null) {
+                                Spacer(Modifier.height(18.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    if (versions.size > 1) Choix("Version", v.badges.joinToString(" · ") { it.t }.ifEmpty { v.nom },
+                                        versions.map { it.id to (it.badges.joinToString(" · ") { b -> b.t }.ifEmpty { it.nom }) }, v.id) { c ->
+                                        version = c; audio = null; sous = null; memoriser(c, null, null)
+                                    }
+                                    Choix("Audio", audioPiste?.let { Pistes.nomAudio(it) } ?: "—",
+                                        pistes.filter { it.Type == "Audio" }.map { it.Index.toString() to Pistes.nomAudio(it) }, audioPiste?.Index?.toString()) { c ->
+                                        val a = c.toInt(); audio = a
+                                        // règle de la maison : les sous-titres suivent la langue de l'audio
+                                        val st = Pistes.sousTitreSelon(pistes, pistes.firstOrNull { it.Type == "Audio" && it.Index == a })?.Index ?: -1
+                                        sous = st; memoriser(v.id, a, st)
+                                    }
+                                    Choix("Sous-titres", sousPiste?.let { Pistes.nomSousTitre(it) } ?: "Aucun",
+                                        listOf("-1" to "Aucun") + pistes.filter { it.Type == "Subtitle" }.map { it.Index.toString() to Pistes.nomSousTitre(it) },
+                                        (sousPiste?.Index ?: -1).toString()) { c -> sous = c.toInt(); memoriser(v.id, audioPiste?.Index, c.toInt()) }
+                                }
+                            }
+                        }
+                        Column(Modifier.weight(0.38f)) {
+                            val acteurs = x.casting.take(6).joinToString(", ") { it.nom }
+                            if (acteurs.isNotEmpty()) Infos("Distribution", acteurs)
+                            val par = if (x.estSerie) x.createurs.joinToString(", ").ifEmpty { null } else x.realisateur
+                            if (par != null) Infos(if (x.estSerie) "Création" else "Réalisation", par)
+                            if (x.genres.isNotEmpty()) Infos("Genres", x.genres.joinToString(", "))
+                        }
+                    }
+                }
+                // ---- épisodes ----
+                if (x.estSerie && x.saisons.isNotEmpty()) item {
+                    Column(Modifier.padding(horizontal = 56.dp, vertical = 16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Épisodes", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            val s = x.saisons.firstOrNull { it.numero == saison }
+                            Choix("Saison", s?.nom?.ifEmpty { null } ?: "Saison ${saison ?: 1}",
+                                x.saisons.map { it.numero.toString() to (it.nom.ifEmpty { if (it.numero == 0) "Bonus" else "Saison ${it.numero}" } + " (${it.episodes} ép.)") },
+                                saison?.toString()) { c -> saison = c.toInt() }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        episodes.forEach { ep -> LigneEpisode(ep) { Lecteur.lancer(listOf(ep.id), debut = if (ep.vu) 0L else reprise(ep.position)) } }
+                    }
+                }
+                if (x.estSaga) item { Rangee("Films de la saga", x.films, lire = ::lireVignette) { pile.aller(Ecran.Fiche(it.id)) } }
+                val sg = x.saga
+                if (sg != null && sg.films.isNotEmpty()) item { Rangee("${nomSaga(sg.nom)} : la saga", sg.films, lire = ::lireVignette) { pile.aller(Ecran.Fiche(it.id)) } }
+                if (x.casting.isNotEmpty()) item {
+                    Column(Modifier.padding(bottom = 22.dp)) {
+                        Text("Distribution", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 56.dp, bottom = 12.dp))
+                        LazyRow(contentPadding = PaddingValues(horizontal = 56.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                            items(x.casting.take(20)) { p ->
+                                Column(Modifier.width(120.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Box(Modifier.size(104.dp).clip(CircleShape).background(Couleurs.carte), contentAlignment = Alignment.Center) {
+                                        if (p.photo != null) AsyncImage(p.photo, p.nom, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                        else Text(p.nom.take(1), color = Couleurs.gris, fontSize = 36.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    Text(p.nom, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+                                    Text(p.role, color = Couleurs.grisFonce, fontSize = 13.sp, maxLines = 1, textAlign = TextAlign.Center)
+                                }
+                            }
+                        }
+                    }
+                }
+                item { Rangee("Titres similaires", similaires, lire = ::lireVignette) { ouvrir(pile, it) } }
+            }
+        }
+        Retour(pile)
+    }
+}
+
+@Composable
+private fun Infos(t: String, v: String) {
+    Text(buildString { append(t); append(" : ") }, color = Couleurs.grisFonce, fontSize = 15.sp)
+    Text(v, color = Color(0xFFDDDDDD), fontSize = 15.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 10.dp))
+}
+
+@Composable
+private fun Retour(pile: Pile) {
+    Box(Modifier.padding(20.dp).size(46.dp).clip(CircleShape).background(Color(0x99000000)).main().clickable { pile.retour() },
+        contentAlignment = Alignment.Center) {
+        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour", tint = Color.White, modifier = Modifier.size(28.dp))
+    }
+}
+
+/** Ligne d'épisode façon Netflix : numéro, image, titre, durée, résumé. */
+@Composable
+private fun LigneEpisode(ep: Episode, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val survol by source.collectIsHoveredAsState()
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(if (survol) Color(0xFF2A2A2A) else Color.Transparent)
+            .hoverable(source).main().clickable(interactionSource = source, indication = null) { onClick() }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(ep.numero.toString(), color = Couleurs.gris, fontSize = 24.sp, modifier = Modifier.width(48.dp))
+        Box(Modifier.width(220.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(4.dp)).background(Couleurs.carte)
+            .then(if (survol) Modifier.border(2.dp, Color.White, RoundedCornerShape(4.dp)) else Modifier)) {
+            ep.vignette?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+            if (survol) Box(Modifier.align(Alignment.Center).size(44.dp).clip(CircleShape).background(Color(0xAA000000)).border(2.dp, Color.White, CircleShape),
+                contentAlignment = Alignment.Center) { Icon(Icons.Filled.PlayArrow, null, tint = Color.White, modifier = Modifier.size(30.dp)) }
+            if (ep.progression > 0.01f && !ep.vu) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0x66FFFFFF))) {
+                Box(Modifier.fillMaxWidth(ep.progression).height(4.dp).background(Couleurs.rouge))
+            }
+            if (ep.vu) Icon(Icons.Filled.Visibility, "vu", tint = Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(5.dp).size(18.dp))
+        }
+        Spacer(Modifier.width(20.dp))
+        Column(Modifier.weight(1f)) {
+            Row {
+                Text(ep.titre, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(duree(ep.duree), color = Couleurs.gris, fontSize = 15.sp)
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(ep.resume, color = Couleurs.gris, fontSize = 14.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 20.sp)
+        }
+    }
+}
