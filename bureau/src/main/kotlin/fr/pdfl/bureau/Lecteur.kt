@@ -68,6 +68,7 @@ object Lecteur {
     @Volatile private var lib: LibMpv? = null
     @Volatile private var audiosMpv: List<Piste> = emptyList()
     @Volatile private var textesMpv: List<Piste> = emptyList()
+    @Volatile private var rechargement = false
 
     private fun charger(): LibMpv {
         lib?.let { return it }
@@ -92,11 +93,10 @@ object Lecteur {
     fun choisirAudio(index: Int) {
         val p = EtatLecture.pistes.value
         EtatLecture.audio.value = index
-        prop("aid", aid(index))
-        // repartir de la position actuelle : sinon mpv cherche la nouvelle piste dans 1 Go de vidéo déjà lu
-        // et finit sans son (« Too many packets in the demuxer packet queues »)
-        cmd("seek", EtatLecture.position.longValue.coerceAtLeast(0).toString(), "absolute+exact")
-        choisirSous(Pistes.sousTitreSelon(p, p.firstOrNull { it.Type == "Audio" && it.Index == index })?.Index)
+        EtatLecture.sous.value = Pistes.sousTitreSelon(p, p.firstOrNull { it.Type == "Audio" && it.Index == index })?.Index
+        // le fichier est rouvert à la même seconde avec les nouvelles pistes (comme au lancement) : changer de piste
+        // en pleine lecture laissait mpv sans son sur certains fichiers (Dolby Vision en deux pistes vidéo)
+        rechargement = true
     }
     fun choisirSous(index: Int?) { EtatLecture.sous.value = index; prop("sid", sid(index)) }
 
@@ -203,7 +203,10 @@ object Lecteur {
                 l.mpv_set_property_string(h, "aid", aid(a?.Index))
                 l.mpv_set_property_string(h, "sid", sid(sous))
                 l.mpv_set_property_string(h, "force-media-title", f.titre)
-                l.mpv_command(h, StringArray(arrayOf("loadfile", App.bib.adresseFichier(v.id), "replace"), "UTF-8"))
+                val url = App.bib.adresseFichier(v.id)
+                l.mpv_command(h, StringArray(arrayOf("loadfile", url, "replace"), "UTF-8"))
+                rechargement = false
+                var enRechargement = false
                 Journal.ecrire("lecture : ${f.titre} ${f.episode ?: ""} (${v.nom})")
 
                 var dernierEnvoi = System.currentTimeMillis()
@@ -218,10 +221,10 @@ object Lecteur {
                             val m = ev.getPointer(16)
                             Journal.ecrire("mpv [${m.getPointer(0).getString(0)}] ${m.getPointer(16).getString(0).trim()}")
                         }
-                        EV_FILE_LOADED -> charge = true
+                        EV_FILE_LOADED -> { charge = true; enRechargement = false }
                         EV_END_FILE -> {
                             val raison = ev.getPointer(16)?.getInt(0) ?: -1
-                            if (!charge && raison != FIN_ERREUR) continue
+                            if ((enRechargement || !charge) && raison != FIN_ERREUR) continue
                             when (raison) {
                                 FIN_EOF -> {
                                     val r = signaler(f, v.id, true)
@@ -236,10 +239,24 @@ object Lecteur {
                         }
                     }
                     if (!charge) continue
+                    if (rechargement) {
+                        rechargement = false; enRechargement = true; charge = false
+                        EtatLecture.attente.value = true
+                        l.mpv_set_property_string(h, "start", EtatLecture.position.longValue.coerceAtLeast(0).toString())
+                        l.mpv_set_property_string(h, "aid", aid(EtatLecture.audio.value))
+                        l.mpv_set_property_string(h, "sid", sid(EtatLecture.sous.value))
+                        l.mpv_command(h, StringArray(arrayOf("loadfile", url, "replace"), "UTF-8"))
+                        Journal.ecrire("changement de pistes : audio ${EtatLecture.audio.value} (mpv ${aid(EtatLecture.audio.value)}), sous-titres ${EtatLecture.sous.value} (mpv ${sid(EtatLecture.sous.value)})")
+                        continue
+                    }
                     if (!decodeurNote && (lire("time-pos")?.toDoubleOrNull() ?: 0.0) > debut + 2) {
                         decodeurNote = true
                         Journal.ecrire("mpv : décodage ${lire("hwdec-current") ?: "?"}, sortie ${lire("current-vo") ?: "?"}, " +
                             "image ${lire("video-params/w")}x${lire("video-params/h")} ${lire("video-params/gamma") ?: ""}")
+                        val n = lire("track-list/count")?.toIntOrNull() ?: 0
+                        for (i in 0 until n) Journal.ecrire("  piste mpv ${lire("track-list/$i/type")} ${lire("track-list/$i/id")} " +
+                            "${lire("track-list/$i/codec")} [${lire("track-list/$i/lang") ?: ""}] « ${lire("track-list/$i/title") ?: ""} »" +
+                            (if (lire("track-list/$i/selected") == "yes") " ← choisie" else ""))
                     }
                     lire("time-pos")?.toDoubleOrNull()?.let { EtatLecture.position.longValue = it.toLong() }
                     lire("duration")?.toDoubleOrNull()?.let { EtatLecture.duree.longValue = it.toLong() }
