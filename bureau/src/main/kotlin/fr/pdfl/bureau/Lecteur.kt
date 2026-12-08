@@ -93,6 +93,9 @@ object Lecteur {
         val p = EtatLecture.pistes.value
         EtatLecture.audio.value = index
         prop("aid", aid(index))
+        // repartir de la position actuelle : sinon mpv cherche la nouvelle piste dans 1 Go de vidéo déjà lu
+        // et finit sans son (« Too many packets in the demuxer packet queues »)
+        cmd("seek", EtatLecture.position.longValue.coerceAtLeast(0).toString(), "absolute+exact")
         choisirSous(Pistes.sousTitreSelon(p, p.firstOrNull { it.Type == "Audio" && it.Index == index })?.Index)
     }
     fun choisirSous(index: Int?) { EtatLecture.sous.value = index; prop("sid", sid(index)) }
@@ -150,6 +153,9 @@ object Lecteur {
         opt("sub-auto", "no")
         opt("audio-file-auto", "no")
         opt("sub-font-size", "42")
+        opt("stretch-image-subs-to-screen", "yes")   // sous-titres PGS en bas de l'écran (bande noire), comme Netflix
+        opt("sub-use-margins", "yes")
+        opt("sub-ass-force-margins", "yes")
         opt("user-agent", "PDFL")
         opt("http-header-fields", "Authorization: Bearer ${App.serveur.jetonProfil}")
         opt("volume", EtatLecture.volume.floatValue.toInt().toString())
@@ -203,6 +209,7 @@ object Lecteur {
                 var dernierEnvoi = System.currentTimeMillis()
                 var charge = false
                 var suivantCherche = false
+                var decodeurNote = false
                 while (true) {
                     val ev = l.mpv_wait_event(h, 0.25)
                     when (ev.getInt(0)) {
@@ -211,10 +218,7 @@ object Lecteur {
                             val m = ev.getPointer(16)
                             Journal.ecrire("mpv [${m.getPointer(0).getString(0)}] ${m.getPointer(16).getString(0).trim()}")
                         }
-                        EV_FILE_LOADED -> {
-                            charge = true
-                            Journal.ecrire("mpv : décodage ${lire("hwdec-current") ?: "?"}, sortie ${lire("current-vo") ?: "?"}")
-                        }
+                        EV_FILE_LOADED -> charge = true
                         EV_END_FILE -> {
                             val raison = ev.getPointer(16)?.getInt(0) ?: -1
                             if (!charge && raison != FIN_ERREUR) continue
@@ -232,6 +236,11 @@ object Lecteur {
                         }
                     }
                     if (!charge) continue
+                    if (!decodeurNote && (lire("time-pos")?.toDoubleOrNull() ?: 0.0) > debut + 2) {
+                        decodeurNote = true
+                        Journal.ecrire("mpv : décodage ${lire("hwdec-current") ?: "?"}, sortie ${lire("current-vo") ?: "?"}, " +
+                            "image ${lire("video-params/w")}x${lire("video-params/h")} ${lire("video-params/gamma") ?: ""}")
+                    }
                     lire("time-pos")?.toDoubleOrNull()?.let { EtatLecture.position.longValue = it.toLong() }
                     lire("duration")?.toDoubleOrNull()?.let { EtatLecture.duree.longValue = it.toLong() }
                     lire("demuxer-cache-time")?.toDoubleOrNull()?.let { EtatLecture.tampon.longValue = it.toLong() }
