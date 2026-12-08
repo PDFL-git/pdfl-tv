@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -96,13 +97,13 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
         }
         // menu ouvert : l'écran s'assombrit derrière (comme Netflix)
         if (menuOuvert) Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xF5000000), 0.3f to Color(0xE6000000), 0.75f to Color(0x80000000))))
-        Menu(onglet, menuOuvert, { menuOuvert = it }, { onglet = it }, { CacheAccueil.vider(); App.serveur.jetonProfil = ""; pile.remplacerTout(Ecran.Profils) })
+        Menu(onglet, menuOuvert, { menuOuvert = it }, { onglet = it }, { CacheAccueil.vider(); App.serveur.jetonProfil = ""; pile.remplacerTout(Ecran.Profils) }, { pile.aller(Ecran.Famille) })
     }
 }
 
 // ---------------- menu de gauche (comme Netflix : icônes, s'ouvre avec les noms quand on y va) ----------------
 @Composable
-private fun Menu(actuel: Onglet, ouvert: Boolean, ouvrirMenu: (Boolean) -> Unit, choisir: (Onglet) -> Unit, profils: () -> Unit) {
+private fun Menu(actuel: Onglet, ouvert: Boolean, ouvrirMenu: (Boolean) -> Unit, choisir: (Onglet) -> Unit, profils: () -> Unit, famille: () -> Unit) {
     val largeur by animateDpAsState(if (ouvert) 320.dp else 72.dp, label = "menu")
     val nom = App.serveur.profil?.nom ?: ""
     Box(
@@ -119,6 +120,7 @@ private fun Menu(actuel: Onglet, ouvert: Boolean, ouvrirMenu: (Boolean) -> Unit,
             ElementMenu(Icons.Filled.Add, "Ma liste", actuel == Onglet.MA_LISTE, ouvert) { choisir(Onglet.MA_LISTE) }
             Spacer(Modifier.height(30.dp))
             ElementMenu(null, if (nom.isNotEmpty()) "$nom · changer" else "Changer de profil", false, ouvert, lettre = nom.take(1).uppercase()) { profils() }
+            if (App.serveur.profil?.admin == true) ElementMenu(Icons.Filled.Settings, "Gérer la famille", false, ouvert) { famille() }
         }
     }
 }

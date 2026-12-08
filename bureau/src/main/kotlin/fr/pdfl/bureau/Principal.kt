@@ -100,13 +100,13 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
             else -> Grille("Ma liste", onglet) { App.bib.maListe() }.let { GrilleVue(pile, it) }
         }
         BarreHaut(onglet, opaque || onglet != Onglet.ACCUEIL || recherche.isNotBlank(), recherche, { recherche = it }, { onglet = it; recherche = "" },
-            { CacheAccueil.vider(); App.serveur.jetonProfil = ""; pile.remplacerTout(Ecran.Profils) })
+            { CacheAccueil.vider(); App.serveur.jetonProfil = ""; pile.remplacerTout(Ecran.Profils) }, { pile.aller(Ecran.Famille) })
     }
 }
 
 // ---------------- barre du haut (comme netflix.com) ----------------
 @Composable
-private fun BarreHaut(actuel: Onglet, opaque: Boolean, recherche: String, chercher: (String) -> Unit, choisir: (Onglet) -> Unit, changerProfil: () -> Unit) {
+private fun BarreHaut(actuel: Onglet, opaque: Boolean, recherche: String, chercher: (String) -> Unit, choisir: (Onglet) -> Unit, changerProfil: () -> Unit, famille: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().height(68.dp)
             .background(if (opaque) Brush.verticalGradient(listOf(Couleurs.fond, Couleurs.fond)) else Brush.verticalGradient(listOf(Color(0xCC000000), Color.Transparent)))
@@ -122,7 +122,7 @@ private fun BarreHaut(actuel: Onglet, opaque: Boolean, recherche: String, cherch
         Spacer(Modifier.weight(1f))
         ChampRecherche(recherche, chercher)
         Spacer(Modifier.width(22.dp))
-        MenuProfil(changerProfil)
+        MenuProfil(changerProfil, famille)
     }
 }
 
@@ -157,7 +157,7 @@ private fun ChampRecherche(texte: String, change: (String) -> Unit) {
 }
 
 @Composable
-private fun MenuProfil(changerProfil: () -> Unit) {
+private fun MenuProfil(changerProfil: () -> Unit, famille: () -> Unit) {
     var ouvert by remember { mutableStateOf(false) }
     val p = App.serveur.profil
     Box {
@@ -168,6 +168,7 @@ private fun MenuProfil(changerProfil: () -> Unit) {
         DropdownMenu(ouvert, { ouvert = false }, modifier = Modifier.background(Color(0xEE141414)).width(340.dp)) {
             Text(p?.nom ?: "", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             DropdownMenuItem(text = { Text("Changer de profil", color = Color.White) }, onClick = { ouvert = false; changerProfil() })
+            if (p?.admin == true) DropdownMenuItem(text = { Text("Gérer la famille (profils, appareils)", color = Color.White) }, onClick = { ouvert = false; famille() })
             HorizontalDivider(color = Color(0x33FFFFFF))
             Reglage("Lecture en plein écran", Reglages.pleinEcran.value) { Reglages.changerPleinEcran(it) }
             Reglage("Décodage par la carte graphique", Reglages.decodageMateriel.value) { Reglages.changerDecodage(it) }

@@ -15,7 +15,7 @@ class Bibliotheque(val s: Serveur) {
     suspend fun autoriserAppareil(nom: String, motDePasse: String): ReponseAppareil =
         s.post("/api/appareil", buildJsonObject { put("nom", nom); put("motDePasse", motDePasse); put("appareil", s.nomAppareil) }.toString())
 
-    suspend fun profils(): List<Profil> = s.get("/api/profils", appareil = true)
+    suspend fun profils(): List<Profil> { s.choisirAdresse(); return s.get("/api/profils", appareil = true) }
 
     suspend fun ouvrirProfil(id: String, code: String?): ReponseProfil =
         s.post("/api/profils/$id/ouvrir", buildJsonObject { if (code != null) put("code", code) }.toString(), appareil = true)
@@ -47,6 +47,24 @@ class Bibliotheque(val s: Serveur) {
             if (version != null) put("version", version); if (audio != null) put("audio", audio); put("sous", sous ?: -1)
         }.toString())
     }
+
+    // ---------- famille (profil administrateur) ----------
+    suspend fun profilsAdmin(): List<Profil> = s.get("/api/admin/profils")
+    suspend fun appareils(): List<Appareil> = s.get("/api/admin/appareils")
+    /** Création ou modification d'un profil ; champs null = inchangés (code "" = retirer le code, ageMax -1 = tout). */
+    suspend fun enregistrerProfil(id: String?, nom: String?, motDePasse: String?, code: String?, admin: Boolean?, ageMax: Int?): Profil {
+        val corps = buildJsonObject {
+            if (nom != null) put("nom", nom)
+            if (!motDePasse.isNullOrEmpty()) put("motDePasse", motDePasse)
+            if (code != null) put("code", code)
+            if (admin != null) put("admin", admin)
+            if (ageMax != null) { if (ageMax < 0) put("ageMax", kotlinx.serialization.json.JsonNull) else put("ageMax", ageMax) }
+        }.toString()
+        return JSON.decodeFromString(if (id == null) s.texte("POST", "/api/admin/profils", corps = corps) else s.texte("PATCH", "/api/admin/profils/$id", corps = corps))
+    }
+    suspend fun supprimerProfil(id: String) { s.texte("DELETE", "/api/admin/profils/$id") }
+    suspend fun renommerAppareil(id: String, nom: String) { s.texte("PATCH", "/api/admin/appareils/$id", corps = buildJsonObject { put("nom", nom) }.toString()) }
+    suspend fun retirerAppareil(id: String) { s.texte("DELETE", "/api/admin/appareils/$id") }
 
     // ---------- lecture ----------
     suspend fun signaler(id: String, version: String, positionS: Long, dureeS: Long, fini: Boolean, audio: Int?, sous: Int?): ReponseLecture =

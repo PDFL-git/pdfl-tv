@@ -27,9 +27,40 @@ class Serveur(private val prefs: Stockage, val nomAppareil: String) {
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
 
+    /** Adresse du serveur à la maison (celle tapée à l'installation). */
     var adresse: String
         get() = prefs.lire("adresse") ?: ""
-        set(v) = prefs.ecrire("adresse", v.trim().trimEnd('/'))
+        set(v) { prefs.ecrire("adresse", v.trim().trimEnd('/')); active = null }
+
+    /** Adresse depuis l'extérieur (donnée par le serveur, ex. https://pdfl-tv.duckdns.org). */
+    var exterieur: String
+        get() = prefs.lire("exterieur") ?: ""
+        set(v) = prefs.ecrire("exterieur", v.trim().trimEnd('/'))
+
+    /** Adresse utilisée en ce moment (maison si elle répond, sinon extérieur). */
+    @Volatile private var active: String? = null
+    val adresseActive: String get() = active ?: adresse
+    val dehors: Boolean get() = active != null && active != adresse
+
+    private val rapide: OkHttpClient by lazy { http.newBuilder().connectTimeout(2, TimeUnit.SECONDS).readTimeout(3, TimeUnit.SECONDS).build() }
+
+    private fun etatDe(base: String): EtatServeur? = runCatching {
+        rapide.newCall(Request.Builder().url("$base/api/etat").build()).execute().use { r ->
+            if (r.isSuccessful) JSON.decodeFromString<EtatServeur>(r.body?.string() ?: "") else null
+        }
+    }.getOrNull()
+
+    /**
+     * Choisit l'adresse : celle de la maison si le serveur y répond (on retient alors son adresse extérieure),
+     * sinon l'adresse extérieure. À appeler au lancement (écran « Qui regarde ? »).
+     */
+    suspend fun choisirAdresse() = withContext(Dispatchers.IO) {
+        val maison = adresse
+        val e = etatDe(maison)
+        if (e != null) { active = maison; e.exterieur?.takeIf { it.startsWith("http") }?.let { if (it.trimEnd('/') != maison) exterieur = it }; return@withContext }
+        val ext = exterieur
+        active = if (ext.isNotEmpty() && ext != maison && etatDe(ext) != null) ext else maison
+    }
 
     var jetonAppareil: String
         get() = prefs.lire("appareil") ?: ""
@@ -42,7 +73,7 @@ class Serveur(private val prefs: Stockage, val nomAppareil: String) {
     var profil: Profil? = null
 
     fun url(chemin: String, params: Map<String, Any?> = emptyMap()): HttpUrl {
-        val b = (adresse + chemin).toHttpUrl().newBuilder()
+        val b = (adresseActive + chemin).toHttpUrl().newBuilder()
         params.forEach { (k, v) -> if (v != null) b.addQueryParameter(k, v.toString()) }
         return b.build()
     }
