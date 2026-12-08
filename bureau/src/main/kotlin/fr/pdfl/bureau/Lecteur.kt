@@ -86,8 +86,6 @@ object Lecteur {
     fun avancer(s: Int) = cmd("seek", s.toString(), "relative+exact")
     fun allerA(s: Double) = cmd("seek", "%.2f".format(java.util.Locale.ROOT, s), "absolute")
     fun volume(v: Float) { val x = v.coerceIn(0f, 130f); EtatLecture.volume.floatValue = x; prop("volume", x.toInt().toString()); if (x > 0) muet(false) }
-    /** Commandes affichées : les sous-titres remontent au-dessus de la barre (comme Netflix) au lieu d'être assombris. */
-    fun remonterSousTitres(oui: Boolean) = prop("sub-pos", if (oui) "84" else "100")
     fun muet(m: Boolean) { EtatLecture.muet.value = m; prop("mute", if (m) "yes" else "no") }
     fun episodeSuivant() = cmd("seek", "100", "absolute-percent")
 
@@ -165,6 +163,9 @@ object Lecteur {
         opt("audio-file-auto", "no")
         opt("sub-font-size", "42")
         opt("stretch-image-subs-to-screen", "yes")   // sous-titres PGS en bas de l'écran (bande noire), comme Netflix
+        // un peu au-dessus du bas : jamais sous la barre de lecture (mpv ne déplace un sous-titre image
+        // qu'au suivant, donc pas de va-et-vient selon les commandes)
+        opt("sub-pos", "92")
         opt("sub-use-margins", "yes")
         opt("sub-ass-force-margins", "yes")
         opt("user-agent", "PDFL")
