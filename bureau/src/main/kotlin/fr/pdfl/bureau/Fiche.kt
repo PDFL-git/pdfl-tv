@@ -118,6 +118,7 @@ fun EcranFiche(pile: Pile, id: String) {
                 item {
                     Box(Modifier.fillMaxWidth().height(hautImage)) {
                         AsyncImage(x.fondGrand ?: x.fond, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
+                        BandeAnnonceFond(x.bandesAnnonces.firstOrNull()?.yt, coinSon = Modifier.align(Alignment.BottomEnd).padding(end = 56.dp, bottom = 40.dp))
                         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xE6000000), 0.5f to Color(0x55000000), 0.75f to Color.Transparent)))
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Couleurs.fond)))
                         Column(Modifier.align(Alignment.BottomStart).padding(start = 56.dp, bottom = 26.dp).fillMaxWidth(0.5f)) {

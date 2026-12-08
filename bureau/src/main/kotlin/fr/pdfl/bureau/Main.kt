@@ -40,6 +40,12 @@ object Reglages {
     fun changerDecodage(v: Boolean) { decodageMateriel.value = v; Prefs.ecrireOui("decodageMateriel", v) }
     fun changerPassthrough(v: Boolean) { passthrough.value = v; Prefs.ecrireOui("passthrough", v) }
     fun changerPleinEcran(v: Boolean) { pleinEcran.value = v; Prefs.ecrireOui("pleinEcran", v) }
+    /** Écran calé sur la fréquence du film (23,976 Hz…), comme la Shield. */
+    val frequence = mutableStateOf(Prefs.oui("frequence", true))
+    fun changerFrequence(v: Boolean) { frequence.value = v; Prefs.ecrireOui("frequence", v) }
+    /** Bandes-annonces en fond (accueil, fiches). */
+    val bandesAnnonces = mutableStateOf(Prefs.oui("bandesAnnonces", true))
+    fun changerBandesAnnonces(v: Boolean) { bandesAnnonces.value = v; Prefs.ecrireOui("bandesAnnonces", v); if (!v) BandeAnnonce.arreter() }
 }
 
 object App {

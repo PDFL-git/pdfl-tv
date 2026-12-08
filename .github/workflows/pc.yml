@@ -34,6 +34,13 @@ jobs:
           gh release download -R shinchiro/mpv-winbuild-cmake --pattern $nom -D mpv
           7z e "mpv/$nom" libmpv-2.dll -o"bureau/ressources/common" -y
           if (-not (Test-Path bureau/ressources/common/libmpv-2.dll)) { throw "libmpv-2.dll absente de l'archive" }
+      - name: yt-dlp (bandes-annonces en fond)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R yt-dlp/yt-dlp --pattern yt-dlp.exe -D bureau/ressources/common --clobber
+          if (-not (Test-Path bureau/ressources/common/yt-dlp.exe)) { throw "yt-dlp.exe absent" }
       - name: Fabriquer l'appli
         run: gradle --no-daemon -p bureau createDistributable
       - name: Fabriquer l'installateur (Inno Setup)

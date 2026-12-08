@@ -110,6 +110,8 @@ object FenetreLecture {
     /** Augmente quand la fenêtre de lecture revient au premier plan : les commandes reprennent le clavier. */
     val focus = androidx.compose.runtime.mutableIntStateOf(0)
     private var video: javax.swing.JFrame? = null
+    /** Écran où s'affiche la vidéo (pour la fréquence). */
+    fun ecran(): String? = Frequence.ecranDe(video)
     private var calque: ComposeDialog? = null
     private val ecoute = object : ComponentAdapter() {
         override fun componentResized(e: ComponentEvent?) = placer()

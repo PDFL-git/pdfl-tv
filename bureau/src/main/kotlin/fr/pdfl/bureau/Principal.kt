@@ -171,6 +171,8 @@ private fun MenuProfil(changerProfil: () -> Unit, famille: () -> Unit) {
             if (p?.admin == true) DropdownMenuItem(text = { Text("Gérer la famille (profils, appareils)", color = Color.White) }, onClick = { ouvert = false; famille() })
             HorizontalDivider(color = Color(0x33FFFFFF))
             Reglage("Lecture en plein écran", Reglages.pleinEcran.value) { Reglages.changerPleinEcran(it) }
+            Reglage("Bandes-annonces en fond", Reglages.bandesAnnonces.value) { Reglages.changerBandesAnnonces(it) }
+            Reglage("Écran à la fréquence du film (24 Hz)", Reglages.frequence.value) { Reglages.changerFrequence(it) }
             Reglage("Décodage par la carte graphique", Reglages.decodageMateriel.value) { Reglages.changerDecodage(it) }
             Reglage("Son tel quel vers l'ampli (TrueHD, DTS-HD, Atmos)", Reglages.passthrough.value) { Reglages.changerPassthrough(it) }
             Text("À activer seulement si ce PC est branché à un ampli en HDMI.", color = Couleurs.grisFonce, fontSize = 12.sp,
@@ -230,6 +232,7 @@ private fun Accueil(pile: Pile, defile: androidx.compose.foundation.lazy.LazyLis
 private fun Vedette(pile: Pile, v: Vignette, modifier: Modifier) {
     Box(modifier.fillMaxWidth()) {
         AsyncImage(v.fondGrand ?: v.fond, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
+        BandeAnnonceFond(v.bandeAnnonce, coinSon = Modifier.align(Alignment.BottomEnd).padding(end = 56.dp, bottom = 120.dp))
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xCC000000), 0.45f to Color(0x33000000), 0.7f to Color.Transparent)))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to Couleurs.fond)))
         Column(Modifier.align(Alignment.CenterStart).padding(start = 56.dp, top = 40.dp).fillMaxWidth(0.4f)) {

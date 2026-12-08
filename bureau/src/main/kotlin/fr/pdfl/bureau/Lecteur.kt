@@ -71,6 +71,9 @@ object Lecteur {
     @Volatile private var textesMpv: List<Piste> = emptyList()
     @Volatile private var rechargement = false
 
+    /** Un film est en cours de lecture (les bandes-annonces s'arrêtent). */
+    fun occupe(): Boolean = poignee != null || App.pile.actuel is Ecran.Lecture
+
     private fun charger(): LibMpv {
         lib?.let { return it }
         val dll = File(App.ressources, "libmpv-2.dll")
@@ -222,6 +225,8 @@ object Lecteur {
                 EtatLecture.duree.longValue = (v.duree ?: 0).toLong()
                 EtatLecture.suivant.value = null
 
+                // écran calé sur la fréquence du film (23,976 → 23 Hz…), remis comme avant à la fin
+                Frequence.adapter(pistes.firstOrNull { it.Type == "Video" }?.RealFrameRate, FenetreLecture.ecran())
                 l.mpv_set_property_string(h, "start", debut.toString())
                 l.mpv_set_property_string(h, "aid", aid(a?.Index))
                 l.mpv_set_property_string(h, "sid", sid(sous))
@@ -309,6 +314,7 @@ object Lecteur {
                 }
             }
         } finally {
+            Frequence.retablir()
             poignee = null
             runCatching { l.mpv_terminate_destroy(h) }
         }

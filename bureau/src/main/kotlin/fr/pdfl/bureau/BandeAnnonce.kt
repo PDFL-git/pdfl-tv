@@ -1,0 +1,242 @@
+package fr.pdfl.bureau
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asComposeImageBitmap
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import com.sun.jna.Library
+import com.sun.jna.Memory
+import com.sun.jna.Native
+import com.sun.jna.Pointer
+import com.sun.jna.StringArray
+import com.sun.jna.ptr.PointerByReference
+import kotlinx.coroutines.delay
+import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.ColorAlphaType
+import org.jetbrains.skia.ImageInfo
+import java.io.File
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+
+/**
+ * Bandes-annonces YouTube en fond (accueil, fiche), comme Netflix : l'adresse de la vidéo est trouvée par yt-dlp
+ * (installé avec l'appli, mis à jour une fois par jour), mpv la lit sans fenêtre et chaque image est dessinée dans
+ * l'appli. Si quoi que ce soit échoue, l'image fixe reste : rien ne s'affiche en erreur.
+ */
+object BandeAnnonce {
+    @Suppress("FunctionName")
+    private interface Mpv : Library {
+        fun mpv_create(): Pointer?
+        fun mpv_initialize(h: Pointer): Int
+        fun mpv_set_option_string(h: Pointer, nom: String, valeur: String): Int
+        fun mpv_set_property_string(h: Pointer, nom: String, valeur: String): Int
+        fun mpv_command(h: Pointer, args: StringArray): Int
+        fun mpv_wait_event(h: Pointer, timeout: Double): Pointer
+        fun mpv_terminate_destroy(h: Pointer)
+        fun mpv_render_context_create(res: PointerByReference, h: Pointer, params: Pointer): Int
+        fun mpv_render_context_update(ctx: Pointer): Long
+        fun mpv_render_context_render(ctx: Pointer, params: Pointer): Int
+        fun mpv_render_context_free(ctx: Pointer)
+    }
+    private val mpv: Mpv? by lazy {
+        runCatching {
+            val dll = File(App.ressources, "libmpv-2.dll")
+            Native.load(if (dll.exists()) dll.absolutePath else "libmpv-2", Mpv::class.java, mapOf(Library.OPTION_STRING_ENCODING to "UTF-8"))
+        }.onFailure { Journal.erreur("bande-annonce", it) }.getOrNull()
+    }
+
+    /** Son coupé (comme Netflix au départ) ; mémorisé. */
+    val muet = mutableStateOf(Prefs.oui("baMuet", true))
+    fun changerMuet(v: Boolean) { muet.value = v; Prefs.ecrireOui("baMuet", v); proprietes?.invoke("mute", if (v) "yes" else "no") }
+
+    /** Image courante (mise à jour par le fil de mpv) et son numéro (pour redessiner). */
+    val image = mutableStateOf<Bitmap?>(null)
+    val numero = mutableIntStateOf(0)
+    val enCours = mutableStateOf<String?>(null)       // id YouTube lu en ce moment
+    val fini = mutableIntStateOf(0)                   // augmente à la fin d'une bande-annonce
+
+    /** Numéro de la lecture voulue : un fil dont le numéro n'est plus le bon s'arrête de lui-même. */
+    @Volatile private var generation = 0
+    @Volatile private var proprietes: ((String, String) -> Unit)? = null
+
+    // ---------- yt-dlp ----------
+    private val dossier = File(System.getenv("LOCALAPPDATA") ?: System.getProperty("user.home"), "PDFL")
+    private val ytdlp: File? by lazy {
+        runCatching {
+            val local = File(dossier, "yt-dlp.exe")
+            val fourni = File(App.ressources, "yt-dlp.exe")
+            if (!local.exists() && fourni.exists()) fourni.copyTo(local, overwrite = true)
+            if (!local.exists()) return@runCatching null
+            // mise à jour une fois par jour (YouTube change souvent)
+            val marque = File(dossier, "yt-dlp.maj")
+            if (System.currentTimeMillis() - marque.lastModified() > 24 * 3600_000L) {
+                marque.writeText(System.currentTimeMillis().toString())
+                thread(isDaemon = true) { runCatching { executer(local, listOf("-U"), 120) } }
+            }
+            local
+        }.getOrNull()
+    }
+    private val adresses = mutableMapOf<String, Pair<Long, List<String>>>()
+
+    private fun executer(exe: File, args: List<String>, secondes: Long): String {
+        val p = ProcessBuilder(listOf(exe.absolutePath) + args).redirectErrorStream(false).start()
+        val sortie = p.inputStream.bufferedReader().readText()
+        if (!p.waitFor(secondes, TimeUnit.SECONDS)) { p.destroyForcibly(); return "" }
+        return sortie
+    }
+
+    /** Adresses directes (vidéo 720p au plus, puis son) d'une vidéo YouTube, gardées 2 h. */
+    private fun adresses(yt: String): List<String> {
+        synchronized(adresses) { adresses[yt]?.let { if (System.currentTimeMillis() - it.first < 2 * 3600_000L) return it.second } }
+        val exe = ytdlp ?: return emptyList()
+        val sortie = runCatching {
+            executer(exe, listOf("--no-warnings", "--no-playlist", "-g", "-f",
+                "bestvideo[height<=720][vcodec^=avc1]+bestaudio[ext=m4a]/bestvideo[height<=720]+bestaudio/best[height<=720]/best",
+                "https://www.youtube.com/watch?v=$yt"), 40)
+        }.getOrDefault("")
+        val l = sortie.lines().map { it.trim() }.filter { it.startsWith("http") }
+        if (l.isEmpty()) Journal.ecrire("bande-annonce $yt : yt-dlp n'a pas trouvé la vidéo")
+        else synchronized(adresses) { adresses[yt] = System.currentTimeMillis() to l }
+        return l
+    }
+
+    /** Lance la bande-annonce (remplace celle en cours). */
+    fun lire(yt: String) {
+        if (enCours.value == yt) return
+        val g = ++generation
+        enCours.value = yt
+        image.value = null
+        thread(name = "pdfl-bande-annonce", isDaemon = true) { runCatching { boucle(yt, g) }.onFailure { Journal.erreur("bande-annonce", it) } }
+    }
+
+    fun arreter() {
+        generation++
+        enCours.value = null
+        image.value = null
+    }
+
+    // mpv_render_param : { int type ; void* data } = 16 octets sur Windows 64 bits
+    private fun params(vararg p: Pair<Int, Pointer?>): Memory {
+        val m = Memory(16L * (p.size + 1)).apply { clear() }
+        p.forEachIndexed { i, (t, d) -> m.setInt(16L * i, t); m.setPointer(16L * i + 8, d) }
+        return m
+    }
+    private fun texte(s: String) = Memory(s.length + 1L).apply { setString(0, s, "UTF-8") }
+
+    private fun boucle(yt: String, g: Int) {
+        val l = mpv ?: return
+        val urls = adresses(yt)
+        if (urls.isEmpty() || g != generation || Lecteur.occupe()) return
+        val h = l.mpv_create() ?: return
+        var ctx: Pointer? = null
+        try {
+            fun opt(n: String, v: String) = l.mpv_set_option_string(h, n, v)
+            opt("config", "no"); opt("terminal", "no"); opt("vo", "libmpv"); opt("hwdec", "auto-copy-safe")
+            opt("idle", "yes"); opt("keep-open", "no"); opt("osc", "no"); opt("input-default-bindings", "no")
+            opt("mute", if (muet.value) "yes" else "no"); opt("volume", "60"); opt("cache", "yes"); opt("ytdl", "no")
+            opt("vd-lavc-threads", "2")
+            if (l.mpv_initialize(h) < 0) return
+            val r = PointerByReference()
+            if (l.mpv_render_context_create(r, h, params(1 to texte("sw"))) < 0) return
+            ctx = r.value
+            if (g == generation) proprietes = { n, v -> runCatching { l.mpv_set_property_string(h, n, v) } }
+            l.mpv_command(h, StringArray(arrayOf("loadfile", urls[0], "replace"), "UTF-8"))
+            val larg = 1280; val haut = 720
+            val taille = Memory(8).apply { setInt(0, larg); setInt(4, haut) }
+            val pas = Memory(8).apply { setLong(0, larg * 4L) }
+            val tampon = Memory(larg * haut * 4L)
+            val format = texte("bgr0")
+            val rendu = params(17 to taille, 18 to format, 19 to pas, 20 to tampon)
+            val octets = ByteArray(larg * haut * 4)
+            val info = ImageInfo.makeN32(larg, haut, ColorAlphaType.OPAQUE)
+            var bitmaps = listOf(Bitmap().apply { allocPixels(info) }, Bitmap().apply { allocPixels(info) })
+            var k = 0
+            var audioAjoute = false
+            while (g == generation && !Lecteur.occupe()) {
+                val ev = l.mpv_wait_event(h, 0.02)
+                when (ev.getInt(0)) {
+                    1 -> break                                           // arrêt
+                    8 -> if (!audioAjoute && urls.size > 1) {            // fichier ouvert : on ajoute le son (flux séparé)
+                        audioAjoute = true
+                        l.mpv_command(h, StringArray(arrayOf("audio-add", urls[1], "select"), "UTF-8"))
+                    }
+                    7 -> { fini.intValue++; break }                      // fin de la bande-annonce
+                }
+                val c = ctx ?: break
+                if (l.mpv_render_context_update(c) and 1L != 0L) {
+                    l.mpv_render_context_render(c, rendu)
+                    tampon.read(0, octets, 0, octets.size)
+                    val b = bitmaps[k]; k = 1 - k
+                    b.installPixels(info, octets, larg * 4)
+                    if (g == generation) { image.value = b; numero.intValue++ }
+                }
+            }
+        } finally {
+            if (g == generation) { proprietes = null; image.value = null }
+            ctx?.let { runCatching { l.mpv_render_context_free(it) } }
+            runCatching { l.mpv_terminate_destroy(h) }
+        }
+    }
+}
+
+/**
+ * Bande-annonce par-dessus une image de fond : commence après [delai] ms, apparaît en fondu, s'arrête quand
+ * l'écran disparaît ou quand un film démarre. Bouton son en bas à droite.
+ */
+@Composable
+fun BoxScope.BandeAnnonceFond(yt: String?, delai: Long = 2500, coinSon: Modifier = Modifier.align(Alignment.BottomEnd).padding(end = 56.dp, bottom = 40.dp)) {
+    if (yt == null || !Reglages.bandesAnnonces.value) return
+    var demarree by remember(yt) { mutableStateOf(false) }
+    LaunchedEffect(yt) { delay(delai); demarree = true; BandeAnnonce.lire(yt) }
+    DisposableEffect(yt) { onDispose { if (BandeAnnonce.enCours.value == yt) BandeAnnonce.arreter() } }
+    val img = BandeAnnonce.image.value
+    val visible = demarree && img != null && BandeAnnonce.enCours.value == yt
+    val opacite by animateFloatAsState(if (visible) 1f else 0f, tween(900), label = "ba")
+    if (opacite > 0f) {
+        BandeAnnonce.numero.intValue      // relu : redessine à chaque nouvelle image
+        Canvas(Modifier.fillMaxSize().alpha(opacite)) {
+            val b = BandeAnnonce.image.value ?: return@Canvas
+            // remplir la zone en gardant les proportions (recadrage comme ContentScale.Crop, calé en haut)
+            val e = maxOf(size.width / b.width, size.height / b.height)
+            val w = (b.width * e).toInt(); val hh = (b.height * e).toInt()
+            drawImage(b.asComposeImageBitmap(), dstOffset = IntOffset(((size.width - w) / 2).toInt(), 0), dstSize = IntSize(w, hh))
+        }
+    }
+    if (visible) {
+        val muet = BandeAnnonce.muet.value
+        Box(coinSon.size(44.dp).clip(CircleShape).border(2.dp, Color(0xB3FFFFFF), CircleShape).background(Color(0x66000000)).main()
+            .clickable { BandeAnnonce.changerMuet(!muet) }, contentAlignment = Alignment.Center) {
+            Icon(if (muet) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp, if (muet) "Activer le son" else "Couper le son",
+                tint = Color.White, modifier = Modifier.size(24.dp))
+        }
+    }
+}
