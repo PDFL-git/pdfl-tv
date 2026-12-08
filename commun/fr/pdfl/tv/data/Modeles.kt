@@ -31,6 +31,8 @@ data class Profil(
     val ageMax: Int? = null,
     /** Le profil a un mot de passe (il peut autoriser un appareil). */
     val motDePasse: Boolean = false,
+    /** Photo de profil : « g:N » (image générique de l'appli), « photo:<clé> » (photo envoyée), null = initiale. */
+    val avatar: String? = null,
 )
 
 @Serializable

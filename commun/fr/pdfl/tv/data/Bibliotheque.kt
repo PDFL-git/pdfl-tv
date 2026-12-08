@@ -21,6 +21,13 @@ class Bibliotheque(val s: Serveur) {
         s.post("/api/profils/$id/ouvrir", buildJsonObject { if (code != null) put("code", code) }.toString(), appareil = true)
 
     suspend fun moi(): Profil = s.get("/api/moi")
+    /** Photo de profil : image générique (« g:N »), photo (PNG / JPEG en base64) ou rien (initiale). */
+    suspend fun changerAvatar(id: String, generique: String?, image: String?): Profil =
+        s.post("/api/profils/$id/avatar", buildJsonObject {
+            if (generique != null) put("generique", generique); if (image != null) put("image", image)
+        }.toString())
+    /** Adresse de la photo envoyée d'un profil (null si image générique ou aucune). */
+    fun urlAvatar(p: Profil): String? = p.avatar?.takeIf { it.startsWith("photo:") }?.let { s.url("/api/avatars/${p.id}", mapOf("c" to it.removePrefix("photo:"))).toString() }
 
     // ---------- listes ----------
     suspend fun accueil(): Accueil = s.get("/api/accueil")

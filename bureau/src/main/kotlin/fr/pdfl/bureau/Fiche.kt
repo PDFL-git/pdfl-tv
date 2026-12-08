@@ -257,7 +257,7 @@ private fun Infos(t: String, v: String) {
 }
 
 @Composable
-private fun Retour(pile: Pile) {
+fun Retour(pile: Pile) {
     Box(Modifier.padding(20.dp).size(46.dp).clip(CircleShape).background(Color(0x99000000)).main().clickable { pile.retour() },
         contentAlignment = Alignment.Center) {
         Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour", tint = Color.White, modifier = Modifier.size(28.dp))

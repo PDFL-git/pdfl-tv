@@ -81,9 +81,8 @@ fun EcranFamille(pile: Pile) {
                 color = Couleurs.grisFonce, fontSize = 14.sp, modifier = Modifier.padding(bottom = 10.dp))
             profils.forEach { p ->
                 Row(Modifier.widthIn(max = 1000.dp).fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(56.dp).clip(RoundedCornerShape(5.dp)).background(couleur(p.couleur)), contentAlignment = Alignment.Center) {
-                        Text(p.nom.take(1).uppercase(), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                    }
+                    // clic sur l'image : changer la photo de ce profil
+                    ImageProfil(p, Modifier.size(56.dp).clip(RoundedCornerShape(5.dp)).main().clickable { pile.aller(Ecran.Avatar(p)) }, 56.dp)
                     Spacer(Modifier.width(18.dp))
                     Column(Modifier.weight(1f)) {
                         Text(p.nom + if (p.id == App.serveur.profil?.id) "  (toi)" else "", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)

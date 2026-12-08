@@ -20,6 +20,7 @@ sealed class Ecran {
     data class Principal(val onglet: Onglet = Onglet.ACCUEIL) : Ecran()
     data class Fiche(val id: String) : Ecran()
     data object Famille : Ecran()
+    data class Avatar(val profil: fr.pdfl.tv.data.Profil) : Ecran()
 }
 
 enum class Onglet { RECHERCHE, ACCUEIL, SERIES, FILMS, MA_LISTE }
@@ -54,6 +55,7 @@ fun AppPdfl() {
             is Ecran.Principal -> EcranPrincipal(pile, e.onglet)
             is Ecran.Fiche -> EcranFiche(pile, e.id)
             Ecran.Famille -> EcranFamille(pile)
+            is Ecran.Avatar -> EcranAvatar(pile, e.profil)
         }
         FenetreMiseAJour()
     }

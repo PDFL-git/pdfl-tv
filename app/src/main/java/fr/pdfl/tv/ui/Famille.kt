@@ -78,9 +78,7 @@ fun EcranFamille(pile: Pile) {
         item { Text("Profils", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp)) }
         items(profils, key = { it.id }) { p ->
             LigneFocus(Modifier.then(if (p == profils.first()) Modifier.focusRequester(premier) else Modifier), onClick = { edition = p }) { focus ->
-                Box(Modifier.size(54.dp).clip(RoundedCornerShape(5.dp)).background(couleur(p.couleur)), contentAlignment = Alignment.Center) {
-                    Text(p.nom.take(1).uppercase(), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                }
+                ImageProfil(p, Modifier.size(54.dp).clip(RoundedCornerShape(5.dp)), 54.dp)
                 Spacer(Modifier.width(18.dp))
                 Column {
                     Text(p.nom, color = if (focus) Color.Black else Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)

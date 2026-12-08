@@ -248,7 +248,7 @@ fun CarteProfil(p: Profil, modifier: Modifier, taille: Int = 150, onClick: () ->
                 .background(couleur(p.couleur)),
             contentAlignment = Alignment.Center,
         ) {
-            Text(p.nom.take(1).uppercase(), fontSize = (taille * 0.43f).sp, fontWeight = FontWeight.Bold, color = Color.White)
+            ImageProfil(p, Modifier.fillMaxSize(), taille.dp)
             if (p.code) Text("🔒", fontSize = 18.sp, modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp))
         }
         Spacer(Modifier.height(12.dp))

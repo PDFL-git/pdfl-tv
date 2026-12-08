@@ -31,6 +31,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Search
@@ -103,13 +104,13 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
         }
         // menu ouvert : l'écran s'assombrit derrière (comme Netflix)
         if (menuOuvert) Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xF5000000), 0.3f to Color(0xE6000000), 0.75f to Color(0x80000000))))
-        Menu(onglet, menuOuvert, { menuOuvert = it }, { onglet = it }, { CacheAccueil.vider(); MemoireOnglet.onglet.value = Onglet.ACCUEIL; App.serveur.jetonProfil = ""; pile.remplacerTout(Ecran.Profils) }, { pile.aller(Ecran.Famille) })
+        Menu(onglet, menuOuvert, { menuOuvert = it }, { onglet = it }, { CacheAccueil.vider(); MemoireOnglet.onglet.value = Onglet.ACCUEIL; App.serveur.jetonProfil = ""; pile.remplacerTout(Ecran.Profils) }, { pile.aller(Ecran.Famille) }, { pile.aller(Ecran.Avatar(it)) })
     }
 }
 
 // ---------------- menu de gauche (comme Netflix : icônes, s'ouvre avec les noms quand on y va) ----------------
 @Composable
-private fun Menu(actuel: Onglet, ouvert: Boolean, ouvrirMenu: (Boolean) -> Unit, choisir: (Onglet) -> Unit, profils: () -> Unit, famille: () -> Unit) {
+private fun Menu(actuel: Onglet, ouvert: Boolean, ouvrirMenu: (Boolean) -> Unit, choisir: (Onglet) -> Unit, profils: () -> Unit, famille: () -> Unit, photo: (fr.pdfl.tv.data.Profil) -> Unit) {
     val largeur by animateDpAsState(if (ouvert) 320.dp else 72.dp, label = "menu")
     val nom = App.serveur.profil?.nom ?: ""
     Box(
@@ -126,6 +127,7 @@ private fun Menu(actuel: Onglet, ouvert: Boolean, ouvrirMenu: (Boolean) -> Unit,
             ElementMenu(Icons.Filled.Add, "Ma liste", actuel == Onglet.MA_LISTE, ouvert) { choisir(Onglet.MA_LISTE) }
             Spacer(Modifier.height(30.dp))
             ElementMenu(null, if (nom.isNotEmpty()) "$nom · changer" else "Changer de profil", false, ouvert, lettre = nom.take(1).uppercase()) { profils() }
+            App.serveur.profil?.let { moi -> ElementMenu(Icons.Filled.AccountCircle, "Photo de profil", false, ouvert) { photo(moi) } }
             if (App.serveur.profil?.admin == true) ElementMenu(Icons.Filled.Settings, "Gérer la famille", false, ouvert) { famille() }
         }
     }
@@ -145,9 +147,7 @@ private fun ElementMenu(icone: ImageVector?, texte: String, actif: Boolean, ouve
     ) {
         val c = when { focus -> Color.Black; actif -> Color.White; else -> Couleurs.grisFonce }
         if (icone != null) Icon(icone, texte, tint = c, modifier = Modifier.size(26.dp))
-        else Box(Modifier.size(26.dp).clip(RoundedCornerShape(4.dp)).background(couleur(App.serveur.profil?.couleur ?: "#E50914")), contentAlignment = Alignment.Center) {
-            Text(lettre.ifEmpty { "?" }, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-        }
+        else ImageProfil(App.serveur.profil, Modifier.size(26.dp).clip(RoundedCornerShape(4.dp)), 26.dp)
         if (ouvert) {
             Spacer(Modifier.width(16.dp))
             Text(texte, color = c, fontSize = 18.sp, fontWeight = if (actif || focus) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
