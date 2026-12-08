@@ -78,20 +78,18 @@ fun couleur(hex: String): Color = runCatching { Color(android.graphics.Color.par
 // ---------------- badges ----------------
 @Composable
 fun LigneBadges(liste: List<Badge>, modifier: Modifier = Modifier, petit: Boolean = false) {
-    // même hauteur pour tous ; résolution en plein (blanc), le reste en contour sur fond sombre (comme l'appli PC)
-    val haut = if (petit) 16.dp else 22.dp
+    // même style pour tous (la hauteur vient du texte : rien n'est coupé) ; résolution en blanc plein, le reste en contour
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(if (petit) 4.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
         liste.forEach { b ->
             val plein = b.k == "res"
-            Box(
-                Modifier.height(haut).clip(RoundedCornerShape(4.dp))
+            Text(
+                b.t, fontSize = if (petit) 9.sp else 12.sp, lineHeight = if (petit) 12.sp else 15.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                color = if (plein) Color.Black else Color.White,
+                modifier = Modifier.clip(RoundedCornerShape(4.dp))
                     .background(if (plein) Color(0xF2FFFFFF) else Color(0xB3141414))
                     .then(if (plein) Modifier else Modifier.border(1.dp, Color(0x80FFFFFF), RoundedCornerShape(4.dp)))
-                    .padding(horizontal = if (petit) 4.dp else 7.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(b.t, fontSize = if (petit) 9.sp else 12.sp, fontWeight = FontWeight.Bold, color = if (plein) Color.Black else Color.White, maxLines = 1)
-            }
+                    .padding(horizontal = if (petit) 5.dp else 7.dp, vertical = if (petit) 1.dp else 3.dp),
+            )
         }
     }
 }
