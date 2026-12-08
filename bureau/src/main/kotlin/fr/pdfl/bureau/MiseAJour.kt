@@ -47,7 +47,7 @@ data class VersionGithubPc(val tag_name: String = "", val body: String = "", val
 /** Nouvelle version de l'appli PC : numéro, adresse de l'installateur, taille, notes. */
 data class NouveautePc(val numero: Int, val url: String, val taille: Long, val notes: String)
 
-/** Mise à jour depuis les Releases GitHub (étiquettes « pc-0.N », installateur pdfl-pc.msi). */
+/** Mise à jour depuis les Releases GitHub (étiquettes « pc-0.N », installateur pdfl-pc-setup.exe). */
 object MiseAJourPc {
     private val http = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(120, TimeUnit.SECONDS).build()
 
@@ -62,7 +62,7 @@ object MiseAJourPc {
                 val v = liste.filter { it.tag_name.startsWith("pc-") }
                     .maxByOrNull { Regex("(\\d+)$").find(it.tag_name)?.groupValues?.get(1)?.toIntOrNull() ?: 0 } ?: return@use null
                 val n = Regex("(\\d+)$").find(v.tag_name)?.groupValues?.get(1)?.toIntOrNull() ?: return@use null
-                val msi = v.assets.firstOrNull { it.name.endsWith(".msi") } ?: return@use null
+                val msi = v.assets.firstOrNull { it.name.endsWith(".exe") } ?: return@use null
                 if (n > App.version) NouveautePc(n, msi.browser_download_url, msi.size, v.body.lines().firstOrNull() ?: "") else null
             }
         }.getOrNull()
@@ -70,7 +70,7 @@ object MiseAJourPc {
 
     /** Télécharge l'installateur, le lance (installation par-dessus, sans droits administrateur) et ferme l'appli. */
     suspend fun installer(n: NouveautePc, progression: (Float) -> Unit): Nothing = withContext(Dispatchers.IO) {
-        val fichier = File(System.getProperty("java.io.tmpdir"), "pdfl-pc-${n.numero}.msi")
+        val fichier = File(System.getProperty("java.io.tmpdir"), "pdfl-pc-setup-${n.numero}.exe")
         http.newCall(Request.Builder().url(n.url).header("User-Agent", "pdfl-pc").build()).execute().use { r ->
             if (!r.isSuccessful) throw Exception("téléchargement impossible (HTTP ${r.code})")
             val corps = r.body ?: throw Exception("téléchargement vide")
@@ -86,7 +86,8 @@ object MiseAJourPc {
                 }
             }
         }
-        ProcessBuilder("msiexec", "/i", fichier.absolutePath, "/passive").start()
+        // installation silencieuse ; l'installateur rouvre PDFL à la fin
+        ProcessBuilder(fichier.absolutePath, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART").start()
         Lecteur.arreter()
         delay(500)
         exitProcess(0)
