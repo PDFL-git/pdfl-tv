@@ -56,7 +56,8 @@ object Pistes {
         val st = pistes.filter { it.Type == "Subtitle" && !annexe(it) }
         if (st.size < 2 || st.any { (it.Images ?: 0) <= 0 }) return pistes
         val roles = mutableMapOf<Int, String>()
-        st.groupBy { langue(it) }.values.filter { it.size >= 2 }.forEach { g ->
+        // par langue, VFF / VFQ à part, et images (PGS) à part du texte (SRT) : leurs nombres ne se comparent pas
+        st.groupBy { Triple(langue(it), vfq(it), srt(it)) }.values.filter { it.size >= 2 }.forEach { g ->
             val max = g.maxOf { it.Images!! }
             val forcees = g.filter { it.Images!! < max * 0.35 || forceNom(it) && it.Images!! < max * 0.6 }
             val autres = (g - forcees.toSet()).sortedByDescending { it.Images!! }

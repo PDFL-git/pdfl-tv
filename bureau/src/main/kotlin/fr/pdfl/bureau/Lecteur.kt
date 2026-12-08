@@ -48,6 +48,7 @@ object EtatLecture {
     val pistes = mutableStateOf<List<Piste>>(emptyList())
     val audio = mutableStateOf<Int?>(null)
     val sous = mutableStateOf<Int?>(null)
+    val decalage = mutableLongStateOf(0L)          // décalage des sous-titres (ms), remis à 0 à chaque film
     val suivant = mutableStateOf<String?>(null)    // « S1 É2 · Titre » si un épisode suit
 }
 
@@ -86,6 +87,12 @@ object Lecteur {
     fun avancer(s: Int) = cmd("seek", s.toString(), "relative+exact")
     fun allerA(s: Double) = cmd("seek", "%.2f".format(java.util.Locale.ROOT, s), "absolute")
     fun volume(v: Float) { val x = v.coerceIn(0f, 130f); EtatLecture.volume.floatValue = x; prop("volume", x.toInt().toString()); if (x > 0) muet(false) }
+    /** Sous-titres en avance / en retard sur un fichier mal calé : + = plus tard, − = plus tôt (pas de 0,25 s). */
+    fun decaler(ms: Long) {
+        val v = if (ms == 0L) 0L else (EtatLecture.decalage.longValue + ms).coerceIn(-60_000, 60_000)
+        EtatLecture.decalage.longValue = v
+        prop("sub-delay", "%.3f".format(java.util.Locale.ROOT, v / 1000.0))
+    }
     fun muet(m: Boolean) { EtatLecture.muet.value = m; prop("mute", if (m) "yes" else "no") }
     fun episodeSuivant() = cmd("seek", "100", "absolute-percent")
 
@@ -122,6 +129,7 @@ object Lecteur {
 
     /** Démarre mpv dans la fenêtre native wid (appelé par l'écran de lecture). */
     fun demarrer(d: DemandeLecture, wid: Long) {
+        EtatLecture.decalage.longValue = 0
         thread(name = "pdfl-lecteur", isDaemon = true) {
             runCatching { jouer(d, wid) }
                 .onFailure { Journal.erreur("lecture", it); App.message.value = "Lecture impossible : ${it.message ?: it.javaClass.simpleName}" }

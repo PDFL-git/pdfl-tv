@@ -238,6 +238,8 @@ private fun Commandes() {
                     Key.Escape -> if (panneau) panneau = false else if (FenetreLecture.pleinEcran.value) basculerPleinEcran() else Lecteur.arreter()
                     Key.Backspace -> Lecteur.arreter()
                     Key.S -> panneau = !panneau
+                    Key.G -> Lecteur.decaler(-250)
+                    Key.H -> Lecteur.decaler(250)
                     Key.N -> if (e.suivant.value != null) Lecteur.episodeSuivant()
                     else -> return@onPreviewKeyEvent false
                 }
@@ -377,13 +379,30 @@ private fun PanneauPistes(modifier: Modifier, fermer: () -> Unit) {
         }
         Column(Modifier.weight(1f)) {
             Text("Sous-titres", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 10.dp))
-            LazyColumn(Modifier.height(300.dp)) {
+            LazyColumn(Modifier.height(260.dp)) {
                 item { LignePiste("Aucun", e.sous.value == null) { Lecteur.choisirSous(null) } }
                 items(p.filter { it.Type == "Subtitle" }.sortedBy { it.Index }, key = { it.Index }) { x ->
                     LignePiste(Pistes.nomSousTitre(x), e.sous.value == x.Index) { Lecteur.choisirSous(x.Index) }
                 }
             }
+            // décalage des sous-titres (touches G / H) : pour un fichier dont les sous-titres ne sont pas calés
+            val d = e.decalage.longValue
+            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Décalage", color = Couleurs.gris, fontSize = 15.sp, modifier = Modifier.width(80.dp))
+                BoutonDecalage("−") { Lecteur.decaler(-250) }
+                Text(if (d == 0L) "0 s" else "%+.2f s".format(java.util.Locale.FRANCE, d / 1000.0), color = Color.White, fontSize = 15.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.width(84.dp))
+                BoutonDecalage("+") { Lecteur.decaler(250) }
+                if (d != 0L) Text("Remettre", color = Couleurs.gris, fontSize = 14.sp, modifier = Modifier.padding(start = 12.dp).main().clickable { Lecteur.decaler(0) })
+            }
         }
+    }
+}
+
+@Composable
+private fun BoutonDecalage(t: String, onClick: () -> Unit) {
+    Box(Modifier.size(30.dp).clip(RoundedCornerShape(4.dp)).background(Color(0x33FFFFFF)).main().clickable { onClick() }, contentAlignment = Alignment.Center) {
+        Text(t, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
     }
 }
 
