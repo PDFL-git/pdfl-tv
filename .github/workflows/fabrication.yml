@@ -1,0 +1,42 @@
+# Fabrique l'appli à chaque envoi sur main et la publie : https://github.com/PDFL-git/pdfl-tv/releases/latest/download/pdfl-tv.apk
+name: Fabrication
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: fabrication
+  cancel-in-progress: true
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Clé de signature (secrets du dépôt)
+        env:
+          CLE: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$CLE" ]; then echo "$CLE" | base64 -d > pdfl.jks; echo "clé PDFL utilisée"; else echo "pas de clé : clé de débogage"; fi
+      - name: Fabriquer
+        env:
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: gradle --no-daemon :app:assembleRelease
+      - name: Renommer
+        run: cp app/build/outputs/apk/release/app-release.apk pdfl-tv.apk && rm -f pdfl.jks
+      - name: Publier
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.${{ github.run_number }}
+          name: PDFL TV 0.${{ github.run_number }}
+          body: ${{ github.event.head_commit.message }}
+          files: pdfl-tv.apk
+          make_latest: true
