@@ -84,7 +84,9 @@ object BandeAnnonce {
 
     /** Son coupé (comme Netflix au départ) ; mémorisé. */
     val muet = mutableStateOf(Prefs.oui("baMuet", true))
-    fun changerMuet(v: Boolean) { muet.value = v; Prefs.ecrireOui("baMuet", v); proprietes?.invoke("mute", if (v) "yes" else "no") }
+    fun changerMuet(v: Boolean) { muet.value = v; Prefs.ecrireOui("baMuet", v); muetAChanger = true }
+    /** Le son est changé par le fil de la bande-annonce lui-même (depuis l'écran, mpv pouvait bloquer l'image). */
+    @Volatile private var muetAChanger = false
 
     /** Image courante (mise à jour par le fil de mpv) et son numéro (pour redessiner). */
     val image = mutableStateOf<Bitmap?>(null)
@@ -225,7 +227,7 @@ object BandeAnnonce {
             opt("config", "no"); opt("terminal", "no"); opt("vo", "libmpv"); opt("hwdec", "auto-copy-safe")
             opt("idle", "yes"); opt("keep-open", "no"); opt("osc", "no"); opt("input-default-bindings", "no")
             opt("mute", if (muet.value) "yes" else "no"); opt("volume", "60"); opt("cache", "yes"); opt("ytdl", "no")
-            opt("vd-lavc-threads", "2")
+            opt("vd-lavc-threads", "4"); opt("framedrop", "vo"); opt("audio-client-name", "PDFL")
             if (l.mpv_initialize(h) < 0) return
             val r = PointerByReference()
             if (l.mpv_render_context_create(r, h, params(1 to texte("sw"))) < 0) return
@@ -252,7 +254,17 @@ object BandeAnnonce {
             var bitmaps = listOf(Bitmap().apply { allocPixels(info) }, Bitmap().apply { allocPixels(info) })
             var k = 0
             var audioAjoute = false
+            var suivi = System.currentTimeMillis()
+            var rendus = 0
             while (g == generation && !Lecteur.occupe()) {
+                if (muetAChanger) { muetAChanger = false; l.mpv_set_property_string(h, "mute", if (muet.value) "yes" else "no") }
+                // contrôle toutes les 5 s : images affichées, position (dans le journal, pour les soucis d'image figée)
+                if (System.currentTimeMillis() - suivi > 5000) {
+                    suivi = System.currentTimeMillis()
+                    val lire = { n: String -> l.mpv_get_property_string(h, n)?.let { x -> val v = x.getString(0, "UTF-8"); l.mpv_free(x); v } }
+                    Journal.ecrire("bande-annonce $yt : ${lire("time-pos")?.take(5)} s, $rendus images en 5 s, perdues ${lire("frame-drop-count")}, pause ${lire("paused-for-cache")}")
+                    rendus = 0
+                }
                 val ev = l.mpv_wait_event(h, 0.01)
                 when (ev.getInt(0)) {
                     1 -> break                                           // arrêt
@@ -277,6 +289,7 @@ object BandeAnnonce {
                     val b = bitmaps[k]; k = 1 - k
                     b.installPixels(info, octets, larg * 4)
                     if (g == generation) { image.value = b; numero.intValue++ }
+                    rendus++
                 }
             }
         } finally {
