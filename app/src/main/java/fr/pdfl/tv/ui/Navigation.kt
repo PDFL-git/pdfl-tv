@@ -53,5 +53,6 @@ fun AppPdfl() {
             is Ecran.Principal -> EcranPrincipal(pile, e.onglet)
             is Ecran.Fiche -> EcranFiche(pile, e.id)
         }
+        FenetreMiseAJour()
     }
 }
