@@ -73,9 +73,12 @@ object CacheAccueil {
     fun vider() { rangees = emptyList(); vedette = null; date = 0L }
 }
 
+/** Onglet en cours, gardé quand on ouvre une fiche (retour au même endroit). */
+object MemoireOnglet { val onglet = mutableStateOf(Onglet.ACCUEIL) }
+
 @Composable
 fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
-    var onglet by remember { mutableStateOf(ongletDepart) }
+    var onglet by MemoireOnglet.onglet
     var menuOuvert by remember { mutableStateOf(false) }
     // un épisode ouvre la fiche de sa série
     val ouvrir: (Vignette) -> Unit = { e -> pile.aller(Ecran.Fiche(if (e.estEpisode && e.serie != null) e.serie else e.id)) }
@@ -97,7 +100,7 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
         }
         // menu ouvert : l'écran s'assombrit derrière (comme Netflix)
         if (menuOuvert) Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xF5000000), 0.3f to Color(0xE6000000), 0.75f to Color(0x80000000))))
-        Menu(onglet, menuOuvert, { menuOuvert = it }, { onglet = it }, { CacheAccueil.vider(); App.serveur.jetonProfil = ""; pile.remplacerTout(Ecran.Profils) }, { pile.aller(Ecran.Famille) })
+        Menu(onglet, menuOuvert, { menuOuvert = it }, { onglet = it }, { CacheAccueil.vider(); MemoireOnglet.onglet.value = Onglet.ACCUEIL; App.serveur.jetonProfil = ""; pile.remplacerTout(Ecran.Profils) }, { pile.aller(Ecran.Famille) })
     }
 }
 
@@ -115,8 +118,8 @@ private fun Menu(actuel: Onglet, ouvert: Boolean, ouvrirMenu: (Boolean) -> Unit,
         Column(Modifier.fillMaxHeight().padding(vertical = 28.dp), verticalArrangement = Arrangement.Center) {
             ElementMenu(Icons.Filled.Search, "Recherche", actuel == Onglet.RECHERCHE, ouvert) { choisir(Onglet.RECHERCHE) }
             ElementMenu(Icons.Filled.Home, "Accueil", actuel == Onglet.ACCUEIL, ouvert) { choisir(Onglet.ACCUEIL) }
-            ElementMenu(Icons.Filled.Tv, "Séries", actuel == Onglet.SERIES, ouvert) { choisir(Onglet.SERIES) }
             ElementMenu(Icons.Filled.Movie, "Films", actuel == Onglet.FILMS, ouvert) { choisir(Onglet.FILMS) }
+            ElementMenu(Icons.Filled.Tv, "Séries", actuel == Onglet.SERIES, ouvert) { choisir(Onglet.SERIES) }
             ElementMenu(Icons.Filled.Add, "Ma liste", actuel == Onglet.MA_LISTE, ouvert) { choisir(Onglet.MA_LISTE) }
             Spacer(Modifier.height(30.dp))
             ElementMenu(null, if (nom.isNotEmpty()) "$nom · changer" else "Changer de profil", false, ouvert, lettre = nom.take(1).uppercase()) { profils() }

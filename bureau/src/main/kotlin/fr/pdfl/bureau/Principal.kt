@@ -81,15 +81,25 @@ object CacheAccueil {
 fun ouvrir(pile: Pile, v: Vignette) = pile.aller(Ecran.Fiche(if (v.estEpisode && v.serie != null) v.serie!! else v.id))
 fun lireVignette(v: Vignette) = Lecteur.lancer(listOf(v.id), debut = -1L)
 
+/** Où on en était (onglet, recherche, défilement) : on y revient en sortant d'une fiche. Vidé au changement de profil. */
+object Memoire {
+    val onglet = mutableStateOf(Onglet.ACCUEIL)
+    val recherche = mutableStateOf("")
+    var defile = androidx.compose.foundation.lazy.LazyListState()
+    val grilles = mutableMapOf<Any, androidx.compose.foundation.lazy.grid.LazyGridState>()
+    val listes = mutableMapOf<Any, List<Vignette>>()
+    fun vider() { onglet.value = Onglet.ACCUEIL; recherche.value = ""; defile = androidx.compose.foundation.lazy.LazyListState(); grilles.clear(); listes.clear() }
+}
+
 @Composable
 fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
-    var onglet by remember { mutableStateOf(ongletDepart) }
-    var recherche by remember { mutableStateOf("") }
-    val defile = rememberLazyListState()
+    var onglet by Memoire.onglet
+    var recherche by Memoire.recherche
+    val defile = Memoire.defile
     val opaque by remember { derivedStateOf { defile.firstVisibleItemIndex > 0 || defile.firstVisibleItemScrollOffset > 40 } }
     LaunchedEffect(Unit) {
         runCatching { App.bib.moi() }.onSuccess { App.serveur.profil = it }
-            .onFailure { if (it is ErreurServeur && it.code == 401) { CacheAccueil.vider(); pile.remplacerTout(Ecran.Profils) } }
+            .onFailure { if (it is ErreurServeur && it.code == 401) { CacheAccueil.vider(); Memoire.vider(); pile.remplacerTout(Ecran.Profils) } }
     }
     Box(Modifier.fillMaxSize()) {
         when {
@@ -100,7 +110,7 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
             else -> Grille("Ma liste", onglet) { App.bib.maListe() }.let { GrilleVue(pile, it) }
         }
         BarreHaut(onglet, opaque || onglet != Onglet.ACCUEIL || recherche.isNotBlank(), recherche, { recherche = it }, { onglet = it; recherche = "" },
-            { CacheAccueil.vider(); App.serveur.jetonProfil = ""; pile.remplacerTout(Ecran.Profils) }, { pile.aller(Ecran.Famille) })
+            { CacheAccueil.vider(); Memoire.vider(); App.serveur.jetonProfil = ""; pile.remplacerTout(Ecran.Profils) }, { pile.aller(Ecran.Famille) })
     }
 }
 
@@ -115,7 +125,7 @@ private fun BarreHaut(actuel: Onglet, opaque: Boolean, recherche: String, cherch
     ) {
         Text("PDFL", color = Couleurs.rouge, fontSize = 30.sp, fontWeight = FontWeight.Black, modifier = Modifier.main().clickable { choisir(Onglet.ACCUEIL) })
         Spacer(Modifier.width(40.dp))
-        listOf(Onglet.ACCUEIL, Onglet.SERIES, Onglet.FILMS, Onglet.MA_LISTE).forEach { o ->
+        listOf(Onglet.ACCUEIL, Onglet.FILMS, Onglet.SERIES, Onglet.MA_LISTE).forEach { o ->
             LienHaut(o.nom, o == actuel && recherche.isBlank()) { choisir(o) }
             Spacer(Modifier.width(22.dp))
         }
@@ -264,9 +274,10 @@ private class Grille(val titre: String, val cle: Any, val charger: suspend () ->
 
 @Composable
 private fun GrilleVue(pile: Pile, g: Grille) {
-    var l by remember(g.cle) { mutableStateOf<List<Vignette>?>(null) }
+    var l by remember(g.cle) { mutableStateOf(Memoire.listes[g.cle]) }
+    val etat = remember(g.cle) { Memoire.grilles.getOrPut(g.cle) { androidx.compose.foundation.lazy.grid.LazyGridState() } }
     val lecture = App.retourLecture.value
-    LaunchedEffect(g.cle, lecture) { l = runCatching { g.charger() }.getOrDefault(emptyList()) }
+    LaunchedEffect(g.cle, lecture) { runCatching { g.charger() }.onSuccess { l = it; Memoire.listes[g.cle] = it }.onFailure { if (l == null) l = emptyList() } }
     Column(Modifier.fillMaxSize().padding(top = 84.dp)) {
         Text(g.titre, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 56.dp, bottom = 6.dp))
         val liste = l
@@ -274,6 +285,7 @@ private fun GrilleVue(pile: Pile, g: Grille) {
             liste == null -> Text("Chargement…", color = Couleurs.gris, modifier = Modifier.padding(56.dp))
             liste.isEmpty() -> Text("Rien ici pour l'instant.", color = Couleurs.gris, modifier = Modifier.padding(56.dp))
             else -> LazyVerticalGrid(
+                state = etat,
                 columns = GridCells.Adaptive(290.dp),
                 contentPadding = PaddingValues(horizontal = 56.dp, vertical = 18.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(34.dp),

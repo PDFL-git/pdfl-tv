@@ -68,7 +68,11 @@ object BandeAnnonce {
         fun mpv_render_context_update(ctx: Pointer): Long
         fun mpv_render_context_render(ctx: Pointer, params: Pointer): Int
         fun mpv_render_context_free(ctx: Pointer)
+        fun mpv_render_context_set_update_callback(ctx: Pointer, cb: Rappel?, donnee: Pointer?)
+        fun mpv_request_log_messages(h: Pointer, niveau: String): Int
     }
+    /** Appelé par mpv quand une nouvelle image est prête. */
+    fun interface Rappel : com.sun.jna.Callback { fun invoke(donnee: Pointer?) }
     private val mpv: Mpv? by lazy {
         runCatching {
             val dll = File(App.ressources, "libmpv-2.dll")
@@ -89,6 +93,7 @@ object BandeAnnonce {
     /** Numéro de la lecture voulue : un fil dont le numéro n'est plus le bon s'arrête de lui-même. */
     @Volatile private var generation = 0
     @Volatile private var proprietes: ((String, String) -> Unit)? = null
+    private val rappels = java.util.Collections.synchronizedList(mutableListOf<Rappel>())
 
     // ---------- yt-dlp ----------
     private val dossier = File(System.getenv("LOCALAPPDATA") ?: System.getProperty("user.home"), "PDFL")
@@ -170,6 +175,13 @@ object BandeAnnonce {
             val r = PointerByReference()
             if (l.mpv_render_context_create(r, h, params(1 to texte("sw"))) < 0) return
             ctx = r.value
+            // mpv prévient quand une image est prête (sans ça, la vidéo pouvait se figer alors que le son continuait)
+            val pret = java.util.concurrent.atomic.AtomicBoolean(true)
+            val rappel = Rappel { pret.set(true) }
+            rappels.add(rappel)                       // gardé en mémoire tant que mpv peut l'appeler
+            l.mpv_render_context_set_update_callback(r.value, rappel, null)
+            l.mpv_request_log_messages(h, "warn")
+            var dernierRendu = System.currentTimeMillis()
             if (g == generation) proprietes = { n, v -> runCatching { l.mpv_set_property_string(h, n, v) } }
             l.mpv_command(h, StringArray(arrayOf("loadfile", urls[0], "replace"), "UTF-8"))
             val larg = 1280; val haut = 720
@@ -184,9 +196,10 @@ object BandeAnnonce {
             var k = 0
             var audioAjoute = false
             while (g == generation && !Lecteur.occupe()) {
-                val ev = l.mpv_wait_event(h, 0.02)
+                val ev = l.mpv_wait_event(h, 0.01)
                 when (ev.getInt(0)) {
                     1 -> break                                           // arrêt
+                    2 -> runCatching { val m = ev.getPointer(16); Journal.ecrire("bande-annonce mpv [${m.getPointer(0).getString(0)}] ${m.getPointer(16).getString(0).trim()}") }
                     8 -> if (!audioAjoute && urls.size > 1) {            // fichier ouvert : on ajoute le son (flux séparé)
                         audioAjoute = true
                         l.mpv_command(h, StringArray(arrayOf("audio-add", urls[1], "select"), "UTF-8"))
@@ -194,7 +207,10 @@ object BandeAnnonce {
                     7 -> { fini.intValue++; break }                      // fin de la bande-annonce
                 }
                 val c = ctx ?: break
+                // nouvelle image annoncée, ou par sécurité toutes les 100 ms
+                if (!pret.getAndSet(false) && System.currentTimeMillis() - dernierRendu < 100) continue
                 if (l.mpv_render_context_update(c) and 1L != 0L) {
+                    dernierRendu = System.currentTimeMillis()
                     l.mpv_render_context_render(c, rendu)
                     tampon.read(0, octets, 0, octets.size)
                     // mpv laisse l'octet de transparence à 0 : on le met à 255 (sinon l'image s'ajoute au fond, toute délavée)
@@ -206,7 +222,8 @@ object BandeAnnonce {
             }
         } finally {
             if (g == generation) { proprietes = null; image.value = null }
-            ctx?.let { runCatching { l.mpv_render_context_free(it) } }
+            ctx?.let { runCatching { l.mpv_render_context_set_update_callback(it, null, null); l.mpv_render_context_free(it) } }
+            if (rappels.size > 20) rappels.subList(0, 10).clear()
             runCatching { l.mpv_terminate_destroy(h) }
         }
     }
