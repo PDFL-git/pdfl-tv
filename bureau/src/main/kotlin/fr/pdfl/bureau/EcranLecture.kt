@@ -55,7 +55,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.ComposeDialog
-import androidx.compose.ui.awt.SwingPanel
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -76,7 +75,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.WindowPlacement
 import com.sun.jna.Native
 import fr.pdfl.tv.data.Pistes
 import kotlinx.coroutines.delay
@@ -103,55 +101,78 @@ private val curseurVide: PointerIcon by lazy {
 }
 
 /**
- * Écran de lecture : vidéo mpv dans la fenêtre de PDFL (plein écran par défaut) et, par-dessus,
- * nos commandes façon Netflix dans une fenêtre transparente qui suit la fenêtre de l'appli.
+ * Fenêtre de la vidéo : fenêtre sans bordure (jamais le « plein écran exclusif » de Windows, qui réduit l'appli
+ * dès qu'on clique ailleurs). Plein écran = tout l'écran ; sinon elle recouvre exactement la fenêtre de PDFL.
+ * Les commandes sont dans une fenêtre transparente posée par-dessus.
  */
-@Composable
-fun EcranLecture(d: DemandeLecture) {
-    val fenetre = App.fenetre
-    val etat = App.etatFenetre
-    // plein écran pendant la lecture (si réglé), puis retour à la taille d'avant
-    DisposableEffect(d.numero) {
-        val avant = etat?.placement
-        if (Reglages.pleinEcran.value) etat?.placement = WindowPlacement.Fullscreen
-        onDispose {
-            Lecteur.arreter()
-            etat?.let { if (avant != null && it.placement == WindowPlacement.Fullscreen) it.placement = avant }
-        }
+object FenetreLecture {
+    val pleinEcran = androidx.compose.runtime.mutableStateOf(true)
+    private var video: javax.swing.JFrame? = null
+    private var calque: ComposeDialog? = null
+    private val ecoute = object : ComponentAdapter() {
+        override fun componentResized(e: ComponentEvent?) = placer()
+        override fun componentMoved(e: ComponentEvent?) = placer()
     }
-    // commandes : fenêtre transparente (les commandes Compose ne peuvent pas se dessiner par-dessus la vidéo native)
-    DisposableEffect(d.numero) {
-        val calque = if (fenetre != null) ComposeDialog(fenetre, Dialog.ModalityType.MODELESS).apply {
+
+    fun ouvrir(d: DemandeLecture) {
+        fermer()
+        val principale = App.fenetre
+        pleinEcran.value = Reglages.pleinEcran.value
+        val v = javax.swing.JFrame("PDFL").apply {
+            isUndecorated = true
+            background = java.awt.Color.BLACK
+            contentPane.background = java.awt.Color.BLACK
+            iconImages = principale?.iconImages ?: emptyList()
+            defaultCloseOperation = javax.swing.WindowConstants.DO_NOTHING_ON_CLOSE
+            contentPane.add(SurfaceVideo { wid -> Lecteur.demarrer(d, wid) })
+        }
+        val c = ComposeDialog(v, Dialog.ModalityType.MODELESS).apply {
             isUndecorated = true
             isTransparent = true
             setContent { ThemePdfl { Commandes() } }
-        } else null
-        val suivre = {
-            if (calque != null && fenetre != null && fenetre.isShowing) {
-                val p = fenetre.contentPane.locationOnScreen
-                calque.setBounds(p.x, p.y, fenetre.contentPane.width, fenetre.contentPane.height)
-            }
         }
-        val ecoute = object : ComponentAdapter() {
-            override fun componentResized(e: ComponentEvent?) = suivre()
-            override fun componentMoved(e: ComponentEvent?) = suivre()
+        video = v; calque = c
+        principale?.addComponentListener(ecoute)
+        placer()
+        v.isVisible = true
+        c.isVisible = true
+        c.toFront()
+        c.requestFocus()
+    }
+
+    fun basculer() { pleinEcran.value = !pleinEcran.value; placer() }
+
+    fun placer() {
+        val v = video ?: return
+        val principale = App.fenetre
+        val r = if (pleinEcran.value || principale == null || !principale.isShowing) {
+            (principale?.graphicsConfiguration ?: v.graphicsConfiguration).bounds
+        } else {
+            val p = principale.contentPane.locationOnScreen
+            java.awt.Rectangle(p.x, p.y, principale.contentPane.width, principale.contentPane.height)
         }
-        fenetre?.addComponentListener(ecoute)
-        suivre()
-        calque?.isVisible = true
-        calque?.toFront()
-        onDispose {
-            fenetre?.removeComponentListener(ecoute)
-            calque?.dispose()
-            fenetre?.toFront()
-        }
+        v.bounds = r
+        calque?.bounds = r
+        v.validate()
+    }
+
+    fun fermer() {
+        App.fenetre?.removeComponentListener(ecoute)
+        calque?.dispose(); calque = null
+        video?.dispose(); video = null
+        App.fenetre?.toFront()
+    }
+}
+
+/** Écran de lecture dans l'appli (fond noir) ; la vidéo est dans sa propre fenêtre sans bordure. */
+@Composable
+fun EcranLecture(d: DemandeLecture) {
+    DisposableEffect(d.numero) {
+        FenetreLecture.ouvrir(d)
+        onDispose { Lecteur.arreter(); FenetreLecture.fermer() }
     }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        SwingPanel(
-            background = Color.Black,
-            factory = { SurfaceVideo { wid -> Lecteur.demarrer(d, wid) } },
-            modifier = Modifier.fillMaxSize(),
-        )
+        CircularProgressIndicator(color = Couleurs.rouge, modifier = Modifier.align(Alignment.Center).size(56.dp))
     }
 }
 
@@ -176,10 +197,8 @@ private fun Commandes() {
             if (!panneau && !e.pause.value && System.currentTimeMillis() - dernierMouvement > 3000) visibles = false
         }
     }
-    val pleinEcran = App.etatFenetre?.placement == WindowPlacement.Fullscreen
-    fun basculerPleinEcran() {
-        App.etatFenetre?.let { it.placement = if (it.placement == WindowPlacement.Fullscreen) WindowPlacement.Maximized else WindowPlacement.Fullscreen }
-    }
+    val pleinEcran = FenetreLecture.pleinEcran.value
+    fun basculerPleinEcran() = FenetreLecture.basculer()
     Box(
         Modifier.fillMaxSize()
             .background(Color(0x01000000))       // presque transparent : reçoit la souris partout
@@ -203,7 +222,7 @@ private fun Commandes() {
                     Key.DirectionDown -> Lecteur.volume(e.volume.floatValue - 5)
                     Key.M -> Lecteur.muet(!e.muet.value)
                     Key.F, Key.Enter -> basculerPleinEcran()
-                    Key.Escape -> if (panneau) panneau = false else if (App.etatFenetre?.placement == WindowPlacement.Fullscreen) basculerPleinEcran() else Lecteur.arreter()
+                    Key.Escape -> if (panneau) panneau = false else if (FenetreLecture.pleinEcran.value) basculerPleinEcran() else Lecteur.arreter()
                     Key.Backspace -> Lecteur.arreter()
                     Key.S -> panneau = !panneau
                     Key.N -> if (e.suivant.value != null) Lecteur.episodeSuivant()
