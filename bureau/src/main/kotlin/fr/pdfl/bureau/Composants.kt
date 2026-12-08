@@ -45,6 +45,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
@@ -128,16 +130,69 @@ private fun NotesPubliques(n: Notes, taille: androidx.compose.ui.unit.TextUnit) 
             Text(String.format(java.util.Locale.FRANCE, "%.1f", it), color = Color.White, fontSize = taille, fontWeight = FontWeight.Bold)
         }
     }
-    n.tomatometer?.let { NoteRt(it, if (it >= 60) Color(0xFFFA320A) else Color(0xFF0AC855), "critiques", taille) }
-    n.popcornmeter?.let { NoteRt(it, if (it >= 60) Color(0xFFFFB800) else Color(0xFF8A8A8A), "public", taille) }
+    n.tomatometer?.let { NoteRt(it, true, "critiques", taille) }
+    n.popcornmeter?.let { NoteRt(it, false, "public", taille) }
 }
 
 @Composable
-private fun NoteRt(v: Int, c: Color, quoi: String, taille: androidx.compose.ui.unit.TextUnit) {
+private fun NoteRt(v: Int, tomate: Boolean, quoi: String, taille: androidx.compose.ui.unit.TextUnit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        Box(Modifier.size(11.dp).background(c, androidx.compose.foundation.shape.CircleShape))
+        IconeNote(tomate, v >= 60, Modifier.size(18.dp))
         Text("$v %", color = Color.White, fontSize = taille, fontWeight = FontWeight.Bold)
         Text(quoi, color = Couleurs.gris, fontSize = taille * 0.85f)
+    }
+}
+
+/**
+ * Petites icônes dessinées (pas de logo de marque) : tomate rouge (critiques ≥ 60 %) ou tache verte écrasée,
+ * pot de pop-corn plein (public ≥ 60 %) ou renversé.
+ */
+@Composable
+private fun IconeNote(tomate: Boolean, bon: Boolean, modifier: Modifier) {
+    androidx.compose.foundation.Canvas(modifier) {
+        val w = size.width; val h = size.height
+        if (tomate && bon) {
+            drawCircle(Color(0xFFE8341C), radius = w * 0.42f, center = androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.56f))
+            drawCircle(Color(0x55FFFFFF), radius = w * 0.1f, center = androidx.compose.ui.geometry.Offset(w * 0.34f, h * 0.44f))
+            val vert = Color(0xFF2E9E3E)
+            for (a in listOf(-60f, 0f, 60f)) {
+                val r = Math.toRadians((a - 90).toDouble())
+                drawLine(vert, androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.2f),
+                    androidx.compose.ui.geometry.Offset(w * 0.5f + (kotlin.math.cos(r) * w * 0.22f).toFloat(), h * 0.2f + (kotlin.math.sin(r) * w * 0.12f).toFloat() + h * 0.06f),
+                    strokeWidth = w * 0.11f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            }
+        } else if (tomate) {
+            // tache écrasée : rond irrégulier + éclaboussures
+            val c = Color(0xFF3BB54A)
+            val p = androidx.compose.ui.graphics.Path()
+            val n = 10
+            for (i in 0..n) {
+                val ang = 2 * Math.PI * i / n
+                val r = w * (if (i % 2 == 0) 0.4f else 0.3f)
+                val x = w * 0.5f + (kotlin.math.cos(ang) * r).toFloat(); val y = h * 0.55f + (kotlin.math.sin(ang) * r * 0.8f).toFloat()
+                if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
+            }
+            p.close(); drawPath(p, c)
+            drawCircle(c, radius = w * 0.06f, center = androidx.compose.ui.geometry.Offset(w * 0.12f, h * 0.2f))
+            drawCircle(c, radius = w * 0.05f, center = androidx.compose.ui.geometry.Offset(w * 0.88f, h * 0.25f))
+        } else {
+            // pot de pop-corn : rayures rouges et blanches, grains jaunes au-dessus (renversé si le public n'aime pas)
+            rotate(if (bon) 0f else -35f, pivot = androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.6f)) {
+                val pot = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(w * 0.18f, h * 0.38f); lineTo(w * 0.82f, h * 0.38f); lineTo(w * 0.7f, h * 0.96f); lineTo(w * 0.3f, h * 0.96f); close()
+                }
+                drawPath(pot, Color.White)
+                clipPath(pot) {
+                    for (k in 0..3) drawRect(if (bon) Color(0xFFE8341C) else Color(0xFF8A8A8A),
+                        topLeft = androidx.compose.ui.geometry.Offset(w * (0.12f + k * 0.2f), 0f), size = androidx.compose.ui.geometry.Size(w * 0.1f, h))
+                }
+                if (bon) {
+                    val grain = Color(0xFFFFE08A)
+                    for ((x, y) in listOf(0.26f to 0.3f, 0.42f to 0.22f, 0.58f to 0.24f, 0.74f to 0.3f, 0.5f to 0.34f, 0.34f to 0.36f, 0.66f to 0.36f))
+                        drawCircle(grain, radius = w * 0.11f, center = androidx.compose.ui.geometry.Offset(w * x, h * y))
+                }
+            }
+        }
     }
 }
 
