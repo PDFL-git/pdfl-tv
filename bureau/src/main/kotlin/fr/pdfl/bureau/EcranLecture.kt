@@ -393,6 +393,8 @@ private fun PanneauPistes(modifier: Modifier, fermer: () -> Unit) {
                 Text(if (d == 0L) "0 s" else "%+.2f s".format(java.util.Locale.FRANCE, d / 1000.0), color = Color.White, fontSize = 15.sp,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.width(84.dp))
                 BoutonDecalage("+") { Lecteur.decaler(250) }
+                val auto = Lecteur.decalageAuto()
+                if (auto != 0.0 && d == 0L) Text("calé auto (%+.1f s)".format(java.util.Locale.FRANCE, auto), color = Couleurs.gris, fontSize = 13.sp, modifier = Modifier.padding(start = 12.dp))
                 if (d != 0L) Text("Remettre", color = Couleurs.gris, fontSize = 14.sp, modifier = Modifier.padding(start = 12.dp).main().clickable { Lecteur.decaler(0) })
             }
         }

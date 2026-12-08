@@ -89,6 +89,8 @@ data class Piste(
     val RealFrameRate: Float? = null,
     /** Nombre de sous-titres de la piste (statistiques de mkvmerge), si connu. */
     val Images: Long? = null,
+    /** Décalage trouvé par le serveur pour un sous-titre texte mal calé (secondes, + = à afficher plus tard). */
+    val Decalage: Double? = null,
     /** Rôle corrigé par l'appli d'après le contenu : "force", "complet" ou "sdh" (null = d'après le nom). */
     val Role: String? = null,
 )

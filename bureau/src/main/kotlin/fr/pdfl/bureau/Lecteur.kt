@@ -89,10 +89,12 @@ object Lecteur {
     fun volume(v: Float) { val x = v.coerceIn(0f, 130f); EtatLecture.volume.floatValue = x; prop("volume", x.toInt().toString()); if (x > 0) muet(false) }
     /** Sous-titres en avance / en retard sur un fichier mal calé : + = plus tard, − = plus tôt (pas de 0,25 s). */
     fun decaler(ms: Long) {
-        val v = if (ms == 0L) 0L else (EtatLecture.decalage.longValue + ms).coerceIn(-60_000, 60_000)
-        EtatLecture.decalage.longValue = v
-        prop("sub-delay", "%.3f".format(java.util.Locale.ROOT, v / 1000.0))
+        EtatLecture.decalage.longValue = if (ms == 0L) 0L else (EtatLecture.decalage.longValue + ms).coerceIn(-60_000, 60_000)
+        appliquerDecalage()
     }
+    /** Décalage trouvé par le serveur pour la piste choisie (SRT mal calé) + réglage à la main. */
+    fun decalageAuto(): Double = EtatLecture.sous.value?.let { i -> EtatLecture.pistes.value.firstOrNull { it.Type == "Subtitle" && it.Index == i }?.Decalage } ?: 0.0
+    private fun appliquerDecalage() = prop("sub-delay", "%.3f".format(java.util.Locale.ROOT, decalageAuto() + EtatLecture.decalage.longValue / 1000.0))
     fun muet(m: Boolean) { EtatLecture.muet.value = m; prop("mute", if (m) "yes" else "no") }
     fun episodeSuivant() = cmd("seek", "100", "absolute-percent")
 
@@ -251,6 +253,7 @@ object Lecteur {
                             carteSous = fr.pdfl.tv.data.Correspondance.associer(textesMpv, mt.filter { it[0] == "sub" }) { it[2] }.mapValues { it.value[1] }
                             l.mpv_set_property_string(h, "aid", aid(EtatLecture.audio.value))
                             l.mpv_set_property_string(h, "sid", sid(EtatLecture.sous.value))
+                            appliquerDecalage()
                         }
                         EV_END_FILE -> {
                             val raison = ev.getPointer(16)?.getInt(0) ?: -1
