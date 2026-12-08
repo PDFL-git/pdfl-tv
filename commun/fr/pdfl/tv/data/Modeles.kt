@@ -87,6 +87,10 @@ data class Piste(
     val BitRate: Long? = null,
     val VideoRangeType: String? = null,
     val RealFrameRate: Float? = null,
+    /** Nombre de sous-titres de la piste (statistiques de mkvmerge), si connu. */
+    val Images: Long? = null,
+    /** Rôle corrigé par l'appli d'après le contenu : "force", "complet" ou "sdh" (null = d'après le nom). */
+    val Role: String? = null,
 )
 
 @Serializable

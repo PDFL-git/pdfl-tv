@@ -29,15 +29,19 @@ class Bibliotheque(val s: Serveur) {
     suspend fun maListe(): List<Vignette> = s.get("/api/maliste")
     suspend fun recherche(q: String): List<Vignette> = s.get("/api/recherche", mapOf("q" to q))
 
-    suspend fun fiche(id: String): Fiche = s.get("/api/titres/$id")
+    suspend fun fiche(id: String): Fiche = corriger(s.get<Fiche>("/api/titres/$id"))
     suspend fun similaires(id: String): List<Vignette> = s.get("/api/titres/$id/similaires")
-    suspend fun episodes(serie: String, saison: Int): List<Episode> = s.get("/api/series/$serie/saisons/$saison")
+    suspend fun episodes(serie: String, saison: Int): List<Episode> =
+        s.get<List<Episode>>("/api/series/$serie/saisons/$saison").map { e -> e.copy(versions = e.versions.map { v -> v.copy(pistes = Pistes.corriger(v.pistes)) }) }
+
+    /** Rôles des sous-titres d'après leur contenu (forcés / complets / SDH mal nommés). */
+    private fun corriger(f: Fiche) = f.copy(versions = f.versions.map { v -> v.copy(pistes = Pistes.corriger(v.pistes)) })
 
     // ---------- actions ----------
-    suspend fun mettreDansListe(id: String, dedans: Boolean): Fiche = s.post("/api/titres/$id/liste", buildJsonObject { put("dedans", dedans) }.toString())
-    suspend fun marquerVu(id: String, vu: Boolean): Fiche = s.post("/api/titres/$id/vu", buildJsonObject { put("vu", vu) }.toString())
+    suspend fun mettreDansListe(id: String, dedans: Boolean): Fiche = corriger(s.post<Fiche>("/api/titres/$id/liste", buildJsonObject { put("dedans", dedans) }.toString()))
+    suspend fun marquerVu(id: String, vu: Boolean): Fiche = corriger(s.post<Fiche>("/api/titres/$id/vu", buildJsonObject { put("vu", vu) }.toString()))
     /** 1 = 👍, -1 = 👎, 0 = rien. */
-    suspend fun noter(id: String, note: Int): Fiche = s.post("/api/titres/$id/note", buildJsonObject { put("note", note) }.toString())
+    suspend fun noter(id: String, note: Int): Fiche = corriger(s.post<Fiche>("/api/titres/$id/note", buildJsonObject { put("note", note) }.toString()))
     suspend fun memoriserChoix(id: String, version: String?, audio: Int?, sous: Int?) {
         s.texte("POST", "/api/titres/$id/choix", corps = buildJsonObject {
             if (version != null) put("version", version); if (audio != null) put("audio", audio); put("sous", sous ?: -1)

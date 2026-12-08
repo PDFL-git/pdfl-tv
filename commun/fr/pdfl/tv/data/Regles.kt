@@ -42,8 +42,31 @@ object Pistes {
     fun estFr(p: Piste) = Regex("^(fr|fre|fra)(-|$)").containsMatchIn(code(p))
     fun vfq(p: Piste) = Regex("^(fr|fre|fra)-ca$").matches(code(p)) || Regex("\\bVFQ\\b|qu[ée]b", RegexOption.IGNORE_CASE).containsMatchIn(p.Title ?: "")
     private fun titre(p: Piste) = "${p.Title ?: ""} ${p.DisplayTitle ?: ""}"
-    fun force(p: Piste) = p.IsForced || Regex("forced|forcé", RegexOption.IGNORE_CASE).containsMatchIn(titre(p))
-    fun sdh(p: Piste) = p.IsHearingImpaired || Regex("\\bsdh\\b", RegexOption.IGNORE_CASE).containsMatchIn(titre(p))
+    fun force(p: Piste) = if (p.Role != null) p.Role == "force" else forceNom(p)
+    fun sdh(p: Piste) = if (p.Role != null) p.Role == "sdh" else sdhNom(p)
+    private fun forceNom(p: Piste) = p.IsForced || Regex("forced|forcé", RegexOption.IGNORE_CASE).containsMatchIn(titre(p))
+    private fun sdhNom(p: Piste) = p.IsHearingImpaired || Regex("\\bsdh\\b", RegexOption.IGNORE_CASE).containsMatchIn(titre(p))
+
+    /**
+     * Pistes de sous-titres mal nommées (Divergente 3 : « Forcés » contient les complets, « Complets » le SDH,
+     * « SDH » les forcés) : le nombre de sous-titres décide. Par langue : la piste qui en a beaucoup moins
+     * que les autres = forcée ; s'il y a une piste SDH, c'est celle qui en a le plus ; les autres = complètes.
+     */
+    fun corriger(pistes: List<Piste>): List<Piste> {
+        val st = pistes.filter { it.Type == "Subtitle" }
+        if (st.size < 2 || st.any { (it.Images ?: 0) <= 0 }) return pistes
+        val roles = mutableMapOf<Int, String>()
+        st.groupBy { langue(it) }.values.filter { it.size >= 2 }.forEach { g ->
+            val max = g.maxOf { it.Images!! }
+            val forcees = g.filter { it.Images!! < max * 0.35 || forceNom(it) && it.Images!! < max * 0.6 }
+            val autres = (g - forcees.toSet()).sortedByDescending { it.Images!! }
+            forcees.forEach { roles[it.Index] = "force" }
+            val avecSdh = g.count { sdhNom(it) } == 1 && autres.size >= 2 && autres[0].Images!! > autres[1].Images!! * 1.03
+            autres.forEachIndexed { k, p -> roles[p.Index] = if (avecSdh && k == 0) "sdh" else if (!avecSdh && sdhNom(p) && !forceNom(p)) "sdh" else "complet" }
+        }
+        if (roles.isEmpty()) return pistes
+        return pistes.map { p -> roles[p.Index]?.let { p.copy(Role = it) } ?: p }
+    }
     fun srt(p: Piste) = Regex("subrip|srt", RegexOption.IGNORE_CASE).containsMatchIn(p.Codec ?: "")
     private fun annexe(p: Piste) = Regex("comment|\\bAD\\b|audio ?descr|descripti", RegexOption.IGNORE_CASE).containsMatchIn(p.Title ?: "")
 
