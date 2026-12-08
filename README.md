@@ -1,13 +1,24 @@
 # PDFL TV
 
-Appli Android TV (Shield, Google TV) pour regarder les films et séries d'un serveur **Jellyfin**,
-avec une interface façon Netflix et un lecteur fait pour la télécommande.
+Appli Android TV (Shield, Google TV) pour regarder les films et séries du **serveur PDFL**
+(notre propre serveur, sans Jellyfin ni Plex), avec une interface façon Netflix et un lecteur fait pour la télécommande.
 
 - Lecture directe uniquement (jamais de conversion), télé calée sur la fréquence du film (24 Hz…),
   son envoyé tel quel à l'ampli (Atmos, DTS:X).
 - Audio en français par défaut, sous-titres SRT français forcés ; si on passe dans une autre langue,
   sous-titres français complets.
 - « Qui regarde ? », accueil avec bande-annonce, Films, Séries, Ma liste, recherche, fiches, sagas dans l'ordre de visionnage.
+
+## Accès réservé à la famille
+
+Le code de l'appli est public, mais il ne contient **aucun film ni aucune clé** : sans compte sur le serveur PDFL, elle ne montre rien.
+
+1. Première ouverture : adresse du serveur (ex. `http://192.168.1.79:8095`).
+2. **Autoriser cet appareil**, une seule fois, avec le nom et le mot de passe d'un profil
+   (la toute première fois, l'appli fait créer le profil administrateur).
+3. **Qui regarde ?** : choisir son profil (code à 4 chiffres si le profil en a un).
+
+L'administrateur peut retirer un appareil à tout moment : il n'a alors plus accès à rien.
 
 ## Installer sur la Shield
 

@@ -59,32 +59,42 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import fr.pdfl.tv.App
-import fr.pdfl.tv.data.Badges
-import fr.pdfl.tv.data.Element
+import fr.pdfl.tv.data.ErreurServeur
+import fr.pdfl.tv.data.Rangee as RangeeDonnees
+import fr.pdfl.tv.data.Vignette
 import kotlinx.coroutines.delay
 
 /** Données de l'accueil gardées en mémoire (retour instantané depuis une fiche). */
 object CacheAccueil {
-    var rangees: List<Pair<String, List<Element>>> = emptyList()
+    var rangees: List<RangeeDonnees> = emptyList()
+    var vedette: Vignette? = null
     var date = 0L
+    fun vider() { rangees = emptyList(); vedette = null; date = 0L }
 }
 
 @Composable
 fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
     var onglet by remember { mutableStateOf(ongletDepart) }
     var menuOuvert by remember { mutableStateOf(false) }
-    val ouvrir: (Element) -> Unit = { e -> pile.aller(Ecran.Fiche(e.Id)) }
+    // un épisode ouvre la fiche de sa série
+    val ouvrir: (Vignette) -> Unit = { e -> pile.aller(Ecran.Fiche(if (e.estEpisode && e.serie != null) e.serie else e.id)) }
+    // profil plus valable (appareil retiré, session effacée) → « Qui regarde ? »
+    LaunchedEffect(Unit) {
+        runCatching { App.bib.moi() }
+            .onSuccess { App.serveur.profil = it }
+            .onFailure { if (it is ErreurServeur && it.code == 401) { CacheAccueil.vider(); pile.remplacerTout(Ecran.Profils) } }
+    }
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().padding(start = 72.dp)) {
             when (onglet) {
                 Onglet.ACCUEIL -> Accueil(ouvrir)
-                Onglet.FILMS -> Grille("Films", { App.bib.tous("Movie") }, ouvrir)
-                Onglet.SERIES -> Grille("Séries", { App.bib.tous("Series") }, ouvrir)
+                Onglet.FILMS -> Grille("Films", { App.bib.films() }, ouvrir)
+                Onglet.SERIES -> Grille("Séries", { App.bib.series() }, ouvrir)
                 Onglet.MA_LISTE -> Grille("Ma liste", { App.bib.maListe() }, ouvrir)
                 Onglet.RECHERCHE -> Recherche(ouvrir)
             }
         }
-        Menu(onglet, menuOuvert, { menuOuvert = it }, { onglet = it }, { pile.remplacerTout(Ecran.Profils) })
+        Menu(onglet, menuOuvert, { menuOuvert = it }, { onglet = it }, { CacheAccueil.vider(); App.serveur.jetonProfil = ""; pile.remplacerTout(Ecran.Profils) })
     }
 }
 
@@ -92,7 +102,7 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
 @Composable
 private fun Menu(actuel: Onglet, ouvert: Boolean, ouvrirMenu: (Boolean) -> Unit, choisir: (Onglet) -> Unit, profils: () -> Unit) {
     val largeur by animateDpAsState(if (ouvert) 260.dp else 72.dp, label = "menu")
-    val nom = App.serveur.profilsConnus[App.serveur.utilisateurId] ?: ""
+    val nom = App.serveur.profil?.nom ?: ""
     Box(
         Modifier.fillMaxHeight().width(largeur)
             .background(if (ouvert) Brush.horizontalGradient(listOf(Color(0xF2000000), Color(0xCC000000), Color.Transparent)) else Brush.horizontalGradient(listOf(Color(0xCC000000), Color.Transparent)))
@@ -125,7 +135,7 @@ private fun ElementMenu(icone: ImageVector?, texte: String, actif: Boolean, ouve
     ) {
         val c = when { focus -> Color.Black; actif -> Color.White; else -> Couleurs.grisFonce }
         if (icone != null) Icon(icone, texte, tint = c, modifier = Modifier.size(26.dp))
-        else Box(Modifier.size(26.dp).clip(RoundedCornerShape(4.dp)).background(Couleurs.rouge), contentAlignment = Alignment.Center) {
+        else Box(Modifier.size(26.dp).clip(RoundedCornerShape(4.dp)).background(couleur(App.serveur.profil?.couleur ?: "#E50914")), contentAlignment = Alignment.Center) {
             Text(lettre.ifEmpty { "?" }, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
         if (ouvert) {
@@ -138,41 +148,37 @@ private fun ElementMenu(icone: ImageVector?, texte: String, actif: Boolean, ouve
 
 // ---------------- accueil : grande zone du haut = film sélectionné, rangées en dessous ----------------
 @Composable
-private fun Accueil(ouvrir: (Element) -> Unit) {
+private fun Accueil(ouvrir: (Vignette) -> Unit) {
     var rangees by remember { mutableStateOf(CacheAccueil.rangees) }
-    var choisi by remember { mutableStateOf<Element?>(rangees.firstOrNull()?.second?.firstOrNull()) }
+    var choisi by remember { mutableStateOf(CacheAccueil.vedette ?: rangees.firstOrNull()?.elements?.firstOrNull()) }
     var bandeAnnonce by remember { mutableStateOf<String?>(null) }
+    var erreur by remember { mutableStateOf("") }
     val premier = remember { FocusRequester() }
     LaunchedEffect(Unit) {
-        if (rangees.isNotEmpty() && System.currentTimeMillis() - CacheAccueil.date < 5 * 60_000) return@LaunchedEffect
-        val b = App.bib
-        val l = mutableListOf<Pair<String, List<Element>>>()
-        suspend fun ajouter(t: String, f: suspend () -> List<Element>) { runCatching { f() }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { l += t to it } }
-        ajouter("Continuer à regarder") { b.reprendre() }
-        ajouter("À suivre") { b.aSuivre() }
-        ajouter("Ma liste") { b.maListe() }
-        ajouter("Ajouts récents") { b.ajoutsRecents() }
-        ajouter("Sagas") { b.sagas() }
-        for (g in listOf("Action", "Animation", "Comédie", "Science-Fiction", "Aventure", "Fantastique", "Familial", "Drame", "Thriller")) ajouter(g) { b.parGenre(g) }
-        ajouter("Au hasard pour toi") { b.auHasard() }
-        CacheAccueil.rangees = l; CacheAccueil.date = System.currentTimeMillis()
-        rangees = l
-        if (choisi == null) choisi = l.firstOrNull()?.second?.firstOrNull()
+        if (rangees.isNotEmpty() && System.currentTimeMillis() - CacheAccueil.date < 2 * 60_000) return@LaunchedEffect
+        runCatching { App.bib.accueil() }
+            .onSuccess { a ->
+                val l = a.rangees.filter { it.elements.isNotEmpty() }
+                CacheAccueil.rangees = l; CacheAccueil.vedette = a.vedette.firstOrNull(); CacheAccueil.date = System.currentTimeMillis()
+                rangees = l
+                if (choisi == null) choisi = CacheAccueil.vedette ?: l.firstOrNull()?.elements?.firstOrNull()
+            }
+            .onFailure { if (rangees.isEmpty()) erreur = it.message ?: "erreur" }
     }
     LaunchedEffect(rangees.isNotEmpty()) { if (rangees.isNotEmpty()) { delay(200); runCatching { premier.requestFocus() } } }
     // bande-annonce : après 2,5 s sur la même vignette (comme Netflix)
-    LaunchedEffect(choisi?.Id) {
+    LaunchedEffect(choisi?.id) {
         bandeAnnonce = null
         val e = choisi ?: return@LaunchedEffect
         delay(2500)
-        bandeAnnonce = youtube(e)
+        bandeAnnonce = e.bandeAnnonce
     }
 
     Box(Modifier.fillMaxSize()) {
-        // fond : image du film sélectionné en haut à droite, fondue dans le noir
+        // fond : image du titre sélectionné en haut à droite, fondue dans le noir
         Crossfade(choisi, label = "fond", modifier = Modifier.fillMaxWidth().fillMaxHeight(0.72f).align(Alignment.TopEnd)) { e ->
             if (e != null) Box(Modifier.fillMaxSize()) {
-                AsyncImage(fondDe(e, 1920), null, contentScale = ContentScale.Crop, alignment = Alignment.TopEnd,
+                AsyncImage(e.fondGrand ?: e.fond?.replace("/w780/", "/w1280/"), null, contentScale = ContentScale.Crop, alignment = Alignment.TopEnd,
                     modifier = Modifier.fillMaxWidth(0.75f).fillMaxHeight().align(Alignment.TopEnd))
             }
         }
@@ -185,74 +191,62 @@ private fun Accueil(ouvrir: (Element) -> Unit) {
         Box(Modifier.fillMaxWidth().fillMaxHeight(0.72f).background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Couleurs.fond)))
 
         Column(Modifier.fillMaxSize()) {
-            // infos du film sélectionné
+            // infos du titre sélectionné
             Box(Modifier.fillMaxWidth().fillMaxHeight(0.46f).padding(start = 48.dp, top = 40.dp)) {
                 choisi?.let { InfosEnTete(it) }
             }
             DefilementNetflix(0.02f) {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 200.dp)) {
-                    items(rangees, key = { it.first }) { (titre, l) ->
-                        Rangee(titre, l, auFocus = { choisi = it }, focusPremier = if (titre == rangees.first().first) premier else null, onClick = ouvrir)
+                    items(rangees, key = { it.titre }) { r ->
+                        Rangee(r.titre, r.elements, auFocus = { choisi = it }, focusPremier = if (r.titre == rangees.first().titre) premier else null, onClick = ouvrir)
                     }
                 }
             }
         }
-        if (rangees.isEmpty()) Text("Chargement…", color = Couleurs.gris, modifier = Modifier.align(Alignment.Center))
+        if (rangees.isEmpty()) Text(if (erreur.isEmpty()) "Chargement…" else "Serveur injoignable : $erreur", color = Couleurs.gris, modifier = Modifier.align(Alignment.Center))
     }
 }
 
-/** Logo (ou titre), infos et résumé du film sélectionné, en haut de l'accueil. */
+/** Logo (ou titre), infos et résumé du titre sélectionné, en haut de l'accueil. */
 @Composable
-fun InfosEnTete(e: Element) {
+fun InfosEnTete(e: Vignette) {
     Column(Modifier.fillMaxWidth(0.45f)) {
-        val logo = logoDe(e)
-        if (logo != null) AsyncImage(logo, e.Name, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
+        if (e.logo != null) AsyncImage(e.logo, e.titre, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
             modifier = Modifier.height(110.dp).fillMaxWidth(0.8f))
-        else Text(e.SeriesName ?: e.Name, fontSize = 40.sp, fontWeight = FontWeight.Black, color = Color.White, maxLines = 2)
+        else Text(e.titre, fontSize = 40.sp, fontWeight = FontWeight.Black, color = Color.White, maxLines = 2)
+        if (e.estEpisode && e.episode != null) {
+            Spacer(Modifier.height(6.dp))
+            Text(e.episode, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
         Spacer(Modifier.height(12.dp))
-        LigneMeta(e)
+        LigneMeta(e.note, e.annee, e.age, when {
+            e.estSaga -> (e.nombre ?: 0).let { if (it > 0) "$it films" else "" }
+            e.estSerie -> (e.saisons ?: 0).let { if (it > 0) "$it saison${if (it > 1) "s" else ""}" else "" }
+            else -> duree(e.duree)
+        }, e.genres)
         Spacer(Modifier.height(8.dp))
-        val b = remember(e.Id) { Badges.de(e) }
-        if (b.isNotEmpty()) LigneBadges(b)
+        if (e.badges.isNotEmpty()) LigneBadges(e.badges)
         Spacer(Modifier.height(10.dp))
-        Text(e.Overview ?: "", color = Color(0xFFE5E5E5), fontSize = 15.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 21.sp)
+        Text(e.resume, color = Color(0xFFE5E5E5), fontSize = 15.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 21.sp)
     }
 }
 
 @Composable
-fun LigneMeta(e: Element) {
+fun LigneMeta(note: Int?, annee: Int?, age: String, longueur: String, genres: List<String>) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        val note = e.CommunityRating
-        if (note != null) Text("${(note * 10).toInt()} % de recommandation", color = Couleurs.vert, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-        val an = e.ProductionYear?.toString() ?: ""
-        if (an.isNotEmpty()) Text(an, color = Couleurs.gris, fontSize = 15.sp)
-        val age = (e.OfficialRating ?: "").replace(Regex("^[A-Z]{2}-"), "").let { if (Regex("^\\d+$").matches(it)) "$it+" else it }
-        if (age.isNotEmpty()) Text(age, color = Color.White, fontSize = 13.sp, modifier = Modifier.background(Color(0x33FFFFFF), RoundedCornerShape(3.dp)).padding(horizontal = 6.dp, vertical = 1.dp))
-        val d = when {
-            e.estSaga -> (e.ChildCount ?: 0).let { if (it > 0) "$it films" else "" }
-            e.estSerie -> (e.ChildCount ?: 0).let { if (it > 0) "$it saison${if (it > 1) "s" else ""}" else "" }
-            else -> duree(e.RunTimeTicks)
-        }
-        if (d.isNotEmpty()) Text(d, color = Couleurs.gris, fontSize = 15.sp)
-        if (e.Genres.isNotEmpty()) Text(e.Genres.take(3).joinToString(" · "), color = Couleurs.gris, fontSize = 15.sp, maxLines = 1)
+        if (note != null && note > 0) Text("$note % de recommandation", color = Couleurs.vert, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        if (annee != null) Text(annee.toString(), color = Couleurs.gris, fontSize = 15.sp)
+        val a = age.let { if (Regex("^\\d+$").matches(it)) "$it+" else it }
+        if (a.isNotEmpty()) Text(a, color = Color.White, fontSize = 13.sp, modifier = Modifier.background(Color(0x33FFFFFF), RoundedCornerShape(3.dp)).padding(horizontal = 6.dp, vertical = 1.dp))
+        if (longueur.isNotEmpty()) Text(longueur, color = Couleurs.gris, fontSize = 15.sp)
+        if (genres.isNotEmpty()) Text(genres.take(3).joinToString(" · "), color = Couleurs.gris, fontSize = 15.sp, maxLines = 1)
     }
 }
-
-fun youtube(e: Element): String? = e.RemoteTrailers.mapNotNull { t ->
-    val id = Regex("(?:youtu\\.be/|v=|embed/)([\\w-]{11})").find(t.Url ?: "")?.groupValues?.get(1) ?: return@mapNotNull null
-    val n = t.Name ?: ""
-    var note = 0
-    if (Regex("bande[- ]?annonce|\\bba\\b|trailer", RegexOption.IGNORE_CASE).containsMatchIn(n)) note += 4
-    if (Regex("\\bvf\\b|vff|fran[cç]ais|bande[- ]?annonce", RegexOption.IGNORE_CASE).containsMatchIn(n)) note += 2
-    if (Regex("teaser", RegexOption.IGNORE_CASE).containsMatchIn(n)) note -= 2
-    if (Regex("ice\\b|immersi|imax|dolby|4dx|screenx|featurette|making|behind|clip|extrait|spot|interview|promo", RegexOption.IGNORE_CASE).containsMatchIn(n)) note -= 6
-    id to note
-}.maxByOrNull { it.second }?.first
 
 // ---------------- grilles : Films, Séries, Ma liste ----------------
 @Composable
-private fun Grille(titre: String, charger: suspend () -> List<Element>, ouvrir: (Element) -> Unit) {
-    var l by remember(titre) { mutableStateOf<List<Element>?>(null) }
+private fun Grille(titre: String, charger: suspend () -> List<Vignette>, ouvrir: (Vignette) -> Unit) {
+    var l by remember(titre) { mutableStateOf<List<Vignette>?>(null) }
     LaunchedEffect(titre) { l = runCatching { charger() }.getOrDefault(emptyList()) }
     Column(Modifier.fillMaxSize().padding(top = 28.dp)) {
         Text(titre, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 48.dp, bottom = 8.dp))
@@ -267,7 +261,7 @@ private fun Grille(titre: String, charger: suspend () -> List<Element>, ouvrir: 
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalArrangement = Arrangement.spacedBy(22.dp),
                 ) {
-                    items(liste, key = { it.Id }) { e -> Carte(e, largeur = 300, onClick = ouvrir) }
+                    items(liste, key = { it.id }) { e -> Carte(e, largeur = 300, onClick = ouvrir) }
                 }
             }
         }
@@ -276,9 +270,9 @@ private fun Grille(titre: String, charger: suspend () -> List<Element>, ouvrir: 
 
 // ---------------- recherche ----------------
 @Composable
-private fun Recherche(ouvrir: (Element) -> Unit) {
+private fun Recherche(ouvrir: (Vignette) -> Unit) {
     var texte by remember { mutableStateOf("") }
-    var res by remember { mutableStateOf<List<Element>>(emptyList()) }
+    var res by remember { mutableStateOf<List<Vignette>>(emptyList()) }
     val fr = remember { FocusRequester() }
     LaunchedEffect(texte) {
         if (texte.trim().length < 2) { res = emptyList(); return@LaunchedEffect }
@@ -298,7 +292,7 @@ private fun Recherche(ouvrir: (Element) -> Unit) {
                 contentPadding = PaddingValues(horizontal = 48.dp, vertical = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalArrangement = Arrangement.spacedBy(22.dp),
-            ) { items(res, key = { it.Id }) { e -> Carte(e, largeur = 300, onClick = ouvrir) } }
+            ) { items(res, key = { it.id }) { e -> Carte(e, largeur = 300, onClick = ouvrir) } }
         }
     }
     LaunchedEffect(Unit) { delay(150); runCatching { fr.requestFocus() } }

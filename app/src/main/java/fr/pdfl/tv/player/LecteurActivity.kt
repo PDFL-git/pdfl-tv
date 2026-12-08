@@ -61,10 +61,10 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import androidx.tv.material3.Text
 import fr.pdfl.tv.App
-import fr.pdfl.tv.data.Element
+import fr.pdfl.tv.data.Fiche
 import fr.pdfl.tv.data.Piste
 import fr.pdfl.tv.data.Pistes
-import fr.pdfl.tv.data.Source
+import fr.pdfl.tv.data.Version
 import fr.pdfl.tv.ui.Couleurs
 import fr.pdfl.tv.ui.ThemePdfl
 import kotlinx.coroutines.Job
@@ -81,8 +81,8 @@ class LecteurActivity : ComponentActivity() {
     private lateinit var lecteur: ExoPlayer
     private var file: List<String> = emptyList()
     private var rang = 0
-    private var element: Element? = null
-    private var source: Source? = null
+    private var element: Fiche? = null
+    private var source: Version? = null
     private var pistes: List<Piste> = emptyList()
     private var audio: Int? = null
     private var sous: Int? = null
@@ -110,7 +110,7 @@ class LecteurActivity : ComponentActivity() {
         if (file.isEmpty()) { finish(); return }
 
         val s = App.serveur
-        val donnees = OkHttpDataSource.Factory(s.http).setDefaultRequestProperties(mapOf("Authorization" to s.entete()))
+        val donnees = OkHttpDataSource.Factory(s.http).setDefaultRequestProperties(mapOf("Authorization" to (s.entete() ?: "")))
         val rendus = DefaultRenderersFactory(this).setEnableDecoderFallback(true)
         lecteur = ExoPlayer.Builder(this, rendus)
             .setMediaSourceFactory(DefaultMediaSourceFactory(donnees))
@@ -131,44 +131,52 @@ class LecteurActivity : ComponentActivity() {
         })
 
         setContent { ThemePdfl { Ecran() } }
-        lifecycleScope.launch { charger(intent.getStringExtra("source"), intent.getIntExtra("audio", Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE },
+        lifecycleScope.launch { charger(intent.getStringExtra("version"), intent.getIntExtra("audio", Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE },
             intent.getIntExtra("sous", Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE }, intent.getLongExtra("debut", 0L)) }
     }
 
-    private suspend fun charger(srcId: String?, audioDemande: Int?, sousDemande: Int?, debutTicks: Long) {
-        val e = runCatching { App.bib.element(file[rang]) }.getOrNull()
-        if (e == null) { erreur.value = "Film introuvable sur le serveur"; barre.value = true; return }
+    /**
+     * Prépare le titre file[rang]. Sans choix venu de la fiche : version / pistes mémorisées pour ce profil,
+     * sinon règle de la maison. debutS : secondes ; négatif = reprendre là où on s'était arrêté (−5 s).
+     */
+    private suspend fun charger(versionDemandee: String?, audioDemande: Int?, sousDemande: Int?, debutS: Long) {
+        val e = runCatching { App.bib.fiche(file[rang]) }.getOrNull()
+        if (e == null) { erreur.value = "Titre introuvable sur le serveur"; barre.value = true; return }
         element = e
-        val src = e.MediaSources.firstOrNull { it.Id == srcId } ?: e.MediaSources.firstOrNull()
-        if (src == null) { erreur.value = "Aucun fichier pour ce titre"; barre.value = true; return }
-        source = src
-        pistes = src.MediaStreams
-        // règle de la maison (sauf choix fait sur la fiche)
-        val a = pistes.firstOrNull { it.Type == "Audio" && it.Index == audioDemande } ?: Pistes.audioParDefaut(pistes)
+        val c = e.choix
+        val v = e.versions.firstOrNull { it.id == (versionDemandee ?: c.version) } ?: e.versions.firstOrNull()
+        if (v == null) { erreur.value = "Aucun fichier pour ce titre"; barre.value = true; return }
+        source = v
+        pistes = v.pistes
+        val memeVersion = versionDemandee != null || c.version == null || c.version == v.id
+        val aVoulu = audioDemande ?: c.audio.takeIf { memeVersion }
+        val sVoulu = sousDemande ?: c.sous.takeIf { memeVersion }
+        val a = pistes.firstOrNull { it.Type == "Audio" && it.Index == aVoulu } ?: Pistes.audioParDefaut(pistes)
         audio = a?.Index
         sous = when {
-            sousDemande == -1 -> null
-            sousDemande != null && pistes.any { it.Type == "Subtitle" && it.Index == sousDemande } -> sousDemande
+            sVoulu == -1 -> null
+            sVoulu != null && pistes.any { it.Type == "Subtitle" && it.Index == sVoulu } -> sVoulu
             else -> Pistes.sousTitreSelon(pistes, a)?.Index
         }
         choixAudio.value = audio; choixSous.value = sous
-        titre.value = if (e.estEpisode) (e.SeriesName ?: e.Name) else e.Name
-        sousTitre.value = if (e.estEpisode) "S${e.ParentIndexNumber ?: 1} É${e.IndexNumber ?: 1} · ${e.Name}" else ""
+        titre.value = e.titre
+        sousTitre.value = e.episode ?: ""
         pistesAppliquees = false
+        erreur.value = ""
 
+        val debut = if (debutS < 0) (e.position - 5L).coerceAtLeast(0L) else debutS
         val video = pistes.firstOrNull { it.Type == "Video" }
-        val fps = video?.RealFrameRate ?: video?.AverageFrameRate ?: 0f
+        val fps = video?.RealFrameRate ?: 0f
         Frequence.appliquer(this, Frequence.modePour(this, fps)) {
-            lecteur.setMediaItem(MediaItem.fromUri(App.bib.adresseFichier(e.Id, src.Id)), debutTicks / 10_000)
+            lecteur.setMediaItem(MediaItem.fromUri(App.bib.adresseFichier(v.id)), debut * 1000)
             lecteur.prepare()
             lecteur.play()
-            lifecycleScope.launch { runCatching { App.bib.signalerDebut(e.Id, src.Id, audio, sous, debutTicks) } }
             demarrerSuivi()
             montrerBarre()
         }
     }
 
-    /** Pistes de Jellyfin (numéros du fichier) → pistes du lecteur (même ordre que dans le MKV). */
+    /** Pistes du serveur (numéros du fichier) → pistes du lecteur (même ordre que dans le MKV). */
     private fun appliquerPistes() {
         val groupes = lecteur.currentTracks.groups
         val ga = groupes.filter { it.type == C.TRACK_TYPE_AUDIO }
@@ -197,41 +205,47 @@ class LecteurActivity : ComponentActivity() {
         appliquerPistes(); signaler()
     }
 
-    private fun ticks() = lecteur.currentPosition * 10_000
+    private fun secondes() = lecteur.currentPosition / 1000
+    private fun dureeS() = (lecteur.duration.takeIf { it > 0 } ?: dureeMs.longValue) / 1000
 
-    private fun signaler() {
-        val e = element ?: return; val s = source ?: return
-        val t = ticks(); val p = !lecteur.isPlaying
-        lifecycleScope.launch { runCatching { App.bib.signalerProgression(e.Id, s.Id, audio, sous, t, p) } }
+    /** Envoie la position au serveur (« Continuer à regarder », vu à plus de 92 %). */
+    private fun signaler(fini: Boolean = false, apres: (suspend (fr.pdfl.tv.data.ReponseLecture?) -> Unit)? = null) {
+        val e = element ?: return; val v = source ?: return
+        val pos = secondes(); val d = dureeS()
+        if (!fini && pos < 5 && apres == null) return
+        lifecycleScope.launch {
+            val r = runCatching { App.bib.signaler(e.id, v.id, pos, d, fini, audio, sous) }.getOrNull()
+            apres?.invoke(r)
+        }
     }
 
     private fun demarrerSuivi() {
         suivi?.cancel()
         suivi = lifecycleScope.launch {
+            var n = 0
             while (true) {
                 position.longValue = lecteur.currentPosition
                 if (lecteur.duration > 0) dureeMs.longValue = lecteur.duration
                 delay(500)
-                if ((System.currentTimeMillis() / 500) % 20 == 0L) signaler()   // toutes les 10 s
+                if (++n % 20 == 0 && lecteur.isPlaying) signaler()   // toutes les 10 s
             }
         }
     }
 
-    private fun arreterEtSignaler() {
-        val e = element ?: return; val s = source ?: return
-        val t = ticks()
-        App.bib.let { b -> lifecycleScope.launch { runCatching { b.signalerFin(e.Id, s.Id, t) } } }
-    }
+    private var termine = false
 
     private fun finDuFilm() {
-        val e = element ?: return
-        arreterEtSignaler()
-        lifecycleScope.launch {
-            if (rang + 1 < file.size) { rang++; lecteur.stop(); charger(null, null, null, 0L); return@launch }
-            if (e.estEpisode && e.SeriesId != null) {
+        if (termine) return
+        termine = true
+        suivi?.cancel()
+        signaler(fini = true) { r ->
+            termine = false
+            // file d'attente (saga) puis épisode suivant
+            if (rang + 1 < file.size) { rang++; lecteur.stop(); charger(null, null, null, 0L); return@signaler }
+            val suivant = r?.suivant
+            if (suivant != null && suivant.id != element?.id) {
                 delay(800)
-                val suivant = runCatching { App.bib.prochainEpisode(e.SeriesId) }.getOrNull()
-                if (suivant != null && suivant.Id != e.Id) { file = listOf(suivant.Id); rang = 0; lecteur.stop(); charger(null, null, null, 0L); return@launch }
+                file = listOf(suivant.id); rang = 0; lecteur.stop(); charger(null, null, null, 0L); return@signaler
             }
             finish()
         }
@@ -271,6 +285,14 @@ class LecteurActivity : ComponentActivity() {
         return super.dispatchKeyEvent(event)
     }
 
+    /** À la sortie : dernière position envoyée même si l'écran se ferme. */
+    private fun signalerDernier() {
+        val e = element ?: return; val v = source ?: return
+        val pos = secondes(); val d = dureeS(); val a = audio; val st = sous
+        if (pos < 5) return
+        Thread { runCatching { kotlinx.coroutines.runBlocking { App.bib.signaler(e.id, v.id, pos, d, false, a, st) } } }.start()
+    }
+
     override fun onStop() {
         super.onStop()
         if (::lecteur.isInitialized && lecteur.isPlaying) lecteur.pause()
@@ -278,8 +300,8 @@ class LecteurActivity : ComponentActivity() {
 
     override fun onDestroy() {
         if (::lecteur.isInitialized) {
-            arreterEtSignaler()
             suivi?.cancel()
+            if (!termine && lecteur.playbackState != Player.STATE_ENDED) signalerDernier()
             lecteur.release()
         }
         Frequence.remettre(this)

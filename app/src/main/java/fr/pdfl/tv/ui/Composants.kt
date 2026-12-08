@@ -51,9 +51,8 @@ import androidx.compose.ui.zIndex
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
-import fr.pdfl.tv.App
-import fr.pdfl.tv.data.Badges
-import fr.pdfl.tv.data.Element
+import fr.pdfl.tv.data.Badge
+import fr.pdfl.tv.data.Vignette
 
 /** Garde l'élément sélectionné à gauche / en haut (comme Netflix) au lieu de le laisser au bord. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -68,44 +67,22 @@ fun DefilementNetflix(fraction: Float = 0.08f, contenu: @Composable () -> Unit) 
     CompositionLocalProvider(LocalBringIntoViewSpec provides spec) { contenu() }
 }
 
-// ---------------- images ----------------
-fun fondDe(e: Element, largeur: Int = 1280): String? {
-    val s = App.serveur
-    return when {
-        e.BackdropImageTags.isNotEmpty() -> s.image(e.Id, "Backdrop", e.BackdropImageTags[0], largeur, 0)
-        e.ParentBackdropItemId != null && e.ParentBackdropImageTags.isNotEmpty() ->
-            s.image(e.ParentBackdropItemId, "Backdrop", e.ParentBackdropImageTags[0], largeur, 0)
-        e.ImageTags["Thumb"] != null -> s.image(e.Id, "Thumb", e.ImageTags["Thumb"], largeur)
-        e.ImageTags["Primary"] != null -> s.image(e.Id, "Primary", e.ImageTags["Primary"], largeur)
-        else -> null
-    }
-}
-
-fun logoDe(e: Element, largeur: Int = 600): String? = when {
-    e.ImageTags["Logo"] != null -> App.serveur.image(e.Id, "Logo", e.ImageTags["Logo"], largeur)
-    e.ParentLogoItemId != null && e.ParentLogoImageTag != null -> App.serveur.image(e.ParentLogoItemId, "Logo", e.ParentLogoImageTag, largeur)
-    else -> null
-}
-
-fun vignetteEpisode(e: Element): String? = when {
-    e.ImageTags["Primary"] != null -> App.serveur.image(e.Id, "Primary", e.ImageTags["Primary"], 640)
-    else -> fondDe(e, 640)
-}
-
-fun duree(ticks: Long?): String {
-    val m = ((ticks ?: 0) / 600_000_000L).toInt()
+fun duree(minutes: Int?): String {
+    val m = minutes ?: 0
     if (m <= 0) return ""
     return if (m >= 60) "${m / 60} h ${"%02d".format(m % 60)} min" else "$m min"
 }
 
+fun couleur(hex: String): Color = runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(Couleurs.rouge)
+
 // ---------------- badges ----------------
 @Composable
-fun LigneBadges(liste: List<Badges.Badge>, modifier: Modifier = Modifier, petit: Boolean = false) {
+fun LigneBadges(liste: List<Badge>, modifier: Modifier = Modifier, petit: Boolean = false) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(if (petit) 4.dp else 6.dp)) {
         liste.forEach { b ->
-            val rouge = b.type == Badges.Type.RESOLUTION
+            val rouge = b.k == "res"
             Text(
-                b.texte,
+                b.t,
                 fontSize = if (petit) 9.sp else 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
@@ -122,16 +99,16 @@ fun LigneBadges(liste: List<Badges.Badge>, modifier: Modifier = Modifier, petit:
 // ---------------- vignette paysage (style Netflix) ----------------
 @Composable
 fun Carte(
-    e: Element,
+    e: Vignette,
     modifier: Modifier = Modifier,
     largeur: Int = 260,
-    auFocus: (Element) -> Unit = {},
-    onClick: (Element) -> Unit,
+    auFocus: (Vignette) -> Unit = {},
+    onClick: (Vignette) -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
     val focus by source.collectIsFocusedAsState()
     val echelle by animateFloatAsState(if (focus) 1.1f else 1f, label = "echelle")
-    val badges = remember(e.Id) { Badges.de(e).filter { it.type != Badges.Type.AUTRE } }
+    val haut = remember(e.id) { e.badges.filter { it.k.isNotEmpty() } }
     Box(
         modifier
             .width(largeur.dp)
@@ -144,24 +121,21 @@ fun Carte(
             .background(Couleurs.carte)
             .clickable(interactionSource = source, indication = null) { onClick(e) },
     ) {
-        val fond = fondDe(e, 640)
-        if (fond != null) AsyncImage(model = fond, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        if (e.fond != null) AsyncImage(model = e.fond, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)), startY = 80f)))
-        val logo = logoDe(e, 400)
-        if (logo != null) {
+        if (e.logo != null) {
             AsyncImage(
-                model = logo, contentDescription = e.Name, contentScale = ContentScale.Fit,
+                model = e.logo, contentDescription = e.titre, contentScale = ContentScale.Fit,
                 modifier = Modifier.align(Alignment.BottomStart).padding(10.dp).fillMaxWidth(0.62f).height((largeur * 0.17f).dp),
                 alignment = Alignment.BottomStart,
             )
         } else {
-            Text(
-                if (e.estEpisode) "${e.SeriesName ?: ""}" else e.Name, color = Color.White, fontWeight = FontWeight.Bold,
-                fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
-            )
+            Text(e.titre, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.BottomStart).padding(10.dp))
         }
-        if (badges.isNotEmpty()) LigneBadges(badges, Modifier.align(Alignment.TopStart).padding(6.dp), petit = true)
+        if (e.estEpisode && e.episode != null) Text(e.episode, color = Color.White, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = if (haut.isEmpty()) 6.dp else 24.dp))
+        if (haut.isNotEmpty()) LigneBadges(haut, Modifier.align(Alignment.TopStart).padding(6.dp), petit = true)
         if (e.vu) Icon(Icons.Filled.Visibility, null, tint = Color.White,
             modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(18.dp).clip(RoundedCornerShape(50)).background(Color(0x99000000)).padding(2.dp))
         if (e.progression > 0.01f && !e.vu) {
@@ -175,11 +149,11 @@ fun Carte(
 @Composable
 fun Rangee(
     titre: String,
-    elements: List<Element>,
-    auFocus: (Element) -> Unit = {},
+    elements: List<Vignette>,
+    auFocus: (Vignette) -> Unit = {},
     largeur: Int = 260,
     focusPremier: FocusRequester? = null,
-    onClick: (Element) -> Unit,
+    onClick: (Vignette) -> Unit,
 ) {
     if (elements.isEmpty()) return
     Column(Modifier.padding(bottom = 18.dp)) {
@@ -188,7 +162,7 @@ fun Rangee(
             contentPadding = PaddingValues(horizontal = 48.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            itemsIndexed(elements, key = { _, e -> e.Id }) { i, e ->
+            itemsIndexed(elements, key = { _, e -> e.id }) { i, e ->
                 Carte(e, modifier = if (i == 0 && focusPremier != null) Modifier.focusRequester(focusPremier) else Modifier,
                     largeur = largeur, auFocus = auFocus, onClick = onClick)
             }
@@ -209,7 +183,7 @@ fun Bouton(
     val source = remember { MutableInteractionSource() }
     val focus by source.collectIsFocusedAsState()
     val fond = when { focus -> Color.White; principal -> Color(0xE6FFFFFF); actif -> Color(0x99FFFFFF); else -> Color(0x66808080) }
-    val couleur = if (focus || principal) Color.Black else Color.White
+    val couleurTexte = if (focus || principal) Color.Black else Color.White
     val rond = texte == null
     Row(
         modifier
@@ -220,8 +194,8 @@ fun Bouton(
             .padding(horizontal = if (rond) 12.dp else 22.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icone != null) Icon(icone, null, tint = couleur, modifier = Modifier.size(24.dp))
+        if (icone != null) Icon(icone, null, tint = couleurTexte, modifier = Modifier.size(24.dp))
         if (icone != null && texte != null) Spacer(Modifier.width(10.dp))
-        if (texte != null) Text(texte, color = couleur, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        if (texte != null) Text(texte, color = couleurTexte, fontSize = 17.sp, fontWeight = FontWeight.Bold)
     }
 }

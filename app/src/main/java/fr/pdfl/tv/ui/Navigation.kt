@@ -9,12 +9,14 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import fr.pdfl.tv.App
+import fr.pdfl.tv.data.Profil
 
 /** Écrans de l'appli (pile : le bouton Retour revient au précédent). */
 sealed class Ecran {
     data object Adresse : Ecran()
+    data object Autoriser : Ecran()
     data object Profils : Ecran()
-    data class MotDePasse(val id: String, val nom: String) : Ecran()
+    data class Code(val profil: Profil) : Ecran()
     data class Principal(val onglet: Onglet = Onglet.ACCUEIL) : Ecran()
     data class Fiche(val id: String) : Ecran()
 }
@@ -36,7 +38,7 @@ fun AppPdfl() {
         Pile(
             when {
                 s.adresse.isEmpty() -> Ecran.Adresse
-                s.utilisateurId.isEmpty() || s.jeton.isEmpty() -> Ecran.Profils
+                s.jetonAppareil.isEmpty() -> Ecran.Autoriser
                 else -> Ecran.Profils   // comme Netflix : « Qui regarde ? » à chaque ouverture
             }
         )
@@ -45,8 +47,9 @@ fun AppPdfl() {
     Box(Modifier.fillMaxSize().background(Couleurs.fond)) {
         when (val e = pile.actuel) {
             Ecran.Adresse -> EcranAdresse(pile)
+            Ecran.Autoriser -> EcranAutoriser(pile)
             Ecran.Profils -> EcranProfils(pile)
-            is Ecran.MotDePasse -> EcranMotDePasse(pile, e.id, e.nom)
+            is Ecran.Code -> EcranCode(pile, e.profil)
             is Ecran.Principal -> EcranPrincipal(pile, e.onglet)
             is Ecran.Fiche -> EcranFiche(pile, e.id)
         }

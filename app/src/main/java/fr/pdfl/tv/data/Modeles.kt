@@ -5,106 +5,68 @@ package fr.pdfl.tv.data
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-// Objets renvoyés par le serveur Jellyfin (noms identiques à l'API, champs inconnus ignorés).
+// Objets renvoyés par le serveur PDFL (champs inconnus ignorés).
 
 val JSON = Json { ignoreUnknownKeys = true; explicitNulls = false; coerceInputValues = true; isLenient = true }
 
 @Serializable
-data class Utilisateur(
-    val Id: String = "",
-    val Name: String = "",
-    val HasPassword: Boolean = true,
-    val PrimaryImageTag: String? = null,
-    val Policy: Politique? = null,
+data class EtatServeur(val nom: String = "", val version: String = "", val premierLancement: Boolean = false)
+
+@Serializable
+data class Profil(
+    val id: String = "",
+    val nom: String = "",
+    val couleur: String = "#E50914",
+    val admin: Boolean = false,
+    val code: Boolean = false,
+    val enfant: Boolean = false,
 )
 
 @Serializable
-data class Politique(val IsAdministrator: Boolean = false)
+data class ReponseAppareil(val appareil: String = "", val profil: Profil? = null)
 
 @Serializable
-data class Authentification(val AccessToken: String = "", val User: Utilisateur? = null)
+data class ReponseProfil(val jeton: String = "", val profil: Profil? = null)
 
 @Serializable
-data class ConnexionRapide(val Secret: String = "", val Code: String = "", val Authenticated: Boolean = false)
+data class Badge(val t: String = "", val k: String = "")
 
+/** Une vignette (film, saga, série ou épisode). */
 @Serializable
-data class Resultat(val Items: List<Element> = emptyList(), val TotalRecordCount: Int = 0)
-
-@Serializable
-data class Element(
-    val Id: String = "",
-    val Name: String = "",
-    val OriginalTitle: String? = null,
-    val Type: String = "",
-    val Overview: String? = null,
-    val Taglines: List<String> = emptyList(),
-    val ProductionYear: Int? = null,
-    val PremiereDate: String? = null,
-    val EndDate: String? = null,
-    val Status: String? = null,
-    val RunTimeTicks: Long? = null,
-    val OfficialRating: String? = null,
-    val CommunityRating: Float? = null,
-    val CriticRating: Float? = null,
-    val Genres: List<String> = emptyList(),
-    val ImageTags: Map<String, String> = emptyMap(),
-    val BackdropImageTags: List<String> = emptyList(),
-    val ParentBackdropImageTags: List<String> = emptyList(),
-    val ParentBackdropItemId: String? = null,
-    val ParentLogoItemId: String? = null,
-    val ParentLogoImageTag: String? = null,
-    val ParentThumbItemId: String? = null,
-    val ParentThumbImageTag: String? = null,
-    val SeriesId: String? = null,
-    val SeriesName: String? = null,
-    val SeasonId: String? = null,
-    val IndexNumber: Int? = null,
-    val ParentIndexNumber: Int? = null,
-    val ChildCount: Int? = null,
-    val RecursiveItemCount: Int? = null,
-    val UserData: DonneesUtilisateur? = null,
-    val MediaSources: List<Source> = emptyList(),
-    val MediaStreams: List<Piste> = emptyList(),
-    val Path: String? = null,
-    val VideoType: String? = null,
-    val RemoteTrailers: List<BandeAnnonce> = emptyList(),
-    val ProviderIds: Map<String, String> = emptyMap(),
-    val People: List<Personne> = emptyList(),
+data class Vignette(
+    val id: String = "",
+    val type: String = "",
+    val titre: String = "",
+    val annee: Int? = null,
+    val fond: String? = null,
+    val logo: String? = null,
+    val affiche: String? = null,
+    val resume: String = "",
+    val genres: List<String> = emptyList(),
+    val note: Int? = null,
+    val age: String = "",
+    val liste: Boolean = false,
+    val duree: Int? = null,
+    val badges: List<Badge> = emptyList(),
+    val vu: Boolean = false,
+    val progression: Float = 0f,
+    val bandeAnnonce: String? = null,
+    val nombre: Int? = null,
+    val saisons: Int? = null,
+    val episode: String? = null,
+    val serie: String? = null,
+    val fondGrand: String? = null,
 ) {
-    val estSerie get() = Type == "Series"
-    val estSaga get() = Type == "BoxSet"
-    val estEpisode get() = Type == "Episode"
-    val vu get() = UserData?.Played == true
-    val position get() = UserData?.PlaybackPositionTicks ?: 0L
-    val progression: Float
-        get() {
-            val d = RunTimeTicks ?: return 0f
-            if (d <= 0) return 0f
-            return (position.toFloat() / d).coerceIn(0f, 1f)
-        }
+    val estSerie get() = type == "serie"
+    val estSaga get() = type == "saga"
+    val estEpisode get() = type == "episode"
 }
 
 @Serializable
-data class DonneesUtilisateur(
-    val Played: Boolean = false,
-    val PlaybackPositionTicks: Long = 0,
-    val Likes: Boolean? = null,
-    val Rating: Double? = null,
-    val IsFavorite: Boolean = false,
-    val UnplayedItemCount: Int? = null,
-)
+data class Rangee(val titre: String = "", val elements: List<Vignette> = emptyList())
 
 @Serializable
-data class Source(
-    val Id: String = "",
-    val Name: String? = null,
-    val Path: String? = null,
-    val VideoType: String? = null,
-    val Container: String? = null,
-    val Bitrate: Long? = null,
-    val RunTimeTicks: Long? = null,
-    val MediaStreams: List<Piste> = emptyList(),
-)
+data class Accueil(val vedette: List<Vignette> = emptyList(), val rangees: List<Rangee> = emptyList())
 
 @Serializable
 data class Piste(
@@ -124,39 +86,94 @@ data class Piste(
     val Height: Int? = null,
     val BitRate: Long? = null,
     val VideoRangeType: String? = null,
-    val ColorTransfer: String? = null,
-    val DvBlSignalCompatibilityId: Int? = null,
     val RealFrameRate: Float? = null,
-    val AverageFrameRate: Float? = null,
 )
 
 @Serializable
-data class BandeAnnonce(val Url: String? = null, val Name: String? = null)
-
-@Serializable
-data class Personne(
-    val Id: String = "",
-    val Name: String = "",
-    val Role: String? = null,
-    val Type: String? = null,
-    val PrimaryImageTag: String? = null,
+data class Version(
+    val id: String = "",
+    val nom: String = "",
+    val taille: Long = 0,
+    val duree: Int? = null,
+    val bdmv: Boolean = false,
+    val pistes: List<Piste> = emptyList(),
+    val badges: List<Badge> = emptyList(),
 )
 
 @Serializable
-data class PreferencesAffichage(
-    val Id: String? = null,
-    val Client: String? = null,
-    val CustomPrefs: Map<String, String?> = emptyMap(),
-    val SortBy: String? = null,
-    val SortOrder: String? = null,
-    val RememberIndexing: Boolean = false,
-    val RememberSorting: Boolean = false,
-    val ScrollDirection: String? = null,
-    val ShowBackdrop: Boolean = true,
-    val ShowSidebar: Boolean = false,
-    val PrimaryImageHeight: Int = 250,
-    val PrimaryImageWidth: Int = 250,
-    val IndexBy: String? = null,
-    val ViewType: String? = null,
+data class Personne(val nom: String = "", val role: String = "", val photo: String? = null)
+
+@Serializable
+data class BandeAnnonce(val yt: String = "", val nom: String? = null)
+
+@Serializable
+data class SagaDuFilm(val id: String = "", val nom: String = "", val films: List<Vignette> = emptyList())
+
+@Serializable
+data class SaisonCourte(val numero: Int = 0, val nom: String = "", val episodes: Int = 0)
+
+@Serializable
+data class Suivant(val id: String = "", val saison: Int = 0, val numero: Int = 0, val titre: String = "", val position: Int = 0)
+
+@Serializable
+data class Choix(val version: String? = null, val audio: Int? = null, val sous: Int? = null)
+
+@Serializable
+data class Fiche(
+    val id: String = "",
+    val type: String = "",
+    val titre: String = "",
+    val annee: Int? = null,
+    val anneeFin: Int? = null,
+    val fond: String? = null,
+    val fondGrand: String? = null,
+    val logo: String? = null,
+    val resume: String = "",
+    val slogan: String = "",
+    val genres: List<String> = emptyList(),
+    val note: Int? = null,
+    val age: String = "",
+    val duree: Int? = null,
+    val liste: Boolean = false,
+    val vu: Boolean = false,
+    val progression: Float = 0f,
+    val position: Int = 0,
+    val badges: List<Badge> = emptyList(),
+    val realisateur: String? = null,
+    val createurs: List<String> = emptyList(),
+    val casting: List<Personne> = emptyList(),
+    val bandesAnnonces: List<BandeAnnonce> = emptyList(),
+    val versions: List<Version> = emptyList(),
+    val saga: SagaDuFilm? = null,
+    val films: List<Vignette> = emptyList(),
+    val saisons: List<SaisonCourte> = emptyList(),
+    val suivant: Suivant? = null,
+    val nombre: Int? = null,
+    val choix: Choix = Choix(),
+    /** 👍 = 1, 👎 = -1, rien = 0 (note du profil, pas celle de TMDb). */
+    val maNote: Int = 0,
+    val episode: String? = null,
+    val serie: String? = null,
+) {
+    val estSerie get() = type == "serie"
+    val estSaga get() = type == "saga"
+    val estFilm get() = type == "film"
+}
+
+@Serializable
+data class Episode(
+    val id: String = "",
+    val saison: Int = 0,
+    val numero: Int = 0,
+    val titre: String = "",
+    val resume: String = "",
+    val duree: Int? = null,
+    val vignette: String? = null,
+    val vu: Boolean = false,
+    val progression: Float = 0f,
+    val position: Int = 0,
+    val versions: List<Version> = emptyList(),
 )
 
+@Serializable
+data class ReponseLecture(val ok: Boolean = true, val suivant: Suivant? = null)
