@@ -243,6 +243,7 @@ private fun Commandes() {
                     Key.G -> Lecteur.decaler(-250)
                     Key.H -> Lecteur.decaler(250)
                     Key.N -> if (e.suivant.value != null) Lecteur.episodeSuivant()
+                    Key.I -> Reglages.changerInfos(!Reglages.infos.value)
                     else -> return@onPreviewKeyEvent false
                 }
                 true
@@ -298,6 +299,8 @@ private fun Commandes() {
                 if (panneau) PanneauPistes(Modifier.align(Alignment.BottomEnd).padding(end = 32.dp, bottom = 130.dp)) { panneau = false }
             }
         }
+        // infos techniques en direct (réglage, ou touche I), comme Plex
+        if (Reglages.infos.value) PanneauInfos(Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 24.dp))
     }
 }
 
@@ -418,5 +421,28 @@ private fun LignePiste(t: String, actif: Boolean, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically) {
         Text(if (actif) "✓" else "", color = Color.White, fontSize = 16.sp, modifier = Modifier.width(26.dp))
         Text(t, color = if (actif || survol) Color.White else Couleurs.gris, fontSize = 16.sp, fontWeight = if (actif) FontWeight.Bold else FontWeight.Normal)
+    }
+}
+
+
+/** Infos techniques de la lecture, relues chaque seconde (fréquence de l'écran, décodage, images perdues, débit…). */
+@Composable
+private fun PanneauInfos(modifier: Modifier) {
+    var lignes by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            lignes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { Lecteur.infos() }.getOrDefault(emptyList()) }
+            kotlinx.coroutines.delay(1000)
+        }
+    }
+    Column(modifier.width(470.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xD9000000)).padding(16.dp)) {
+        Text("Infos de lecture  (touche I)", color = Couleurs.rouge, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+        lignes.forEach { (k, v) ->
+            if (k.isEmpty()) Spacer(Modifier.height(6.dp))
+            else Row(Modifier.padding(vertical = 1.dp)) {
+                Text(k, color = Couleurs.gris, fontSize = 13.sp, modifier = Modifier.width(150.dp))
+                Text(v, color = Color.White, fontSize = 13.sp)
+            }
+        }
     }
 }

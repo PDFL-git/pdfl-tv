@@ -173,6 +173,7 @@ private fun MenuProfil(changerProfil: () -> Unit, famille: () -> Unit) {
             Reglage("Lecture en plein écran", Reglages.pleinEcran.value) { Reglages.changerPleinEcran(it) }
             Reglage("Bandes-annonces en fond", Reglages.bandesAnnonces.value) { Reglages.changerBandesAnnonces(it) }
             Reglage("Écran à la fréquence du film (24 Hz)", Reglages.frequence.value) { Reglages.changerFrequence(it) }
+            Reglage("Infos techniques pendant la lecture (touche I)", Reglages.infos.value) { Reglages.changerInfos(it) }
             Reglage("Décodage par la carte graphique", Reglages.decodageMateriel.value) { Reglages.changerDecodage(it) }
             Reglage("Son tel quel vers l'ampli (TrueHD, DTS-HD, Atmos)", Reglages.passthrough.value) { Reglages.changerPassthrough(it) }
             Text("À activer seulement si ce PC est branché à un ampli en HDMI.", color = Couleurs.grisFonce, fontSize = 12.sp,

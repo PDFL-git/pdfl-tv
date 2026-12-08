@@ -71,6 +71,41 @@ object Lecteur {
     @Volatile private var textesMpv: List<Piste> = emptyList()
     @Volatile private var rechargement = false
 
+    @Volatile private var nomFichier = ""
+    /** Infos techniques en direct (panneau « Infos de lecture »). */
+    fun infos(): List<Pair<String, String>> {
+        val l = lib ?: return emptyList(); val h = poignee ?: return emptyList()
+        fun p(n: String): String? = runCatching { l.mpv_get_property_string(h, n)?.let { x -> val v = x.getString(0, "UTF-8"); l.mpv_free(x); v } }.getOrNull()?.takeIf { it.isNotEmpty() }
+        fun d(n: String) = p(n)?.toDoubleOrNull()
+        fun debit(n: String) = d(n)?.let { if (it >= 1e6) "%.1f Mb/s".format(it / 1e6) else "%.0f kb/s".format(it / 1e3) } ?: "—"
+        val piste = EtatLecture.pistes.value
+        val v = piste.firstOrNull { it.Type == "Video" }
+        val sousP = piste.firstOrNull { it.Type == "Subtitle" && it.Index == EtatLecture.sous.value }
+        val ecranHz = Frequence.actuelle(FenetreLecture.ecran())
+        return listOf(
+            "Vidéo" to listOfNotNull(p("video-codec")?.substringBefore(" ("), p("video-params/w")?.let { "${it}×${p("video-params/h")}" },
+                v?.VideoRangeType, p("video-params/gamma")).joinToString(" · "),
+            "Images / s (film)" to (p("container-fps")?.toDoubleOrNull()?.let { "%.3f".format(it) } ?: v?.RealFrameRate?.toString() ?: "—"),
+            "Fréquence écran" to listOfNotNull(ecranHz?.let { "$it Hz" }, d("display-fps")?.let { "mpv : %.2f Hz".format(it) }).joinToString(" · "),
+            "Calage écran" to Frequence.derniere.ifEmpty { "—" },
+            "Décodage" to (p("hwdec-current")?.let { if (it == "no") "processeur" else "carte graphique ($it)" } ?: "—"),
+            "Sortie" to listOfNotNull(p("current-vo"), p("current-gpu-context")).joinToString(" · "),
+            "Images perdues" to "décodeur ${p("decoder-frame-drop-count") ?: "0"} · affichage ${p("frame-drop-count") ?: "0"} · en retard ${p("vo-delayed-frame-count") ?: "0"}",
+            "Débit vidéo" to debit("video-bitrate"),
+            "" to "",
+            "Audio" to listOfNotNull(p("audio-codec-name"), p("audio-params/channel-count")?.let { "$it canaux" }, p("audio-params/samplerate")?.let { "$it Hz" }).joinToString(" · "),
+            "Sortie audio" to listOfNotNull(p("current-ao"), p("audio-out-params/format")?.let { if (it.startsWith("spdif")) "tel quel vers l'ampli ($it)" else it }).joinToString(" · "),
+            "Débit audio" to debit("audio-bitrate"),
+            "Synchro A/V" to (d("avsync")?.let { "%+.0f ms".format(it * 1000) } ?: "—"),
+            "" to "",
+            "Sous-titres" to (sousP?.let { Pistes.nomSousTitre(it) } ?: "aucun"),
+            "Décalage" to (d("sub-delay")?.let { "%+.2f s".format(it) } ?: "0 s"),
+            "Mémoire tampon" to listOfNotNull(d("demuxer-cache-duration")?.let { "%.0f s d'avance".format(it) },
+                d("cache-speed")?.let { "réseau %.0f Mb/s".format(it * 8 / 1e6) }).joinToString(" · "),
+            "Fichier" to nomFichier.take(70),
+        )
+    }
+
     /** Un film est en cours de lecture (les bandes-annonces s'arrêtent). */
     fun occupe(): Boolean = poignee != null || App.pile.actuel is Ecran.Lecture
 
@@ -236,6 +271,7 @@ object Lecteur {
                 rechargement = false
                 var enRechargement = false
                 Journal.ecrire("lecture : ${f.titre} ${f.episode ?: ""} (${v.nom})")
+                nomFichier = v.nom
 
                 var dernierEnvoi = System.currentTimeMillis()
                 var charge = false

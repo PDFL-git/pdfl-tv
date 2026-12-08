@@ -43,6 +43,9 @@ object Reglages {
     /** Écran calé sur la fréquence du film (23,976 Hz…), comme la Shield. */
     val frequence = mutableStateOf(Prefs.oui("frequence", true))
     fun changerFrequence(v: Boolean) { frequence.value = v; Prefs.ecrireOui("frequence", v) }
+    /** Infos techniques en direct pendant la lecture (touche I). */
+    val infos = mutableStateOf(Prefs.oui("infos", false))
+    fun changerInfos(v: Boolean) { infos.value = v; Prefs.ecrireOui("infos", v) }
     /** Bandes-annonces en fond (accueil, fiches). */
     val bandesAnnonces = mutableStateOf(Prefs.oui("bandesAnnonces", true))
     fun changerBandesAnnonces(v: Boolean) { bandesAnnonces.value = v; Prefs.ecrireOui("bandesAnnonces", v); if (!v) BandeAnnonce.arreter() }

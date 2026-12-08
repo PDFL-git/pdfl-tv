@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeImageBitmap
@@ -178,7 +179,7 @@ object BandeAnnonce {
             val format = texte("bgr0")
             val rendu = params(17 to taille, 18 to format, 19 to pas, 20 to tampon)
             val octets = ByteArray(larg * haut * 4)
-            val info = ImageInfo.makeN32(larg, haut, ColorAlphaType.OPAQUE)
+            val info = ImageInfo.makeN32(larg, haut, ColorAlphaType.PREMUL)
             var bitmaps = listOf(Bitmap().apply { allocPixels(info) }, Bitmap().apply { allocPixels(info) })
             var k = 0
             var audioAjoute = false
@@ -196,6 +197,8 @@ object BandeAnnonce {
                 if (l.mpv_render_context_update(c) and 1L != 0L) {
                     l.mpv_render_context_render(c, rendu)
                     tampon.read(0, octets, 0, octets.size)
+                    // mpv laisse l'octet de transparence à 0 : on le met à 255 (sinon l'image s'ajoute au fond, toute délavée)
+                    var i = 3; while (i < octets.size) { octets[i] = -1; i += 4 }
                     val b = bitmaps[k]; k = 1 - k
                     b.installPixels(info, octets, larg * 4)
                     if (g == generation) { image.value = b; numero.intValue++ }
@@ -224,7 +227,7 @@ fun BoxScope.BandeAnnonceFond(yt: String?, delai: Long = 2500, coinSon: Modifier
     val opacite by animateFloatAsState(if (visible) 1f else 0f, tween(900), label = "ba")
     if (opacite > 0f) {
         BandeAnnonce.numero.intValue      // relu : redessine à chaque nouvelle image
-        Canvas(Modifier.fillMaxSize().alpha(opacite)) {
+        Canvas(Modifier.fillMaxSize().clipToBounds().alpha(opacite)) {
             val b = BandeAnnonce.image.value ?: return@Canvas
             // remplir la zone en gardant les proportions (recadrage comme ContentScale.Crop, calé en haut)
             val e = maxOf(size.width / b.width, size.height / b.height)

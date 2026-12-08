@@ -71,6 +71,7 @@ object Frequence {
 
     /** ecran : nom Windows de l'écran (« \\.\DISPLAY1 », null = principal). */
     fun adapter(ips: Float?, ecran: String?) {
+        derniere = if (!Reglages.frequence.value) "réglage coupé" else ""
         if (!Reglages.frequence.value || ips == null || ips <= 0f) return
         val u = u32 ?: return
         val nom = ecran?.let { WString(it) }
@@ -78,19 +79,25 @@ object Frequence {
             val actuel = lire(u, nom, ENUM_ACTUEL) ?: return
             val voulues = voulues(ips)
             if (voulues.isEmpty()) return
-            if (actuel.hz in voulues) { Journal.ecrire("fréquence : déjà ${actuel.hz} Hz pour $ips i/s"); return }
+            if (actuel.hz in voulues) { derniere = "déjà à ${actuel.hz} Hz"; Journal.ecrire("fréquence : déjà ${actuel.hz} Hz pour $ips i/s"); return }
             val modes = generateSequence(0) { it + 1 }.map { lire(u, nom, it) }.takeWhile { it != null }.filterNotNull()
                 .filter { it.l == actuel.l && it.h == actuel.h && it.bits == actuel.bits }.map { it.hz }.toSet()
             val hz = voulues.firstOrNull { it in modes }
-            if (hz == null) { Journal.ecrire("fréquence : aucune fréquence adaptée à $ips i/s (écran : ${modes.sorted()})"); return }
+            if (hz == null) { derniere = "pas de ${voulues.first()} Hz sur cet écran (${modes.sorted().joinToString(", ")} Hz)"; Journal.ecrire("fréquence : aucune fréquence adaptée à $ips i/s (écran : ${modes.sorted()})"); return }
             val m = Memory(TAILLE.toLong()).apply { clear(); setShort(O_SIZE.toLong(), TAILLE.toShort()) }
             if (!u.EnumDisplaySettingsW(nom, ENUM_ACTUEL, m)) return
             m.setInt(O_FREQ.toLong(), hz); m.setInt(O_FIELDS.toLong(), DM_FREQ)
             val r = u.ChangeDisplaySettingsExW(nom, m, null, CDS_PLEIN_ECRAN, null)
             Journal.ecrire("fréquence : ${actuel.hz} → $hz Hz pour $ips i/s (${ecran ?: "écran principal"}) : ${if (r == 0) "ok" else "refusé ($r)"}")
-            if (r == 0) { change = ecran ?: ""; hzAvant = actuel.hz }
+            derniere = if (r == 0) "passé de ${actuel.hz} à $hz Hz" else "changement refusé par Windows ($r)"
+            if (r == 0) { if (change == null) hzAvant = actuel.hz; change = ecran ?: "" }
         }.onFailure { Journal.erreur("fréquence", it) }
     }
+
+    /** Fréquence actuelle de l'écran (Hz), pour les infos de lecture. */
+    fun actuelle(ecran: String?): Int? = u32?.let { u -> runCatching { lire(u, ecran?.let { WString(it) }, ENUM_ACTUEL)?.hz }.getOrNull() }
+    /** Dernière décision (« 240 Hz, aucune fréquence adaptée… »), pour les infos de lecture. */
+    @Volatile var derniere: String = ""
 
     /** Remet l'écran comme avant la lecture. */
     fun retablir() {
