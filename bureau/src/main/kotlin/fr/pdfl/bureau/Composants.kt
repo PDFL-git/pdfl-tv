@@ -203,7 +203,7 @@ fun Carte(e: Vignette, largeur: Int = 300, modifier: Modifier = Modifier, lire: 
     val survol by source.collectIsHoveredAsState()
     val echelle by animateFloatAsState(if (survol) 1.07f else 1f, label = "carte")
     // souris qui reste sur la vignette : la bande-annonce se télécharge déjà (prête en ouvrant la fiche)
-    androidx.compose.runtime.LaunchedEffect(survol) { if (survol) { kotlinx.coroutines.delay(700); BandeAnnonce.precharger(e.bandeAnnonce) } }
+    androidx.compose.runtime.LaunchedEffect(survol) { if (survol) { kotlinx.coroutines.delay(700); BandeAnnonce.precharger(e.bandeAnnonce, e.bandeAnnonceLocale) } }
     val haut = remember(e.id) { e.badges.filter { it.k.isNotEmpty() } }
     Box(
         modifier.width(largeur.dp).aspectRatio(16f / 9f).zIndex(if (survol) 1f else 0f).scale(echelle)

@@ -162,6 +162,7 @@ private fun Accueil(ouvrir: (Vignette) -> Unit) {
     var rangees by remember { mutableStateOf(CacheAccueil.rangees) }
     var choisi by remember { mutableStateOf(CacheAccueil.vedette ?: rangees.firstOrNull()?.elements?.firstOrNull()) }
     var bandeAnnonce by remember { mutableStateOf<String?>(null) }
+    var baLocale by remember { mutableStateOf(false) }
     var erreur by remember { mutableStateOf("") }
     val premier = remember { FocusRequester() }
     LaunchedEffect(Unit) {
@@ -181,6 +182,7 @@ private fun Accueil(ouvrir: (Vignette) -> Unit) {
         bandeAnnonce = null
         val e = choisi ?: return@LaunchedEffect
         delay(2500)
+        baLocale = e.bandeAnnonceLocale
         bandeAnnonce = e.bandeAnnonce
     }
 
@@ -195,7 +197,7 @@ private fun Accueil(ouvrir: (Vignette) -> Unit) {
         val yt = bandeAnnonce
         AnimatedVisibility(yt != null, enter = fadeIn(), exit = fadeOut(),
             modifier = Modifier.fillMaxWidth(0.75f).fillMaxHeight(0.72f).align(Alignment.TopEnd)) {
-            if (yt != null) BandeAnnonceFond(yt)
+            if (yt != null) BandeAnnonceFond(yt, local = baLocale)
         }
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Couleurs.fond, 0.3f to Couleurs.fond.copy(alpha = 0.92f), 0.55f to Color.Transparent)))
         Box(Modifier.fillMaxWidth().fillMaxHeight(0.72f).background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Couleurs.fond)))

@@ -219,18 +219,18 @@ object BandeAnnonce {
 
     /** Télécharge la bande-annonce à l'avance (en arrière-plan), pour qu'elle démarre tout de suite ensuite. */
     private val prechargements = java.util.concurrent.Executors.newFixedThreadPool(2) { r -> Thread(r, "pdfl-ba-avance").apply { isDaemon = true } }
-    fun precharger(yt: String?) {
-        if (yt == null || !Reglages.bandesAnnonces.value || fichiersDe(yt).isNotEmpty()) return
+    fun precharger(yt: String?, local: Boolean = false) {
+        if (yt == null || local || !Reglages.bandesAnnonces.value || fichiersDe(yt).isNotEmpty()) return
         prechargements.execute { runCatching { fichiers(yt) } }
     }
 
     /** Lance la bande-annonce (remplace celle en cours). */
-    fun lire(yt: String) {
+    fun lire(yt: String, local: Boolean = false) {
         if (enCours.value == yt) return
         val g = ++generation
         enCours.value = yt
         affichee.value = false; publier(null); bandes = 0 to 0
-        thread(name = "pdfl-bande-annonce", isDaemon = true) { runCatching { boucle(yt, g) }.onFailure { Journal.erreur("bande-annonce", it) } }
+        thread(name = "pdfl-bande-annonce", isDaemon = true) { runCatching { boucle(yt, g, local) }.onFailure { Journal.erreur("bande-annonce", it) } }
     }
 
     fun arreter() {
@@ -265,9 +265,10 @@ object BandeAnnonce {
     }
     private fun texte(s: String) = Memory(s.length + 1L).apply { setString(0, s, "UTF-8") }
 
-    private fun boucle(yt: String, g: Int) {
+    private fun boucle(yt: String, g: Int, local: Boolean) {
         val l = mpv ?: return
-        val urls = fichiers(yt).map { it.absolutePath }
+        // gardée sur le serveur PDFL (image + son dans un seul fichier) : lue directement depuis le NAS
+        val urls = if (local) listOf(App.serveur.url("/api/bandes-annonces/$yt").toString()) else fichiers(yt).map { it.absolutePath }
         if (urls.isEmpty() || g != generation || Lecteur.occupe()) return
         val h = l.mpv_create() ?: return
         var ctx: Pointer? = null
@@ -280,6 +281,7 @@ object BandeAnnonce {
             opt("idle", "yes"); opt("keep-open", "no"); opt("osc", "no"); opt("input-default-bindings", "no")
             opt("mute", if (muet.value) "yes" else "no"); opt("volume", "60"); opt("cache", "yes"); opt("ytdl", "no")
             opt("vd-lavc-threads", "4"); opt("framedrop", "vo"); opt("audio-client-name", "PDFL")
+            if (local) { opt("http-header-fields", "Authorization: Bearer ${App.serveur.jetonProfil}"); opt("demuxer-max-bytes", "150MiB") }
             if (l.mpv_initialize(h) < 0) return
             val r = PointerByReference()
             val sw = texte("sw"); val pCreation = params(1 to sw); garde.add(sw); garde.add(pCreation)
@@ -332,7 +334,7 @@ object BandeAnnonce {
                         audioAjoute = true
                         val lire = { n: String -> l.mpv_get_property_string(h, n)?.let { x -> val v = x.getString(0, "UTF-8"); l.mpv_free(x); v } }
                         if (lire("aid") == "no" && urls.size > 1) l.mpv_command(h, StringArray(arrayOf("audio-add", urls[1], "select"), "UTF-8"))
-                        Journal.ecrire("bande-annonce $yt : lecture (son ${lire("aid")}, coupé ${lire("mute")}, ${lire("current-ao") ?: "pas de sortie son"})")
+                        Journal.ecrire("bande-annonce $yt${if (local) " (NAS)" else ""} : lecture (son ${lire("aid")}, coupé ${lire("mute")}, ${lire("current-ao") ?: "pas de sortie son"})")
                     }
                     7 -> { fini.intValue++; break }                      // fin de la bande-annonce
                 }
@@ -389,10 +391,10 @@ object BandeAnnonce {
  * l'écran disparaît ou quand un film démarre. Bouton son en bas à droite.
  */
 @Composable
-fun BoxScope.BandeAnnonceFond(yt: String?, delai: Long = 2500, coinSon: Modifier = Modifier.align(Alignment.BottomEnd).padding(end = 56.dp, bottom = 40.dp)) {
+fun BoxScope.BandeAnnonceFond(yt: String?, local: Boolean = false, delai: Long = 2500, coinSon: Modifier = Modifier.align(Alignment.BottomEnd).padding(end = 56.dp, bottom = 40.dp)) {
     if (yt == null || !Reglages.bandesAnnonces.value) return
     var demarree by remember(yt) { mutableStateOf(false) }
-    LaunchedEffect(yt) { BandeAnnonce.precharger(yt); delay(delai); demarree = true; BandeAnnonce.lire(yt) }
+    LaunchedEffect(yt) { BandeAnnonce.precharger(yt, local); delay(if (local) 1500 else delai); demarree = true; BandeAnnonce.lire(yt, local) }
     DisposableEffect(yt) { onDispose { if (BandeAnnonce.enCours.value == yt) BandeAnnonce.arreter() } }
     val visible = demarree && BandeAnnonce.affichee.value && BandeAnnonce.enCours.value == yt
     val opacite by animateFloatAsState(if (visible) 1f else 0f, tween(900), label = "ba")

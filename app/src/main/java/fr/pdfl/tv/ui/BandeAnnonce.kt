@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.viewinterop.AndroidView
 
 /**
@@ -18,7 +21,8 @@ import androidx.compose.ui.viewinterop.AndroidView
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun BandeAnnonceFond(id: String, son: Boolean = false) {
+fun BandeAnnonceFond(id: String, son: Boolean = false, local: Boolean = false) {
+    if (local) { BandeAnnonceNas(id, son); return }
     val origine = "https://pdfl.tv"
     // Lecteur YouTube piloté par son API : pas de mode « liste » (plus de boutons ⏮ ⏸ ⏭),
     // boucle par commande, et la vidéo n'apparaît qu'une seconde après le vrai début (pas d'écran de chargement).
@@ -66,4 +70,44 @@ fun BandeAnnonceFond(id: String, son: Boolean = false) {
         onRelease = { it.stopLoading(); it.loadUrl("about:blank"); it.destroy() },
     )
     DisposableEffect(id) { onDispose { } }
+}
+
+/**
+ * Bande-annonce gardée sur le serveur PDFL (/api/bandes-annonces/<id>) : lue par ExoPlayer, sans YouTube,
+ * meilleure qualité et départ immédiat ; apparaît en fondu dès la première image, en boucle.
+ */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@Composable
+private fun BandeAnnonceNas(id: String, son: Boolean) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var visible by androidx.compose.runtime.remember(id) { androidx.compose.runtime.mutableStateOf(false) }
+    val opacite by androidx.compose.animation.core.animateFloatAsState(if (visible) 1f else 0f, androidx.compose.animation.core.tween(800), label = "ba")
+    val lecteur = androidx.compose.runtime.remember(id) {
+        val s = fr.pdfl.tv.App.serveur
+        val donnees = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(s.http)
+            .setDefaultRequestProperties(mapOf("Authorization" to (s.entete() ?: "")))
+        androidx.media3.exoplayer.ExoPlayer.Builder(ctx)
+            .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(donnees))
+            .build().apply {
+                volume = if (son) 1f else 0f
+                repeatMode = androidx.media3.common.Player.REPEAT_MODE_ONE
+                setMediaItem(androidx.media3.common.MediaItem.fromUri(s.url("/api/bandes-annonces/$id").toString()))
+                addListener(object : androidx.media3.common.Player.Listener {
+                    override fun onRenderedFirstFrame() { visible = true }
+                })
+                prepare()
+                playWhenReady = true
+            }
+    }
+    DisposableEffect(lecteur) { onDispose { lecteur.release() } }
+    AndroidView(
+        factory = { c ->
+            (android.view.LayoutInflater.from(c).inflate(fr.pdfl.tv.R.layout.bande_annonce, null) as androidx.media3.ui.PlayerView).apply {
+                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                player = lecteur
+            }
+        },
+        modifier = Modifier.fillMaxSize().alpha(opacite),
+        onRelease = { it.player = null },
+    )
 }

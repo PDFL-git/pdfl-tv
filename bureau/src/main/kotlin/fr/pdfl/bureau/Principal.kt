@@ -243,7 +243,7 @@ private fun Accueil(pile: Pile, defile: androidx.compose.foundation.lazy.LazyLis
 private fun Vedette(pile: Pile, v: Vignette, modifier: Modifier) {
     Box(modifier.fillMaxWidth()) {
         AsyncImage(v.fondGrand ?: v.fond, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
-        BandeAnnonceFond(v.bandeAnnonce, coinSon = Modifier.align(Alignment.BottomEnd).padding(end = 56.dp, bottom = 120.dp))
+        BandeAnnonceFond(v.bandeAnnonce, v.bandeAnnonceLocale, coinSon = Modifier.align(Alignment.BottomEnd).padding(end = 56.dp, bottom = 120.dp))
         // bande-annonce visible : voile plus léger (juste ce qu'il faut pour lire le texte à gauche)
         val ba = BandeAnnonce.affichee.value && BandeAnnonce.enCours.value == v.bandeAnnonce
         Box(Modifier.fillMaxSize().background(if (ba) Brush.horizontalGradient(0f to Color(0x99000000), 0.35f to Color(0x1A000000), 0.55f to Color.Transparent)

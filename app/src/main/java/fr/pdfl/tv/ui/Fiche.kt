@@ -126,7 +126,7 @@ fun EcranFiche(pile: Pile, id: String) {
     LaunchedEffect(f?.id) {
         val x = f ?: return@LaunchedEffect
         delay(3000)
-        bandeAnnonce = x.bandesAnnonces.firstOrNull()?.yt
+        bandeAnnonce = x.bandeAnnonce ?: x.bandesAnnonces.firstOrNull()?.yt
     }
     // retour du lecteur : la position et « vu » ont changé
     androidx.lifecycle.compose.LifecycleResumeEffect(id) {
@@ -145,7 +145,7 @@ fun EcranFiche(pile: Pile, id: String) {
         Box(Modifier.fillMaxWidth(0.72f).fillMaxHeight(0.8f).align(Alignment.TopEnd)) {
             AsyncImage(x.fondGrand ?: x.fond, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             val yt = bandeAnnonce
-            if (yt != null && !plein) BandeAnnonceFond(yt)
+            if (yt != null && !plein) BandeAnnonceFond(yt, local = x.bandeAnnonceLocale && yt == x.bandeAnnonce)
         }
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Couleurs.fond, 0.32f to Couleurs.fond.copy(alpha = 0.94f), 0.6f to Color.Transparent)))
         Box(Modifier.fillMaxWidth().fillMaxHeight(0.8f).background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Couleurs.fond)))
@@ -264,9 +264,9 @@ fun EcranFiche(pile: Pile, id: String) {
         }
 
         // bande-annonce en grand, avec le son (Retour pour fermer)
-        val yt = x.bandesAnnonces.firstOrNull()?.yt
+        val yt = x.bandeAnnonce ?: x.bandesAnnonces.firstOrNull()?.yt
         if (plein && yt != null) {
-            Box(Modifier.fillMaxSize().background(Color.Black)) { BandeAnnonceFond(yt, son = true) }
+            Box(Modifier.fillMaxSize().background(Color.Black)) { BandeAnnonceFond(yt, son = true, local = x.bandeAnnonceLocale && yt == x.bandeAnnonce) }
             androidx.activity.compose.BackHandler { plein = false }
         }
 

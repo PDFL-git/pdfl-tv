@@ -66,6 +66,8 @@ data class Vignette(
     val vu: Boolean = false,
     val progression: Float = 0f,
     val bandeAnnonce: String? = null,
+    /** true : la bande-annonce est gardée sur le serveur (/api/bandes-annonces/<id>). */
+    val bandeAnnonceLocale: Boolean = false,
     val notes: Notes? = null,
     val nombre: Int? = null,
     val saisons: Int? = null,
@@ -175,6 +177,8 @@ data class Fiche(
     /** 👍 = 1, 👎 = -1, rien = 0 (note du profil, pas celle de TMDb). */
     val maNote: Int = 0,
     val notes: Notes? = null,
+    val bandeAnnonce: String? = null,
+    val bandeAnnonceLocale: Boolean = false,
     val episode: String? = null,
     val serie: String? = null,
 ) {
