@@ -53,7 +53,7 @@ object Pistes {
      * que les autres = forcée ; s'il y a une piste SDH, c'est celle qui en a le plus ; les autres = complètes.
      */
     fun corriger(pistes: List<Piste>): List<Piste> {
-        val st = pistes.filter { it.Type == "Subtitle" }
+        val st = pistes.filter { it.Type == "Subtitle" && !annexe(it) }
         if (st.size < 2 || st.any { (it.Images ?: 0) <= 0 }) return pistes
         val roles = mutableMapOf<Int, String>()
         st.groupBy { langue(it) }.values.filter { it.size >= 2 }.forEach { g ->
@@ -68,6 +68,16 @@ object Pistes {
         return pistes.map { p -> roles[p.Index]?.let { p.copy(Role = it) } ?: p }
     }
     fun srt(p: Piste) = Regex("subrip|srt", RegexOption.IGNORE_CASE).containsMatchIn(p.Codec ?: "")
+    /** « Commentary by director Peter Jackson and Fran Walsh » → « Peter Jackson, Fran Walsh » ; « Staff #1 » → « équipe 1 ». */
+    fun qui(p: Piste): String {
+        var t = Regex("(?i).*?\\b(by|par|de|with|avec)\\s+").replaceFirst(p.Title ?: "", "")
+        if (t == (p.Title ?: "") || !(p.Title ?: "").contains("comment", true)) return ""
+        t = t.replace(Regex("(?i)\\b(the\\s+)?(director|co-?writers?|writers?|producers?|réalisateur|scénaristes?|composer)\\b[/ ,]*"), "")
+            .replace(Regex("(?i)\\bactors\\b|\\bcast\\b"), "acteurs").replace(Regex("(?i)\\bstaff\\s*#?\\s*(\\d+)"), "équipe $1")
+            .replace(Regex("(?i)\\bstaff\\b|\\bcrew\\b"), "équipe").replace(Regex("(?i)\\s+(and|et|&)\\s+"), ", ")
+            .replace(Regex("\\s+"), " ").trim(' ', ',', '/')
+        return if (t.length > 46) t.take(44).trimEnd(' ', ',') + "…" else t
+    }
     private fun annexe(p: Piste) = Regex("comment|\\bAD\\b|audio ?descr|descripti", RegexOption.IGNORE_CASE).containsMatchIn(p.Title ?: "")
 
     fun audioParDefaut(p: List<Piste>): Piste? {
@@ -80,7 +90,7 @@ object Pistes {
     /** Index Jellyfin du sous-titre à afficher selon la langue de l'audio ; null = aucun. */
     fun sousTitreSelon(p: List<Piste>, audio: Piste?): Piste? {
         val audioFr = audio?.let { estFr(it) } ?: true
-        val st = p.filter { it.Type == "Subtitle" && estFr(it) }
+        val st = p.filter { it.Type == "Subtitle" && estFr(it) && !annexe(it) }
         fun pref(l: List<Piste>) = l.sortedWith(compareBy<Piste>({ vfq(it) }, { !srt(it) }, { it.Index })).firstOrNull()
         return if (audioFr) pref(st.filter { force(it) })
         else pref(st.filter { !force(it) && !sdh(it) }) ?: pref(st.filter { !force(it) })
@@ -113,13 +123,14 @@ object Pistes {
         }
         if (t.contains("atmos", true)) f += " Atmos" else if (Regex("DTS[:\\- ]?X", RegexOption.IGNORE_CASE).containsMatchIn(t)) f = "DTS:X"
         val ch = when (val n = p.Channels ?: 0) { 0 -> ""; in 8..99 -> "7.1"; 6, 7 -> "5.1"; 2 -> "2.0"; 1 -> "1.0"; else -> "$n canaux" }
-        val extra = if (annexe(p)) (if ((p.Title ?: "").contains("comment", true)) " · commentaire" else " · audiodescription") else ""
+        val extra = if (annexe(p)) (if ((p.Title ?: "").contains("comment", true)) " · commentaire" + qui(p).let { if (it.isEmpty()) "" else " ($it)" } else " · audiodescription") else ""
         return "${langue(p)} ($f${if (ch.isNotEmpty()) " $ch" else ""})$extra"
     }
 
     fun nomSousTitre(p: Piste): String {
         val c = (p.Codec ?: "").lowercase(Locale.ROOT)
         val f = when { c.contains("pgs") -> "PGS"; c == "subrip" || c == "srt" -> "SRT"; c.contains("ass") || c.contains("ssa") -> "ASS"; else -> c.uppercase(Locale.ROOT) }
+        if (annexe(p)) return langue(p) + (if ((p.Title ?: "").contains("comment", true)) " · commentaire" + qui(p).let { if (it.isEmpty()) "" else " ($it)" } else " · audiodescription")
         return langue(p) + (if (force(p)) " forcé" else if (sdh(p)) " SDH" else " complet") + " ($f)"
     }
 }
