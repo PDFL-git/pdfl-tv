@@ -102,6 +102,32 @@ class LecteurActivity : ComponentActivity() {
     private val choixSous = mutableStateOf<Int?>(null)
     private var cacherBarre: Job? = null
 
+    // ---- sous-titres texte mal calés (décalage trouvé par le serveur) : affichés plus tard par nos soins ----
+    private var decalageMs = 0L
+    private val filCues = ArrayDeque<Pair<Long, List<androidx.media3.common.text.Cue>>>()
+    private var vueDecalee: androidx.media3.ui.SubtitleView? = null
+    private var vueNormale: androidx.media3.ui.SubtitleView? = null
+    private val horloge = android.os.Handler(android.os.Looper.getMainLooper())
+    private val tic = object : Runnable {
+        override fun run() {
+            if (decalageMs > 0 && ::lecteur.isInitialized) {
+                val t = lecteur.currentPosition
+                while (filCues.isNotEmpty() && filCues.first().first <= t) vueDecalee?.setCues(filCues.removeFirst().second)
+            }
+            horloge.postDelayed(this, 40)
+        }
+    }
+
+    /** Décalage (s) de la piste de sous-titres choisie ; seuls les retards sont gérés (le serveur n'en trouve pas d'autres). */
+    private fun majDecalage() {
+        val d = pistes.firstOrNull { it.Type == "Subtitle" && it.Index == sous }?.Decalage ?: 0.0
+        decalageMs = if (d > 0) (d * 1000).toLong() else 0L
+        filCues.clear()
+        vueDecalee?.setCues(emptyList())
+        vueNormale?.visibility = if (decalageMs > 0) android.view.View.GONE else android.view.View.VISIBLE
+        vueDecalee?.visibility = if (decalageMs > 0) android.view.View.VISIBLE else android.view.View.GONE
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         App.preparer(this)
@@ -124,6 +150,12 @@ class LecteurActivity : ComponentActivity() {
                 if (state == Player.STATE_ENDED) finDuFilm()
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) { enPause.value = !isPlaying }
+            override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
+                if (decalageMs > 0) filCues.addLast(lecteur.currentPosition + decalageMs to cueGroup.cues)
+            }
+            override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) { filCues.clear(); vueDecalee?.setCues(emptyList()) }
+            }
             override fun onPlayerError(error: PlaybackException) {
                 erreur.value = "Lecture impossible : ${error.errorCodeName}"
                 barre.value = true
@@ -131,6 +163,7 @@ class LecteurActivity : ComponentActivity() {
         })
 
         setContent { ThemePdfl { Ecran() } }
+        horloge.post(tic)
         lifecycleScope.launch { charger(intent.getStringExtra("version"), intent.getIntExtra("audio", Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE },
             intent.getIntExtra("sous", Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE }, intent.getLongExtra("debut", 0L)) }
     }
@@ -192,6 +225,7 @@ class LecteurActivity : ComponentActivity() {
         if (g == null) p.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
         else { p.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false); p.setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, 0)) }
         lecteur.trackSelectionParameters = p.build()
+        majDecalage()
     }
 
     private fun choisirAudio(index: Int) {
@@ -301,6 +335,7 @@ class LecteurActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        horloge.removeCallbacks(tic)
         if (::lecteur.isInitialized) {
             suivi?.cancel()
             if (!termine && lecteur.playbackState != Player.STATE_ENDED) signalerDernier()
@@ -321,6 +356,13 @@ class LecteurActivity : ComponentActivity() {
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     keepScreenOn = true
                     isFocusable = false
+                    // 2e zone de sous-titres, pour ceux qu'on affiche en retard (SRT mal calé)
+                    vueNormale = subtitleView
+                    vueDecalee = androidx.media3.ui.SubtitleView(ctx).apply {
+                        setUserDefaultStyle(); setUserDefaultTextSize(); visibility = android.view.View.GONE
+                    }
+                    overlayFrameLayout?.addView(vueDecalee, android.widget.FrameLayout.LayoutParams(-1, -1))
+                    majDecalage()
                 }
             }, modifier = Modifier.fillMaxSize())
 
