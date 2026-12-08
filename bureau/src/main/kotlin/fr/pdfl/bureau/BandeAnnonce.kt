@@ -169,14 +169,21 @@ object BandeAnnonce {
     }
 
     // bandes-annonces gardées sur le disque (meilleure qualité, lecture fluide, instantané la 2e fois), 3 Go au plus
-    private val cache = File(dossier, "bandes-annonces").apply { mkdirs() }
+    private val cache = File(dossier, "bandes-annonces").apply {
+        mkdirs()
+        // anciennes vidéos (H.264 1080p de YouTube, peu de débit) : remplacées par la meilleure qualité
+        runCatching { listFiles { f -> f.name.contains(".v.") }?.forEach { it.delete() } }
+    }
     private val verrous = java.util.concurrent.ConcurrentHashMap<String, Any>()
 
+    private fun prets(yt: String) = cache.listFiles { f -> (f.name.startsWith("$yt.v2.") || f.name.startsWith("$yt.a.")) && !f.name.endsWith(".part") && !f.name.endsWith(".ytdl") && f.length() > 0 }
+        ?.toList() ?: emptyList()
+    /** Vidéo + son déjà sur le disque (les deux, sinon rien). */
     private fun fichiersDe(yt: String): List<File> {
-        val l = cache.listFiles { f -> (f.name.startsWith("$yt.v.") || f.name.startsWith("$yt.a.")) && !f.name.endsWith(".part") && !f.name.endsWith(".ytdl") && f.length() > 0 }
-            ?.toList() ?: emptyList()
-        val v = l.firstOrNull { it.name.startsWith("$yt.v.") } ?: return emptyList()
-        return listOfNotNull(v, l.firstOrNull { it.name.startsWith("$yt.a.") })
+        val l = prets(yt)
+        val v = l.firstOrNull { it.name.startsWith("$yt.v2.") } ?: return emptyList()
+        val a = l.firstOrNull { it.name.startsWith("$yt.a.") } ?: return emptyList()
+        return listOf(v, a)
     }
 
     private fun menage() = runCatching {
@@ -195,9 +202,13 @@ object BandeAnnonce {
             val url = "https://www.youtube.com/watch?v=$yt"
             val t0 = System.currentTimeMillis()
             val base = js + listOf("--no-warnings", "--no-playlist", "--no-mtime", "-N", "4")
-            val v = executer(exe, base + listOf("-f", "bv*[height<=1080][vcodec^=avc1]/bv*[height<=1080][vcodec^=vp09]/bv*[height<=1080]/b[height<=1080]/b",
-                "-o", File(cache, "$yt.v.%(ext)s").absolutePath, url), 180)
-            executer(exe, base + listOf("-f", "ba[ext=m4a]/ba", "-o", File(cache, "$yt.a.%(ext)s").absolutePath, url), 120)
+            // la meilleure définition jusqu'à 1440p, VP9 de préférence (YouTube lui donne bien plus de débit qu'au H.264)
+            var v = ""
+            if (prets(yt).none { it.name.startsWith("$yt.v2.") })
+                v = executer(exe, base + listOf("-f", "bv*/b", "-S", "res:1440,vcodec:vp9,vbr",
+                    "-o", File(cache, "$yt.v2.%(ext)s").absolutePath, url), 240)
+            if (prets(yt).none { it.name.startsWith("$yt.a.") })
+                v += executer(exe, base + listOf("-f", "ba[ext=m4a]/ba", "-o", File(cache, "$yt.a.%(ext)s").absolutePath, url), 120)
             val r = fichiersDe(yt)
             if (r.isEmpty()) Journal.ecrire("bande-annonce $yt : échec de yt-dlp : " + v.lines().filter { it.contains("ERROR") }.take(3).joinToString(" | "))
             else Journal.ecrire("bande-annonce $yt : téléchargée en ${(System.currentTimeMillis() - t0) / 1000} s (${r.sumOf { it.length() } / 1_000_000} Mo)")
@@ -260,6 +271,9 @@ object BandeAnnonce {
         if (urls.isEmpty() || g != generation || Lecteur.occupe()) return
         val h = l.mpv_create() ?: return
         var ctx: Pointer? = null
+        // mémoires natives données à mpv : gardées jusqu'au bout (sinon le ramasse-miettes les libérait pendant la lecture,
+        // mpv lisait n'importe quoi — « Picture size … is invalid » — et l'image se figeait)
+        val garde = ArrayList<Any>()
         try {
             fun opt(n: String, v: String) = l.mpv_set_option_string(h, n, v)
             opt("config", "no"); opt("terminal", "no"); opt("vo", "libmpv"); opt("hwdec", "auto-copy-safe")
@@ -268,7 +282,8 @@ object BandeAnnonce {
             opt("vd-lavc-threads", "4"); opt("framedrop", "vo"); opt("audio-client-name", "PDFL")
             if (l.mpv_initialize(h) < 0) return
             val r = PointerByReference()
-            if (l.mpv_render_context_create(r, h, params(1 to texte("sw"))) < 0) return
+            val sw = texte("sw"); val pCreation = params(1 to sw); garde.add(sw); garde.add(pCreation)
+            if (l.mpv_render_context_create(r, h, pCreation) < 0) return
             ctx = r.value
             // mpv prévient quand une image est prête (sans ça, la vidéo pouvait se figer alors que le son continuait)
             val pret = java.util.concurrent.atomic.AtomicBoolean(true)
@@ -281,15 +296,21 @@ object BandeAnnonce {
             // son dans un fichier à part (YouTube sépare image et son) : donné avant l'ouverture
             if (urls.size > 1) l.mpv_set_property_string(h, "audio-files", urls[1])
             l.mpv_command(h, StringArray(arrayOf("loadfile", urls[0], "replace"), "UTF-8"))
-            val larg = 1920; val haut = 1080
-            val taille = Memory(8).apply { setInt(0, larg); setInt(4, haut) }
-            val pas = Memory(8).apply { setLong(0, larg * 4L) }
-            val tampon = Memory(larg * haut * 4L)
-            val format = texte("bgr0")
-            val rendu = params(17 to taille, 18 to format, 19 to pas, 20 to tampon)
-            val octets = ByteArray(larg * haut * 4)
-            // opaque : l'octet de transparence laissé à 0 par mpv est ignoré (avant : image délavée)
-            val info = ImageInfo(ColorInfo(ColorType.BGRA_8888, ColorAlphaType.OPAQUE, null), larg, haut)
+            // image rendue à la définition de la vidéo (2560×1440 au plus) : pas de perte, pas de mise à l'échelle inutile
+            var larg = 0; var haut = 0
+            var tampon = Memory(8); var rendu = Memory(8); var octets = ByteArray(0)
+            var info = ImageInfo.makeN32(1, 1, ColorAlphaType.OPAQUE)
+            val format = texte("bgr0").also { garde.add(it) }
+            fun preparer(w: Int, hh: Int) {
+                larg = w; haut = hh
+                val taille = Memory(8).apply { setInt(0, w); setInt(4, hh) }
+                val pas = Memory(8).apply { setLong(0, w * 4L) }
+                tampon = Memory(w.toLong() * hh * 4L)
+                rendu = params(17 to taille, 18 to format, 19 to pas, 20 to tampon)
+                garde.addAll(listOf(taille, pas, tampon, rendu))
+                octets = ByteArray(w * hh * 4)
+                info = ImageInfo(ColorInfo(ColorType.BGRA_8888, ColorAlphaType.OPAQUE, null), w, hh)
+            }
             var bandeHaut = -1; var bandeBas = -1
             var audioAjoute = false
             var suivi = System.currentTimeMillis()
@@ -320,6 +341,14 @@ object BandeAnnonce {
                 if (!pret.getAndSet(false) && System.currentTimeMillis() - dernierRendu < 100) continue
                 if (l.mpv_render_context_update(c) and 1L != 0L) {
                     dernierRendu = System.currentTimeMillis()
+                    if (larg == 0) {
+                        val lire = { n: String -> l.mpv_get_property_string(h, n)?.let { x -> val v = x.getString(0, "UTF-8"); l.mpv_free(x); v } }
+                        val w = lire("dwidth")?.toIntOrNull() ?: 0; val hh = lire("dheight")?.toIntOrNull() ?: 0
+                        if (w <= 0 || hh <= 0) continue
+                        val e = minOf(1.0, 2560.0 / w, 1440.0 / hh)
+                        preparer((w * e).toInt() and 1.inv(), (hh * e).toInt() and 1.inv())
+                        Journal.ecrire("bande-annonce $yt : vidéo ${w}×${hh} (${lire("video-codec") ?: "?"}), rendue en ${larg}×${haut}")
+                    }
                     l.mpv_render_context_render(c, rendu)
                     tampon.read(0, octets, 0, octets.size)
                     // octet de transparence laissé à 0 par mpv : mis à 255, sinon la carte graphique mélange la vidéo
@@ -350,6 +379,7 @@ object BandeAnnonce {
             ctx?.let { runCatching { l.mpv_render_context_set_update_callback(it, null, null); l.mpv_render_context_free(it) } }
             if (rappels.size > 20) rappels.subList(0, 10).clear()
             runCatching { l.mpv_terminate_destroy(h) }
+            java.lang.ref.Reference.reachabilityFence(garde)
         }
     }
 }
