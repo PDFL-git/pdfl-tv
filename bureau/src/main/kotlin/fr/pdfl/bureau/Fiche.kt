@@ -119,8 +119,10 @@ fun EcranFiche(pile: Pile, id: String) {
                     Box(Modifier.fillMaxWidth().height(hautImage)) {
                         AsyncImage(x.fondGrand ?: x.fond, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
                         BandeAnnonceFond(x.bandesAnnonces.firstOrNull()?.yt, coinSon = Modifier.align(Alignment.BottomEnd).padding(end = 56.dp, bottom = 40.dp))
-                        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xE6000000), 0.5f to Color(0x55000000), 0.75f to Color.Transparent)))
-                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Couleurs.fond)))
+                        val ba = BandeAnnonce.affichee.value && BandeAnnonce.enCours.value == x.bandesAnnonces.firstOrNull()?.yt
+                        Box(Modifier.fillMaxSize().background(if (ba) Brush.horizontalGradient(0f to Color(0xAA000000), 0.38f to Color(0x22000000), 0.6f to Color.Transparent)
+                            else Brush.horizontalGradient(0f to Color(0xE6000000), 0.5f to Color(0x55000000), 0.75f to Color.Transparent)))
+                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient((if (ba) 0.78f else 0.55f) to Color.Transparent, 1f to Couleurs.fond)))
                         Column(Modifier.align(Alignment.BottomStart).padding(start = 56.dp, bottom = 26.dp).fillMaxWidth(0.5f)) {
                             if (x.logo != null) AsyncImage(x.logo, x.titre, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
                                 modifier = Modifier.height(140.dp).fillMaxWidth(0.8f))
@@ -131,7 +133,7 @@ fun EcranFiche(pile: Pile, id: String) {
                                 x.estSaga -> x.films.size.let { if (it > 0) "$it films" else "" }
                                 x.estSerie -> x.saisons.count { it.numero > 0 }.let { if (it > 0) "$it saison${if (it > 1) "s" else ""}" else "" }
                                 else -> duree(x.duree)
-                            })
+                            }, x.notes)
                             Spacer(Modifier.height(10.dp))
                             val b = if (v != null && versions.size > 1) v.badges else x.badges
                             if (b.isNotEmpty()) LigneBadges(b)
@@ -303,9 +305,19 @@ private fun LigneEpisode(ep: Episode, onClick: () -> Unit) {
 private fun GrilleSaga(films: List<fr.pdfl.tv.data.Vignette>, ouvrir: (fr.pdfl.tv.data.Vignette) -> Unit) {
     Column(Modifier.padding(bottom = 26.dp)) {
         Text("Films de la saga", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 56.dp, bottom = 12.dp))
-        androidx.compose.foundation.layout.FlowRow(
-            Modifier.padding(horizontal = 56.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(24.dp),
-        ) { films.forEach { f -> Carte(f, 300, lire = ::lireVignette) { ouvrir(it) } } }
+        // autant de colonnes que la largeur en permet (cartes de 260 à ~340), les cartes s'élargissent pour remplir la ligne
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 56.dp)) {
+            val ecart = 12
+            val dispo = maxWidth.value.toInt()
+            val colonnes = ((dispo + ecart) / (260 + ecart)).coerceAtLeast(1)
+            val largeur = (dispo - ecart * (colonnes - 1)) / colonnes
+            Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                films.chunked(colonnes).forEach { ligne ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(ecart.dp)) {
+                        ligne.forEach { f -> Carte(f, largeur, lire = ::lireVignette) { ouvrir(it) } }
+                    }
+                }
+            }
+        }
     }
 }

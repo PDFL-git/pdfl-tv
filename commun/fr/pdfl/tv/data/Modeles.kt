@@ -42,6 +42,10 @@ data class ReponseProfil(val jeton: String = "", val profil: Profil? = null)
 @Serializable
 data class Badge(val t: String = "", val k: String = "")
 
+/** Notes publiques d'un film : IMDb (sur 10), Rotten Tomatoes critiques (Tomatometer) et public (Popcornmeter), en %. */
+@Serializable
+data class Notes(val imdb: Double? = null, val tomatometer: Int? = null, val popcornmeter: Int? = null)
+
 /** Une vignette (film, saga, série ou épisode). */
 @Serializable
 data class Vignette(
@@ -62,6 +66,7 @@ data class Vignette(
     val vu: Boolean = false,
     val progression: Float = 0f,
     val bandeAnnonce: String? = null,
+    val notes: Notes? = null,
     val nombre: Int? = null,
     val saisons: Int? = null,
     val episode: String? = null,
@@ -169,6 +174,7 @@ data class Fiche(
     val choix: Choix = Choix(),
     /** 👍 = 1, 👎 = -1, rien = 0 (note du profil, pas celle de TMDb). */
     val maNote: Int = 0,
+    val notes: Notes? = null,
     val episode: String? = null,
     val serie: String? = null,
 ) {

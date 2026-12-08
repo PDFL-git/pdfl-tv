@@ -171,7 +171,7 @@ fun EcranFiche(pile: Pile, id: String) {
                             x.estSaga -> x.films.size.let { if (it > 0) "$it films" else "" }
                             x.estSerie -> x.saisons.count { it.numero > 0 }.let { if (it > 0) "$it saison${if (it > 1) "s" else ""}" else "" }
                             else -> duree(x.duree)
-                        }.let { if (annees != null) "$annees   $it" else it }, x.genres)
+                        }.let { if (annees != null) "$annees   $it" else it }, x.genres, x.notes)
                         Spacer(Modifier.height(10.dp))
                         val b = if (v != null && versions.size > 1) v.badges else x.badges
                         if (b.isNotEmpty()) LigneBadges(b)

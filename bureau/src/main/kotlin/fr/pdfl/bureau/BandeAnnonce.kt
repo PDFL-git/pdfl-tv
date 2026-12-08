@@ -29,11 +29,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asComposeImageBitmap
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.dp
 import com.sun.jna.Library
 import com.sun.jna.Memory
@@ -42,8 +40,10 @@ import com.sun.jna.Pointer
 import com.sun.jna.StringArray
 import com.sun.jna.ptr.PointerByReference
 import kotlinx.coroutines.delay
-import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
+import org.jetbrains.skia.ColorInfo
+import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -88,9 +88,29 @@ object BandeAnnonce {
     /** Le son est changé par le fil de la bande-annonce lui-même (depuis l'écran, mpv pouvait bloquer l'image). */
     @Volatile private var muetAChanger = false
 
-    /** Image courante (mise à jour par le fil de mpv) et son numéro (pour redessiner). */
-    val image = mutableStateOf<Bitmap?>(null)
+    /**
+     * Image courante (créée par le fil de mpv) et son numéro, lu seulement au moment de dessiner : l'écran n'est
+     * pas recomposé à chaque image. Les anciennes images sont libérées tout de suite (avant : 8 Mo de mémoire
+     * native par image laissés au ramasse-miettes → l'image finissait par se figer).
+     */
+    @Volatile var image: Image? = null; private set
     val numero = mutableIntStateOf(0)
+    /** true dès que la bande-annonce affiche des images (pour éclaircir les dégradés par-dessus). */
+    val affichee = mutableStateOf(false)
+    /** Bandes noires du film (haut, bas) en pixels de l'image, à ne pas afficher. */
+    @Volatile var bandes = 0 to 0; private set
+    private val anciennes = java.util.ArrayDeque<Image>()
+    private fun publier(i: Image?) {
+        synchronized(anciennes) {
+            image = i
+            if (i != null) anciennes.addLast(i)
+            // on garde les 4 dernières (une peut être en train d'être dessinée), les autres sont libérées
+            while (anciennes.size > 4) runCatching { anciennes.removeFirst().close() }
+            if (i == null) { anciennes.forEach { runCatching { it.close() } }; anciennes.clear() }
+        }
+    }
+    /** Dessine l'image courante (sur le fil de l'écran, sans qu'elle soit libérée pendant ce temps). */
+    fun dessiner(f: (Image) -> Unit) { synchronized(anciennes) { image?.let { if (!it.isClosed) f(it) } } }
     val enCours = mutableStateOf<String?>(null)       // id YouTube lu en ce moment
     val fini = mutableIntStateOf(0)                   // augmente à la fin d'une bande-annonce
 
@@ -198,14 +218,15 @@ object BandeAnnonce {
         if (enCours.value == yt) return
         val g = ++generation
         enCours.value = yt
-        image.value = null
+        affichee.value = false; publier(null); bandes = 0 to 0
         thread(name = "pdfl-bande-annonce", isDaemon = true) { runCatching { boucle(yt, g) }.onFailure { Journal.erreur("bande-annonce", it) } }
     }
 
     fun arreter() {
         generation++
         enCours.value = null
-        image.value = null
+        affichee.value = false
+        publier(null)
     }
 
     // mpv_render_param : { int type ; void* data } = 16 octets sur Windows 64 bits
@@ -213,6 +234,23 @@ object BandeAnnonce {
         val m = Memory(16L * (p.size + 1)).apply { clear() }
         p.forEachIndexed { i, (t, d) -> m.setInt(16L * i, t); m.setPointer(16L * i + 8, d) }
         return m
+    }
+    /** Nombre de lignes noires en haut (ou en bas) de l'image (BGRA), en regardant 32 points par ligne. */
+    private fun lignesNoires(o: ByteArray, larg: Int, haut: Int, depuisHaut: Boolean): Int {
+        var n = 0
+        while (n < haut) {
+            val y = if (depuisHaut) n else haut - 1 - n
+            var noire = true
+            var x = larg / 64
+            while (x < larg) {
+                val i = (y * larg + x) * 4
+                if ((o[i].toInt() and 255) > 24 || (o[i + 1].toInt() and 255) > 24 || (o[i + 2].toInt() and 255) > 24) { noire = false; break }
+                x += larg / 32
+            }
+            if (!noire) break
+            n++
+        }
+        return n
     }
     private fun texte(s: String) = Memory(s.length + 1L).apply { setString(0, s, "UTF-8") }
 
@@ -250,9 +288,9 @@ object BandeAnnonce {
             val format = texte("bgr0")
             val rendu = params(17 to taille, 18 to format, 19 to pas, 20 to tampon)
             val octets = ByteArray(larg * haut * 4)
-            val info = ImageInfo.makeN32(larg, haut, ColorAlphaType.PREMUL)
-            var bitmaps = listOf(Bitmap().apply { allocPixels(info) }, Bitmap().apply { allocPixels(info) })
-            var k = 0
+            // opaque : l'octet de transparence laissé à 0 par mpv est ignoré (avant : image délavée)
+            val info = ImageInfo(ColorInfo(ColorType.BGRA_8888, ColorAlphaType.OPAQUE, null), larg, haut)
+            var bandeHaut = -1; var bandeBas = -1
             var audioAjoute = false
             var suivi = System.currentTimeMillis()
             var rendus = 0
@@ -284,16 +322,23 @@ object BandeAnnonce {
                     dernierRendu = System.currentTimeMillis()
                     l.mpv_render_context_render(c, rendu)
                     tampon.read(0, octets, 0, octets.size)
-                    // mpv laisse l'octet de transparence à 0 : on le met à 255 (sinon l'image s'ajoute au fond, toute délavée)
-                    var i = 3; while (i < octets.size) { octets[i] = -1; i += 4 }
-                    val b = bitmaps[k]; k = 1 - k
-                    b.installPixels(info, octets, larg * 4)
-                    if (g == generation) { image.value = b; numero.intValue++ }
+                    // bandes noires (film en 2.39 dans une vidéo 16/9) : cherchées de temps en temps, on garde les plus fines
+                    // trouvées (une scène sombre en donne de trop grandes ; une image toute noire est ignorée)
+                    if (rendus % 12 == 0) {
+                        val t = lignesNoires(octets, larg, haut, true); val b = lignesNoires(octets, larg, haut, false)
+                        if (t < haut / 3 && b < haut / 3) {
+                            bandeHaut = if (bandeHaut < 0) t else minOf(bandeHaut, t)
+                            bandeBas = if (bandeBas < 0) b else minOf(bandeBas, b)
+                            bandes = (if (bandeHaut > 6) bandeHaut + 2 else 0) to (if (bandeBas > 6) bandeBas + 2 else 0)
+                        }
+                    }
+                    val img = Image.makeRaster(info, octets, larg * 4)
+                    if (g == generation) { publier(img); numero.intValue++; if (!affichee.value) affichee.value = true } else img.close()
                     rendus++
                 }
             }
         } finally {
-            if (g == generation) { proprietes = null; image.value = null }
+            if (g == generation) { proprietes = null; affichee.value = false; publier(null) }
             ctx?.let { runCatching { l.mpv_render_context_set_update_callback(it, null, null); l.mpv_render_context_free(it) } }
             if (rappels.size > 20) rappels.subList(0, 10).clear()
             runCatching { l.mpv_terminate_destroy(h) }
@@ -311,17 +356,23 @@ fun BoxScope.BandeAnnonceFond(yt: String?, delai: Long = 2500, coinSon: Modifier
     var demarree by remember(yt) { mutableStateOf(false) }
     LaunchedEffect(yt) { BandeAnnonce.precharger(yt); delay(delai); demarree = true; BandeAnnonce.lire(yt) }
     DisposableEffect(yt) { onDispose { if (BandeAnnonce.enCours.value == yt) BandeAnnonce.arreter() } }
-    val img = BandeAnnonce.image.value
-    val visible = demarree && img != null && BandeAnnonce.enCours.value == yt
+    val visible = demarree && BandeAnnonce.affichee.value && BandeAnnonce.enCours.value == yt
     val opacite by animateFloatAsState(if (visible) 1f else 0f, tween(900), label = "ba")
     if (opacite > 0f) {
-        BandeAnnonce.numero.intValue      // relu : redessine à chaque nouvelle image
         Canvas(Modifier.fillMaxSize().clipToBounds().alpha(opacite)) {
-            val b = BandeAnnonce.image.value ?: return@Canvas
-            // remplir la zone en gardant les proportions (recadrage comme ContentScale.Crop, calé en haut)
-            val e = maxOf(size.width / b.width, size.height / b.height)
-            val w = (b.width * e).toInt(); val hh = (b.height * e).toInt()
-            drawImage(b.asComposeImageBitmap(), dstOffset = IntOffset(((size.width - w) / 2).toInt(), 0), dstSize = IntSize(w, hh))
+            BandeAnnonce.numero.intValue      // lu ici : seul le dessin est refait à chaque image
+            val (bh, bb) = BandeAnnonce.bandes
+            BandeAnnonce.dessiner { im ->
+                // sans les bandes noires, puis remplir la zone en gardant les proportions (comme ContentScale.Crop, calé en haut)
+                val sw = im.width.toFloat(); val sh = (im.height - bh - bb).toFloat().coerceAtLeast(1f)
+                val e = maxOf(size.width / sw, size.height / sh)
+                val w = sw * e
+                val dx = (size.width - w) / 2f
+                drawIntoCanvas { c ->
+                    c.nativeCanvas.drawImageRect(im, org.jetbrains.skia.Rect.makeXYWH(0f, bh.toFloat(), sw, sh),
+                        org.jetbrains.skia.Rect.makeXYWH(dx, 0f, w, sh * e), org.jetbrains.skia.SamplingMode.LINEAR, null, true)
+                }
+            }
         }
     }
     if (visible) {

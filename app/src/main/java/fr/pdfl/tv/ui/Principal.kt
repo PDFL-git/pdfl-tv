@@ -61,6 +61,7 @@ import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import fr.pdfl.tv.App
 import fr.pdfl.tv.data.ErreurServeur
+import fr.pdfl.tv.data.Notes
 import fr.pdfl.tv.data.Rangee as RangeeDonnees
 import fr.pdfl.tv.data.Vignette
 import kotlinx.coroutines.delay
@@ -230,7 +231,7 @@ fun InfosEnTete(e: Vignette) {
             e.estSaga -> (e.nombre ?: 0).let { if (it > 0) "$it films" else "" }
             e.estSerie -> (e.saisons ?: 0).let { if (it > 0) "$it saison${if (it > 1) "s" else ""}" else "" }
             else -> duree(e.duree)
-        }, e.genres)
+        }, e.genres, e.notes)
         Spacer(Modifier.height(8.dp))
         if (e.badges.isNotEmpty()) LigneBadges(e.badges)
         Spacer(Modifier.height(10.dp))
@@ -239,9 +240,10 @@ fun InfosEnTete(e: Vignette) {
 }
 
 @Composable
-fun LigneMeta(note: Int?, annee: Int?, age: String, longueur: String, genres: List<String>) {
+fun LigneMeta(note: Int?, annee: Int?, age: String, longueur: String, genres: List<String>, notes: Notes? = null) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (note != null && note > 0) Text("$note % de recommandation", color = Couleurs.vert, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        if (notes != null) NotesPubliques(notes, 15.sp)
         if (annee != null) Text(annee.toString(), color = Couleurs.gris, fontSize = 15.sp)
         val a = age.let { if (Regex("^\\d+$").matches(it)) "$it+" else it }
         if (a.isNotEmpty()) Text(a, color = Color.White, fontSize = 13.sp, modifier = Modifier.background(Color(0x33FFFFFF), RoundedCornerShape(3.dp)).padding(horizontal = 6.dp, vertical = 1.dp))
@@ -249,6 +251,30 @@ fun LigneMeta(note: Int?, annee: Int?, age: String, longueur: String, genres: Li
     }
     if (genres.isNotEmpty()) Text(genres.take(3).joinToString(" · "), color = Couleurs.gris, fontSize = 15.sp, maxLines = 1,
         modifier = Modifier.padding(top = 4.dp))
+}
+
+
+/** Notes publiques : IMDb (pastille jaune), Tomatometer (critiques) et Popcornmeter (public) de Rotten Tomatoes. */
+@Composable
+private fun NotesPubliques(n: Notes, taille: androidx.compose.ui.unit.TextUnit) {
+    n.imdb?.let {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text("IMDb", color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.Black,
+                modifier = Modifier.background(Color(0xFFF5C518), RoundedCornerShape(3.dp)).padding(horizontal = 4.dp))
+            Text(String.format(java.util.Locale.FRANCE, "%.1f", it), color = Color.White, fontSize = taille, fontWeight = FontWeight.Bold)
+        }
+    }
+    n.tomatometer?.let { NoteRt(it, if (it >= 60) Color(0xFFFA320A) else Color(0xFF0AC855), "critiques", taille) }
+    n.popcornmeter?.let { NoteRt(it, if (it >= 60) Color(0xFFFFB800) else Color(0xFF8A8A8A), "public", taille) }
+}
+
+@Composable
+private fun NoteRt(v: Int, c: Color, quoi: String, taille: androidx.compose.ui.unit.TextUnit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Box(Modifier.size(11.dp).background(c, androidx.compose.foundation.shape.CircleShape))
+        Text("$v %", color = Color.White, fontSize = taille, fontWeight = FontWeight.Bold)
+        Text(quoi, color = Couleurs.gris, fontSize = taille * 0.85f)
+    }
 }
 
 // ---------------- grilles : Films, Séries, Ma liste ----------------

@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
 import fr.pdfl.tv.data.Badge
+import fr.pdfl.tv.data.Notes
 import fr.pdfl.tv.data.Vignette
 import kotlinx.coroutines.launch
 
@@ -75,32 +76,63 @@ fun Modifier.main(): Modifier = this.pointerHoverIcon(PointerIcon.Hand)
 
 @Composable
 fun LigneBadges(liste: List<Badge>, modifier: Modifier = Modifier, petit: Boolean = false) {
-    // même style pour tous (la hauteur vient du texte : rien n'est coupé) ; résolution en blanc plein, le reste en contour
+    // boîte de hauteur fixe, texte centré dedans sans rognage de ligne (avant : haut/bas des lettres coupés)
+    val style = androidx.compose.ui.text.TextStyle(
+        fontSize = if (petit) 10.sp else 12.sp, fontWeight = FontWeight.Bold,
+        lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+            androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None),
+    )
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(if (petit) 4.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
         liste.forEach { b ->
             val plein = b.k == "res"
-            Text(
-                b.t, fontSize = if (petit) 10.sp else 12.sp, lineHeight = if (petit) 13.sp else 15.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                color = if (plein) Color.Black else Color.White,
-                modifier = Modifier.clip(RoundedCornerShape(4.dp))
-                    .background(if (plein) Color(0xF2FFFFFF) else Color(0xB3141414))
+            Box(
+                Modifier.height(if (petit) 17.dp else 22.dp)
+                    .background(if (plein) Color(0xF2FFFFFF) else Color(0xB3141414), RoundedCornerShape(4.dp))
                     .then(if (plein) Modifier else Modifier.border(1.dp, Color(0x80FFFFFF), RoundedCornerShape(4.dp)))
-                    .padding(horizontal = if (petit) 5.dp else 7.dp, vertical = if (petit) 1.dp else 3.dp),
-            )
+                    .padding(horizontal = if (petit) 5.dp else 7.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(b.t, style = style, color = if (plein) Color.Black else Color.White, maxLines = 1, softWrap = false)
+            }
         }
     }
 }
 
 /** Ligne « 84 % de recommandation · 2022 · 16+ · 2 h 10 min ». */
 @Composable
-fun LigneMeta(note: Int?, annee: String?, age: String, longueur: String) {
+fun LigneMeta(note: Int?, annee: String?, age: String, longueur: String, notes: Notes? = null) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (note != null && note > 0) Text("$note % de recommandation", color = Couleurs.vert, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        if (notes != null) NotesPubliques(notes, 16.sp)
         if (!annee.isNullOrEmpty()) Text(annee, color = Couleurs.gris, fontSize = 16.sp)
         val a = if (Regex("^\\d+$").matches(age)) "$age+" else age
         if (a.isNotEmpty()) Text(a, color = Color.White, fontSize = 13.sp,
             modifier = Modifier.border(1.dp, Color(0x99FFFFFF), RoundedCornerShape(3.dp)).padding(horizontal = 6.dp, vertical = 1.dp))
         if (longueur.isNotEmpty()) Text(longueur, color = Couleurs.gris, fontSize = 16.sp)
+    }
+}
+
+
+/** Notes publiques : IMDb (pastille jaune), Tomatometer (critiques) et Popcornmeter (public) de Rotten Tomatoes. */
+@Composable
+private fun NotesPubliques(n: Notes, taille: androidx.compose.ui.unit.TextUnit) {
+    n.imdb?.let {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text("IMDb", color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.Black,
+                modifier = Modifier.background(Color(0xFFF5C518), RoundedCornerShape(3.dp)).padding(horizontal = 4.dp))
+            Text(String.format(java.util.Locale.FRANCE, "%.1f", it), color = Color.White, fontSize = taille, fontWeight = FontWeight.Bold)
+        }
+    }
+    n.tomatometer?.let { NoteRt(it, if (it >= 60) Color(0xFFFA320A) else Color(0xFF0AC855), "critiques", taille) }
+    n.popcornmeter?.let { NoteRt(it, if (it >= 60) Color(0xFFFFB800) else Color(0xFF8A8A8A), "public", taille) }
+}
+
+@Composable
+private fun NoteRt(v: Int, c: Color, quoi: String, taille: androidx.compose.ui.unit.TextUnit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Box(Modifier.size(11.dp).background(c, androidx.compose.foundation.shape.CircleShape))
+        Text("$v %", color = Color.White, fontSize = taille, fontWeight = FontWeight.Bold)
+        Text(quoi, color = Couleurs.gris, fontSize = taille * 0.85f)
     }
 }
 

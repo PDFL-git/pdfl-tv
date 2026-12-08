@@ -244,8 +244,11 @@ private fun Vedette(pile: Pile, v: Vignette, modifier: Modifier) {
     Box(modifier.fillMaxWidth()) {
         AsyncImage(v.fondGrand ?: v.fond, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
         BandeAnnonceFond(v.bandeAnnonce, coinSon = Modifier.align(Alignment.BottomEnd).padding(end = 56.dp, bottom = 120.dp))
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xCC000000), 0.45f to Color(0x33000000), 0.7f to Color.Transparent)))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to Couleurs.fond)))
+        // bande-annonce visible : voile plus léger (juste ce qu'il faut pour lire le texte à gauche)
+        val ba = BandeAnnonce.affichee.value && BandeAnnonce.enCours.value == v.bandeAnnonce
+        Box(Modifier.fillMaxSize().background(if (ba) Brush.horizontalGradient(0f to Color(0x99000000), 0.35f to Color(0x1A000000), 0.55f to Color.Transparent)
+            else Brush.horizontalGradient(0f to Color(0xCC000000), 0.45f to Color(0x33000000), 0.7f to Color.Transparent)))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient((if (ba) 0.8f else 0.6f) to Color.Transparent, 1f to Couleurs.fond)))
         Column(Modifier.align(Alignment.CenterStart).padding(start = 56.dp, top = 40.dp).fillMaxWidth(0.4f)) {
             if (v.logo != null) AsyncImage(v.logo, v.titre, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
                 modifier = Modifier.height(150.dp).fillMaxWidth(0.85f))
@@ -255,7 +258,7 @@ private fun Vedette(pile: Pile, v: Vignette, modifier: Modifier) {
                 v.estSaga -> (v.nombre ?: 0).let { if (it > 0) "$it films" else "" }
                 v.estSerie -> (v.saisons ?: 0).let { if (it > 0) "$it saison${if (it > 1) "s" else ""}" else "" }
                 else -> duree(v.duree)
-            })
+            }, v.notes)
             Spacer(Modifier.height(10.dp))
             if (v.badges.isNotEmpty()) LigneBadges(v.badges)
             Spacer(Modifier.height(14.dp))

@@ -78,18 +78,24 @@ fun couleur(hex: String): Color = runCatching { Color(android.graphics.Color.par
 // ---------------- badges ----------------
 @Composable
 fun LigneBadges(liste: List<Badge>, modifier: Modifier = Modifier, petit: Boolean = false) {
-    // même style pour tous (la hauteur vient du texte : rien n'est coupé) ; résolution en blanc plein, le reste en contour
+    // boîte de hauteur fixe, texte centré dedans sans rognage de ligne (avant : haut/bas des lettres coupés)
+    val style = androidx.compose.ui.text.TextStyle(
+        fontSize = if (petit) 9.sp else 12.sp, fontWeight = FontWeight.Bold,
+        lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+            androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None),
+    )
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(if (petit) 4.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
         liste.forEach { b ->
             val plein = b.k == "res"
-            Text(
-                b.t, fontSize = if (petit) 9.sp else 12.sp, lineHeight = if (petit) 12.sp else 15.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                color = if (plein) Color.Black else Color.White,
-                modifier = Modifier.clip(RoundedCornerShape(4.dp))
-                    .background(if (plein) Color(0xF2FFFFFF) else Color(0xB3141414))
+            Box(
+                Modifier.height(if (petit) 17.dp else 22.dp)
+                    .background(if (plein) Color(0xF2FFFFFF) else Color(0xB3141414), RoundedCornerShape(4.dp))
                     .then(if (plein) Modifier else Modifier.border(1.dp, Color(0x80FFFFFF), RoundedCornerShape(4.dp)))
-                    .padding(horizontal = if (petit) 5.dp else 7.dp, vertical = if (petit) 1.dp else 3.dp),
-            )
+                    .padding(horizontal = if (petit) 5.dp else 7.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(b.t, style = style, color = if (plein) Color.Black else Color.White, maxLines = 1, softWrap = false)
+            }
         }
     }
 }
