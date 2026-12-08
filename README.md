@@ -26,7 +26,8 @@ Avec l'appli **Downloader**, ouvrir :
 
     https://github.com/PDFL-git/pdfl-tv/releases/latest/download/pdfl-tv.apk
 
-puis **Installer**. Les nouvelles versions s'installent par-dessus (même adresse).
+puis **Installer**. Ensuite, l'appli se met à jour toute seule : au lancement, fenêtre « Nouvelle version » → **Installer**
+(la première fois, autoriser PDFL à installer des applis). Les versions sont signées avec la clé PDFL (secrets du dépôt).
 
 ## Télécommande pendant la lecture
 
