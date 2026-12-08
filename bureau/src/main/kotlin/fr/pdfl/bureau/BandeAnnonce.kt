@@ -112,28 +112,74 @@ object BandeAnnonce {
             local
         }.getOrNull()
     }
-    private val adresses = mutableMapOf<String, Pair<Long, List<String>>>()
-
     private fun executer(exe: File, args: List<String>, secondes: Long): String {
-        val p = ProcessBuilder(listOf(exe.absolutePath) + args).redirectErrorStream(false).start()
-        val sortie = p.inputStream.bufferedReader().readText()
-        if (!p.waitFor(secondes, TimeUnit.SECONDS)) { p.destroyForcibly(); return "" }
-        return sortie
+        val p = ProcessBuilder(listOf(exe.absolutePath) + args).redirectErrorStream(true).start()
+        val sortie = StringBuilder()
+        val lecteur = thread(isDaemon = true) { runCatching { p.inputStream.bufferedReader().forEachLine { sortie.appendLine(it) } } }
+        if (!p.waitFor(secondes, TimeUnit.SECONDS)) { p.destroyForcibly(); Journal.ecrire("bande-annonce : yt-dlp trop long, arrêté") }
+        lecteur.join(2000)
+        return sortie.toString()
     }
 
-    /** Adresses directes (vidéo 720p au plus, puis son) d'une vidéo YouTube, gardées 2 h. */
-    private fun adresses(yt: String): List<String> {
-        synchronized(adresses) { adresses[yt]?.let { if (System.currentTimeMillis() - it.first < 2 * 3600_000L) return it.second } }
+    /**
+     * Deno (moteur JavaScript) : sans lui, YouTube bride le téléchargement à quelques dizaines de ko/s
+     * (image figée, son qui continue) et ne donne pas les meilleures qualités. Téléchargé une fois depuis GitHub.
+     */
+    private val deno: File? by lazy {
+        runCatching {
+            val exe = File(dossier, "deno/deno.exe")
+            if (exe.exists()) return@runCatching exe
+            Journal.ecrire("bande-annonce : téléchargement de Deno (une seule fois)")
+            val zip = File(dossier, "deno.zip")
+            val c = java.net.URI("https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip").toURL().openConnection() as java.net.HttpURLConnection
+            c.instanceFollowRedirects = true; c.connectTimeout = 15000; c.readTimeout = 60000
+            c.inputStream.use { i -> zip.outputStream().use { o -> i.copyTo(o) } }
+            exe.parentFile.mkdirs()
+            java.util.zip.ZipInputStream(zip.inputStream()).use { z ->
+                var e = z.nextEntry
+                while (e != null) { if (e.name.endsWith("deno.exe")) File(exe.parentFile, "deno.exe").outputStream().use { z.copyTo(it) }; e = z.nextEntry }
+            }
+            zip.delete()
+            exe.takeIf { it.exists() }
+        }.onFailure { Journal.erreur("bande-annonce : Deno", it) }.getOrNull()
+    }
+
+    // bandes-annonces gardées sur le disque (meilleure qualité, lecture fluide, instantané la 2e fois), 3 Go au plus
+    private val cache = File(dossier, "bandes-annonces").apply { mkdirs() }
+    private val verrous = java.util.concurrent.ConcurrentHashMap<String, Any>()
+
+    private fun fichiersDe(yt: String): List<File> {
+        val l = cache.listFiles { f -> (f.name.startsWith("$yt.v.") || f.name.startsWith("$yt.a.")) && !f.name.endsWith(".part") && !f.name.endsWith(".ytdl") && f.length() > 0 }
+            ?.toList() ?: emptyList()
+        val v = l.firstOrNull { it.name.startsWith("$yt.v.") } ?: return emptyList()
+        return listOfNotNull(v, l.firstOrNull { it.name.startsWith("$yt.a.") })
+    }
+
+    private fun menage() = runCatching {
+        val l = cache.listFiles()?.sortedBy { it.lastModified() } ?: return@runCatching
+        var total = l.sumOf { it.length() }
+        for (f in l) { if (total < 3L shl 30) break; total -= f.length(); f.delete() }
+    }
+
+    /** Vidéo (1080p au plus, la meilleure) puis son de la bande-annonce, téléchargés une fois. */
+    private fun fichiers(yt: String): List<File> {
+        fichiersDe(yt).let { if (it.isNotEmpty()) { it.forEach { f -> f.setLastModified(System.currentTimeMillis()) }; return it } }
         val exe = ytdlp ?: return emptyList()
-        val sortie = runCatching {
-            executer(exe, listOf("--no-warnings", "--no-playlist", "-g", "-f",
-                "bestvideo[height<=720][vcodec^=avc1]+bestaudio[ext=m4a]/bestvideo[height<=720]+bestaudio/best[height<=720]/best",
-                "https://www.youtube.com/watch?v=$yt"), 40)
-        }.getOrDefault("")
-        val l = sortie.lines().map { it.trim() }.filter { it.startsWith("http") }
-        if (l.isEmpty()) Journal.ecrire("bande-annonce $yt : yt-dlp n'a pas trouvé la vidéo")
-        else synchronized(adresses) { adresses[yt] = System.currentTimeMillis() to l }
-        return l
+        synchronized(verrous.getOrPut(yt) { Any() }) {
+            fichiersDe(yt).let { if (it.isNotEmpty()) return it }
+            val js = deno?.let { listOf("--js-runtimes", "deno:" + it.absolutePath) } ?: emptyList()
+            val url = "https://www.youtube.com/watch?v=$yt"
+            val t0 = System.currentTimeMillis()
+            val base = js + listOf("--no-warnings", "--no-playlist", "--no-mtime", "-N", "4")
+            val v = executer(exe, base + listOf("-f", "bv*[height<=1080][vcodec^=avc1]/bv*[height<=1080][vcodec^=vp09]/bv*[height<=1080]/b[height<=1080]/b",
+                "-o", File(cache, "$yt.v.%(ext)s").absolutePath, url), 180)
+            executer(exe, base + listOf("-f", "ba[ext=m4a]/ba", "-o", File(cache, "$yt.a.%(ext)s").absolutePath, url), 120)
+            val r = fichiersDe(yt)
+            if (r.isEmpty()) Journal.ecrire("bande-annonce $yt : échec de yt-dlp : " + v.lines().filter { it.contains("ERROR") }.take(3).joinToString(" | "))
+            else Journal.ecrire("bande-annonce $yt : téléchargée en ${(System.currentTimeMillis() - t0) / 1000} s (${r.sumOf { it.length() } / 1_000_000} Mo)")
+            menage()
+            return r
+        }
     }
 
     /** Lance la bande-annonce (remplace celle en cours). */
@@ -161,7 +207,7 @@ object BandeAnnonce {
 
     private fun boucle(yt: String, g: Int) {
         val l = mpv ?: return
-        val urls = adresses(yt)
+        val urls = fichiers(yt).map { it.absolutePath }
         if (urls.isEmpty() || g != generation || Lecteur.occupe()) return
         val h = l.mpv_create() ?: return
         var ctx: Pointer? = null
@@ -184,7 +230,7 @@ object BandeAnnonce {
             var dernierRendu = System.currentTimeMillis()
             if (g == generation) proprietes = { n, v -> runCatching { l.mpv_set_property_string(h, n, v) } }
             l.mpv_command(h, StringArray(arrayOf("loadfile", urls[0], "replace"), "UTF-8"))
-            val larg = 1280; val haut = 720
+            val larg = 1920; val haut = 1080
             val taille = Memory(8).apply { setInt(0, larg); setInt(4, haut) }
             val pas = Memory(8).apply { setLong(0, larg * 4L) }
             val tampon = Memory(larg * haut * 4L)
