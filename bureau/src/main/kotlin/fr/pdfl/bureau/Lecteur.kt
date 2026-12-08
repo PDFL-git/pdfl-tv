@@ -98,7 +98,13 @@ object Lecteur {
         // en pleine lecture laissait mpv sans son sur certains fichiers (Dolby Vision en deux pistes vidéo)
         rechargement = true
     }
-    fun choisirSous(index: Int?) { EtatLecture.sous.value = index; prop("sid", sid(index)) }
+    /** « Aucun » s'applique tout de suite ; une autre piste rouvre le fichier à la même seconde (sinon mpv
+     *  n'affichait rien avant d'avoir relu le fichier : même souci que pour l'audio). */
+    fun choisirSous(index: Int?) {
+        if (index == EtatLecture.sous.value) return
+        EtatLecture.sous.value = index
+        if (index == null) prop("sid", "no") else rechargement = true
+    }
 
     // pistes du serveur (numéros du fichier) → numéros de mpv (1, 2, 3… par type, dans l'ordre du fichier)
     // une fois le fichier ouvert : numéros de mpv retrouvés par le nom des pistes (voir Correspondance)
