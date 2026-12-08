@@ -48,6 +48,7 @@ sealed class Ecran {
     data class Code(val profil: Profil) : Ecran()
     data class Principal(val onglet: Onglet = Onglet.ACCUEIL) : Ecran()
     data class Fiche(val id: String) : Ecran()
+    data class Lecture(val demande: DemandeLecture) : Ecran()
 }
 
 enum class Onglet(val nom: String) { ACCUEIL("Accueil"), SERIES("Séries"), FILMS("Films"), MA_LISTE("Ma liste"), RECHERCHE("Recherche") }
@@ -81,6 +82,7 @@ fun AppPdfl(pile: Pile) {
             is Ecran.Code -> EcranCode(pile, e.profil)
             is Ecran.Principal -> EcranPrincipal(pile, e.onglet)
             is Ecran.Fiche -> EcranFiche(pile, e.id)
+            is Ecran.Lecture -> EcranLecture(e.demande)
         }
         // message (erreur de lecture…) en bas de l'écran, 6 s
         val m = App.message.value

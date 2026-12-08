@@ -170,6 +170,7 @@ private fun MenuProfil(changerProfil: () -> Unit) {
             DropdownMenuItem(text = { Text("Changer de profil", color = Color.White) }, onClick = { ouvert = false; changerProfil() })
             HorizontalDivider(color = Color(0x33FFFFFF))
             Reglage("Lecture en plein écran", Reglages.pleinEcran.value) { Reglages.changerPleinEcran(it) }
+            Reglage("Décodage par la carte graphique", Reglages.decodageMateriel.value) { Reglages.changerDecodage(it) }
             Reglage("Son tel quel vers l'ampli (TrueHD, DTS-HD, Atmos)", Reglages.passthrough.value) { Reglages.changerPassthrough(it) }
             Text("À activer seulement si ce PC est branché à un ampli en HDMI.", color = Couleurs.grisFonce, fontSize = 12.sp,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))

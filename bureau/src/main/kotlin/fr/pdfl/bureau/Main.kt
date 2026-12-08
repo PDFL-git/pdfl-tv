@@ -35,6 +35,9 @@ object Reglages {
     /** Son envoyé tel quel à l'ampli (TrueHD, DTS-HD, Atmos) : seulement si le PC est branché sur un ampli. */
     val passthrough = mutableStateOf(Prefs.oui("passthrough", false))
     val pleinEcran = mutableStateOf(Prefs.oui("pleinEcran", true))
+    /** Décodage par la carte graphique (sinon par le processeur, si l'image fait des carrés). */
+    val decodageMateriel = mutableStateOf(Prefs.oui("decodageMateriel", true))
+    fun changerDecodage(v: Boolean) { decodageMateriel.value = v; Prefs.ecrireOui("decodageMateriel", v) }
     fun changerPassthrough(v: Boolean) { passthrough.value = v; Prefs.ecrireOui("passthrough", v) }
     fun changerPleinEcran(v: Boolean) { pleinEcran.value = v; Prefs.ecrireOui("pleinEcran", v) }
 }
@@ -46,6 +49,9 @@ object App {
     val retourLecture = mutableIntStateOf(0)
     /** Message d'erreur à afficher en bas de l'écran. */
     val message = mutableStateOf("")
+    lateinit var pile: Pile
+    var fenetre: androidx.compose.ui.awt.ComposeWindow? = null
+    var etatFenetre: androidx.compose.ui.window.WindowState? = null
 
     /** Dossier des ressources installées avec l'appli (libmpv-2.dll, icône). */
     val ressources: File by lazy {
@@ -80,7 +86,8 @@ private fun lancerFenetre() {
     application {
         val etat = rememberWindowState(placement = WindowPlacement.Maximized, size = DpSize(1600.dp, 900.dp))
         val icone = androidx.compose.runtime.remember { runCatching { BitmapPainter(org.jetbrains.skia.Image.makeFromEncoded(File(App.ressources, "icone.png").readBytes()).toComposeImageBitmap()) }.getOrNull() }
-        val pile = androidx.compose.runtime.remember { Pile.depart() }
+        val pile = androidx.compose.runtime.remember { Pile.depart().also { App.pile = it } }
+        App.etatFenetre = etat
         Window(
             onCloseRequest = { Lecteur.arreter(); exitApplication() },
             title = "PDFL",
@@ -91,8 +98,25 @@ private fun lancerFenetre() {
             },
         ) {
             window.minimumSize = java.awt.Dimension(1100, 650)
+            App.fenetre = window
+            androidx.compose.runtime.LaunchedEffect(Unit) { barreTitreSombre(window) }
             ThemePdfl { AppPdfl(pile) }
         }
+    }
+}
+
+/** Barre de titre de Windows en noir (mode sombre de la fenêtre, Windows 10 20H1 et plus). */
+@Suppress("FunctionName")
+private interface Dwm : com.sun.jna.Library {
+    fun DwmSetWindowAttribute(hwnd: com.sun.jna.Pointer, attribut: Int, valeur: com.sun.jna.ptr.IntByReference, taille: Int): Int
+}
+
+fun barreTitreSombre(w: java.awt.Window) {
+    runCatching {
+        val dwm = com.sun.jna.Native.load("dwmapi", Dwm::class.java)
+        val hwnd = com.sun.jna.Native.getWindowPointer(w)
+        dwm.DwmSetWindowAttribute(hwnd, 20, com.sun.jna.ptr.IntByReference(1), 4)
+        dwm.DwmSetWindowAttribute(hwnd, 35, com.sun.jna.ptr.IntByReference(0x00141414), 4)   // couleur de la barre (Windows 11)
     }
 }
 
