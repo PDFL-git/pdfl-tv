@@ -78,26 +78,65 @@ fun couleur(hex: String): Color = runCatching { Color(android.graphics.Color.par
 // ---------------- badges ----------------
 @Composable
 fun LigneBadges(liste: List<Badge>, modifier: Modifier = Modifier, petit: Boolean = false) {
-    // boîte de hauteur fixe, texte centré dedans sans rognage de ligne (avant : haut/bas des lettres coupés)
-    val style = androidx.compose.ui.text.TextStyle(
-        fontSize = if (petit) 9.sp else 12.sp, fontWeight = FontWeight.Bold,
-        lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
-            androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None),
-    )
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(if (petit) 4.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    // grande taille (accueil, fiche) : logos de la fiche de prez PDFL (4K UHD, Dolby Vision, HDR10, HDR10+, Dolby, DTS) ;
+    // petite taille (vignettes) : texte seul
+    val h = if (petit) 17.dp else 24.dp
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(if (petit) 4.dp else 7.dp), verticalAlignment = Alignment.CenterVertically) {
         liste.forEach { b ->
-            val plein = b.k == "res"
-            Box(
-                Modifier.height(if (petit) 17.dp else 22.dp)
-                    .background(if (plein) Color(0xF2FFFFFF) else Color(0xB3141414), RoundedCornerShape(4.dp))
-                    .then(if (plein) Modifier else Modifier.border(1.dp, Color(0x80FFFFFF), RoundedCornerShape(4.dp)))
-                    .padding(horizontal = if (petit) 5.dp else 7.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(b.t, style = style, color = if (plein) Color.Black else Color.White, maxLines = 1, softWrap = false)
+            when {
+                !petit && b.k == "res" && b.t == "4K" -> AsyncImage(LogosPrez.UHD, "4K UHD", contentScale = ContentScale.FillHeight,
+                    modifier = Modifier.height(h).clip(RoundedCornerShape(4.dp)))
+                !petit && b.t == "HDR10" -> AsyncImage(LogosPrez.HDR10, "HDR10", contentScale = ContentScale.FillHeight,
+                    modifier = Modifier.height(h).clip(RoundedCornerShape(4.dp)).border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(4.dp)))
+                !petit && b.t == "HDR10+" -> AsyncImage(LogosPrez.HDR10PLUS, "HDR10+", contentScale = ContentScale.FillHeight,
+                    modifier = Modifier.height(h).clip(RoundedCornerShape(4.dp)).border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(4.dp)))
+                !petit && b.t == "DV" -> Puce(false, h) {
+                    AsyncImage(LogosPrez.DV, "Dolby Vision", contentScale = ContentScale.FillHeight, modifier = Modifier.height(13.dp))
+                }
+                !petit && (b.t == "ATMOS" || b.t == "TRUEHD") -> Puce(false, h) {
+                    AsyncImage(LogosPrez.DOLBY, null, contentScale = ContentScale.FillHeight, modifier = Modifier.height(11.dp))
+                    Spacer(Modifier.width(5.dp)); TexteBadge(if (b.t == "ATMOS") "Dolby Atmos" else "TrueHD", false, false)
+                }
+                !petit && b.t.startsWith("DTS") -> Puce(false, h) {
+                    AsyncImage(LogosPrez.DTS, null, contentScale = ContentScale.FillHeight, modifier = Modifier.height(12.dp))
+                    Spacer(Modifier.width(5.dp)); TexteBadge(b.t, false, false)
+                }
+                else -> Puce(b.k == "res", h) { TexteBadge(b.t, b.k == "res", petit) }
             }
         }
     }
+}
+
+/** Liens des logos de la fiche de prez PDFL (mêmes images que le générateur). */
+object LogosPrez {
+    const val UHD = "https://zupimages.net/up/26/45/n0zh.png"
+    const val DV = "https://zupimages.net/up/26/45/tz3s.png"
+    const val HDR10 = "https://zupimages.net/up/26/45/h02p.jpg"
+    const val HDR10PLUS = "https://zupimages.net/up/26/45/e63c.jpg"
+    const val DOLBY = "https://zupimages.net/up/26/45/r0oj.png"
+    const val DTS = "https://zupimages.net/up/26/45/1tcd.png"
+}
+
+private val styleBadge = androidx.compose.ui.text.TextStyle(
+    fontWeight = FontWeight.Bold,
+    lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+        androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None),
+)
+
+@Composable
+private fun TexteBadge(t: String, plein: Boolean, petit: Boolean) =
+    Text(t, style = styleBadge.copy(fontSize = if (petit) 9.sp else 12.sp), color = if (plein) Color.Black else Color(0xFFE4E4E7), maxLines = 1, softWrap = false)
+
+/** Boîte de hauteur fixe, contenu centré (texte jamais rogné) ; pleine = blanche (résolution). */
+@Composable
+fun Puce(plein: Boolean, h: androidx.compose.ui.unit.Dp, contenu: @Composable () -> Unit) {
+    Row(
+        Modifier.height(h)
+            .background(if (plein) Color(0xF2FFFFFF) else Color(0x99000000), RoundedCornerShape(4.dp))
+            .then(if (plein) Modifier else Modifier.border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(4.dp)))
+            .padding(horizontal = if (h < 20.dp) 5.dp else 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) { contenu() }
 }
 
 // ---------------- vignette paysage (style Netflix) ----------------
@@ -186,8 +225,9 @@ fun Bouton(
 ) {
     val source = remember { MutableInteractionSource() }
     val focus by source.collectIsFocusedAsState()
-    val fond = when { focus -> Color.White; principal -> Color(0xE6FFFFFF); actif -> Color(0x99FFFFFF); else -> Color(0x66808080) }
-    val couleurTexte = if (focus || principal) Color.Black else Color.White
+    val fond = when { focus -> Color.White; principal -> Color(0xE6FFFFFF); actif -> Color(0xE6FFFFFF); else -> Color(0x66808080) }
+    // activé (👍, 👎, vu, Ma liste) : rond blanc ; sélectionné en plus : icône rouge (sinon on ne voyait pas le changement)
+    val couleurTexte = when { actif && focus && texte == null -> Couleurs.rouge; focus || principal || actif -> Color.Black; else -> Color.White }
     val rond = texte == null
     Row(
         modifier

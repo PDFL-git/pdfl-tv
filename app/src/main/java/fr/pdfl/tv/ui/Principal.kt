@@ -250,7 +250,9 @@ fun LigneMeta(note: Int?, annee: Int?, age: String, longueur: String, genres: Li
         if (notes != null) NotesPubliques(notes, 15.sp)
         if (annee != null) Text(annee.toString(), color = Couleurs.gris, fontSize = 15.sp)
         val a = age.let { if (Regex("^\\d+$").matches(it)) "$it+" else it }
-        if (a.isNotEmpty()) Text(a, color = Color.White, fontSize = 13.sp, modifier = Modifier.background(Color(0x33FFFFFF), RoundedCornerShape(3.dp)).padding(horizontal = 6.dp, vertical = 1.dp))
+        if (a.isNotEmpty()) Puce(false, 22.dp) { Text(a, color = Color.White, maxLines = 1, style = androidx.compose.ui.text.TextStyle(fontSize = 13.sp,
+            lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+                androidx.compose.ui.text.style.LineHeightStyle.Trim.None))) }
         if (longueur.isNotEmpty()) Text(longueur, color = Couleurs.gris, fontSize = 15.sp)
     }
     if (genres.isNotEmpty()) Text(genres.take(3).joinToString(" · "), color = Couleurs.gris, fontSize = 15.sp, maxLines = 1,
