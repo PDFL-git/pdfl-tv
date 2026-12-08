@@ -9,9 +9,15 @@ import java.util.Locale
  */
 object Pistes {
     private val tag = Regex("\\[([a-z]{2,3}(?:-[a-z0-9]{2,4})?)\\]", RegexOption.IGNORE_CASE)
+    /** Mots entre crochets qui ne sont pas des langues (« [FR] : [SRT] [FULL] », « EN : PGS SDH »). */
+    private val pasLangue = setOf("pgs", "srt", "sdh", "full", "forced", "force", "cc", "ass", "ssa", "sup", "vff", "vfq", "vfi", "vf", "vf2",
+        "vo", "vost", "vostfr", "dts", "ac3", "eac3", "aac", "hdr", "dv", "sub", "subs", "ad", "fil", "les", "des", "une")
+    private val prefixe = Regex("^\\s*\\[?([a-z]{2,3}(?:-[a-z0-9]{2,4})?)\\]?\\s*:", RegexOption.IGNORE_CASE)
     private fun code(p: Piste): String {
         val t = "${p.Title ?: ""} ${p.DisplayTitle ?: ""}"
-        return (tag.find(t)?.groupValues?.get(1) ?: p.Language ?: "").lowercase(Locale.ROOT)
+        tag.findAll(t).map { it.groupValues[1].lowercase(Locale.ROOT) }.firstOrNull { it.substringBefore('-') !in pasLangue }?.let { return it }
+        prefixe.find(p.Title ?: "")?.groupValues?.get(1)?.lowercase(Locale.ROOT)?.takeIf { it.substringBefore('-') !in pasLangue }?.let { return it }
+        return (p.Language ?: "").lowercase(Locale.ROOT)
     }
     fun estFr(p: Piste) = Regex("^(fr|fre|fra)(-|$)").containsMatchIn(code(p))
     fun vfq(p: Piste) = Regex("^(fr|fre|fra)-ca$").matches(code(p)) || Regex("\\bVFQ\\b|qu[ée]b", RegexOption.IGNORE_CASE).containsMatchIn(p.Title ?: "")

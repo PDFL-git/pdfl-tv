@@ -94,6 +94,8 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
                 Onglet.RECHERCHE -> Recherche(ouvrir)
             }
         }
+        // menu ouvert : l'écran s'assombrit derrière (comme Netflix)
+        if (menuOuvert) Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xF5000000), 0.3f to Color(0xE6000000), 0.75f to Color(0x80000000))))
         Menu(onglet, menuOuvert, { menuOuvert = it }, { onglet = it }, { CacheAccueil.vider(); App.serveur.jetonProfil = ""; pile.remplacerTout(Ecran.Profils) })
     }
 }
@@ -101,7 +103,7 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
 // ---------------- menu de gauche (comme Netflix : icônes, s'ouvre avec les noms quand on y va) ----------------
 @Composable
 private fun Menu(actuel: Onglet, ouvert: Boolean, ouvrirMenu: (Boolean) -> Unit, choisir: (Onglet) -> Unit, profils: () -> Unit) {
-    val largeur by animateDpAsState(if (ouvert) 260.dp else 72.dp, label = "menu")
+    val largeur by animateDpAsState(if (ouvert) 320.dp else 72.dp, label = "menu")
     val nom = App.serveur.profil?.nom ?: ""
     Box(
         Modifier.fillMaxHeight().width(largeur)
@@ -116,7 +118,7 @@ private fun Menu(actuel: Onglet, ouvert: Boolean, ouvrirMenu: (Boolean) -> Unit,
             ElementMenu(Icons.Filled.Movie, "Films", actuel == Onglet.FILMS, ouvert) { choisir(Onglet.FILMS) }
             ElementMenu(Icons.Filled.Add, "Ma liste", actuel == Onglet.MA_LISTE, ouvert) { choisir(Onglet.MA_LISTE) }
             Spacer(Modifier.height(30.dp))
-            ElementMenu(null, if (nom.isNotEmpty()) "$nom · changer de profil" else "Changer de profil", false, ouvert, lettre = nom.take(1).uppercase()) { profils() }
+            ElementMenu(null, if (nom.isNotEmpty()) "$nom · changer" else "Changer de profil", false, ouvert, lettre = nom.take(1).uppercase()) { profils() }
         }
     }
 }
@@ -239,8 +241,9 @@ fun LigneMeta(note: Int?, annee: Int?, age: String, longueur: String, genres: Li
         val a = age.let { if (Regex("^\\d+$").matches(it)) "$it+" else it }
         if (a.isNotEmpty()) Text(a, color = Color.White, fontSize = 13.sp, modifier = Modifier.background(Color(0x33FFFFFF), RoundedCornerShape(3.dp)).padding(horizontal = 6.dp, vertical = 1.dp))
         if (longueur.isNotEmpty()) Text(longueur, color = Couleurs.gris, fontSize = 15.sp)
-        if (genres.isNotEmpty()) Text(genres.take(3).joinToString(" · "), color = Couleurs.gris, fontSize = 15.sp, maxLines = 1)
     }
+    if (genres.isNotEmpty()) Text(genres.take(3).joinToString(" · "), color = Couleurs.gris, fontSize = 15.sp, maxLines = 1,
+        modifier = Modifier.padding(top = 4.dp))
 }
 
 // ---------------- grilles : Films, Séries, Ma liste ----------------
