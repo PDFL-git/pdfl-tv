@@ -97,6 +97,32 @@ object Pistes {
     fun nomSousTitre(p: Piste): String {
         val c = (p.Codec ?: "").lowercase(Locale.ROOT)
         val f = when { c.contains("pgs") -> "PGS"; c == "subrip" || c == "srt" -> "SRT"; c.contains("ass") || c.contains("ssa") -> "ASS"; else -> c.uppercase(Locale.ROOT) }
-        return langue(p) + (if (force(p)) " forcé" else if (sdh(p)) " SDH" else "") + " ($f)"
+        return langue(p) + (if (force(p)) " forcé" else if (sdh(p)) " SDH" else " complet") + " ($f)"
     }
 }
+
+/**
+ * Associe nos pistes (numéros du serveur) à celles du lecteur (mpv ou ExoPlayer) d'un même type :
+ * d'abord par le nom de la piste (unique), sinon par l'ordre dans le fichier.
+ * Évite les décalages quand le lecteur ne voit pas les pistes comme ffprobe (2e piste vidéo Dolby Vision…).
+ */
+object Correspondance {
+    private fun norme(t: String?) = (t ?: "").trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
+    fun <T> associer(nos: List<Piste>, leurs: List<T>, nom: (T) -> String?): Map<Int, T> {
+        val r = mutableMapOf<Int, T>()
+        val pris = mutableSetOf<Int>()
+        nos.forEach { p ->
+            val n = norme(p.Title)
+            if (n.isEmpty()) return@forEach
+            val memes = leurs.indices.filter { norme(nom(leurs[it])) == n }
+            if (memes.size == 1 && nos.count { norme(it.Title) == n } == 1) { r[p.Index] = leurs[memes[0]]; pris += memes[0] }
+        }
+        nos.forEachIndexed { k, p ->
+            if (p.Index in r) return@forEachIndexed
+            val i = if (k in leurs.indices && k !in pris) k else leurs.indices.firstOrNull { it !in pris } ?: return@forEachIndexed
+            r[p.Index] = leurs[i]; pris += i
+        }
+        return r
+    }
+}
+

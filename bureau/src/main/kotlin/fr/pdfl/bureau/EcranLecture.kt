@@ -107,6 +107,8 @@ private val curseurVide: PointerIcon by lazy {
  */
 object FenetreLecture {
     val pleinEcran = androidx.compose.runtime.mutableStateOf(true)
+    /** Augmente quand la fenêtre de lecture revient au premier plan : les commandes reprennent le clavier. */
+    val focus = androidx.compose.runtime.mutableIntStateOf(0)
     private var video: javax.swing.JFrame? = null
     private var calque: ComposeDialog? = null
     private val ecoute = object : ComponentAdapter() {
@@ -131,6 +133,15 @@ object FenetreLecture {
             isTransparent = true
             setContent { ThemePdfl { Commandes() } }
         }
+        // retour sur la vidéo après un clic ailleurs : le clavier revient aux commandes
+        v.addWindowListener(object : java.awt.event.WindowAdapter() {
+            override fun windowActivated(e: java.awt.event.WindowEvent?) {
+                javax.swing.SwingUtilities.invokeLater { calque?.toFront(); calque?.requestFocus(); focus.intValue++ }
+            }
+        })
+        c.addWindowFocusListener(object : java.awt.event.WindowAdapter() {
+            override fun windowGainedFocus(e: java.awt.event.WindowEvent?) { focus.intValue++ }
+        })
         video = v; calque = c
         principale?.addComponentListener(ecoute)
         placer()
@@ -190,6 +201,7 @@ private fun Commandes() {
     val fr = remember { FocusRequester() }
     val e = EtatLecture
     fun reveiller() { dernierMouvement = System.currentTimeMillis(); visibles = true }
+    LaunchedEffect(FenetreLecture.focus.intValue) { delay(80); runCatching { fr.requestFocus() } }
     LaunchedEffect(Unit) {
         delay(150); runCatching { fr.requestFocus() }
         while (true) {
@@ -204,6 +216,7 @@ private fun Commandes() {
             .background(Color(0x01000000))       // presque transparent : reçoit la souris partout
             .then(if (visibles) Modifier else Modifier.pointerHoverIcon(curseurVide))
             .onPointerEvent(PointerEventType.Move) { reveiller() }
+            .onPointerEvent(PointerEventType.Press) { runCatching { fr.requestFocus() } }
             .pointerInput(Unit) {
                 detectTapGestures(
                     onDoubleTap = { basculerPleinEcran() },

@@ -101,8 +101,11 @@ object Lecteur {
     fun choisirSous(index: Int?) { EtatLecture.sous.value = index; prop("sid", sid(index)) }
 
     // pistes du serveur (numéros du fichier) → numéros de mpv (1, 2, 3… par type, dans l'ordre du fichier)
-    private fun aid(i: Int?) = audiosMpv.indexOfFirst { it.Index == i }.let { if (it < 0) "auto" else (it + 1).toString() }
-    private fun sid(i: Int?) = textesMpv.indexOfFirst { it.Index == i }.let { if (it < 0) "no" else (it + 1).toString() }
+    // une fois le fichier ouvert : numéros de mpv retrouvés par le nom des pistes (voir Correspondance)
+    @Volatile private var carteAudio: Map<Int, String> = emptyMap()
+    @Volatile private var carteSous: Map<Int, String> = emptyMap()
+    private fun aid(i: Int?) = carteAudio[i] ?: audiosMpv.indexOfFirst { it.Index == i }.let { if (it < 0) "auto" else (it + 1).toString() }
+    private fun sid(i: Int?) = if (i == null) "no" else carteSous[i] ?: textesMpv.indexOfFirst { it.Index == i }.let { if (it < 0) "no" else (it + 1).toString() }
 
     /** Ouvre l'écran de lecture (dans la fenêtre de l'appli). */
     fun lancer(ids: List<String>, version: String? = null, audio: Int? = null, sous: Int? = null, debut: Long = 0L) {
@@ -188,6 +191,7 @@ object Lecteur {
                 val debut = (if (premier) d.debut else 0L).let { if (it < 0) (f.position - 5L).coerceAtLeast(0L) else it }
                 premier = false
 
+                carteAudio = emptyMap(); carteSous = emptyMap()
                 audiosMpv = pistes.filter { it.Type == "Audio" && !it.IsExternal }.sortedBy { it.Index }
                 textesMpv = pistes.filter { it.Type == "Subtitle" && !it.IsExternal }.sortedBy { it.Index }
                 EtatLecture.pistes.value = pistes
@@ -221,7 +225,16 @@ object Lecteur {
                             val m = ev.getPointer(16)
                             Journal.ecrire("mpv [${m.getPointer(0).getString(0)}] ${m.getPointer(16).getString(0).trim()}")
                         }
-                        EV_FILE_LOADED -> { charge = true; enRechargement = false }
+                        EV_FILE_LOADED -> {
+                            charge = true; enRechargement = false
+                            // pistes vues par mpv → nos numéros (par le nom), puis on réapplique audio et sous-titres
+                            val n = lire("track-list/count")?.toIntOrNull() ?: 0
+                            val mt = (0 until n).map { i -> listOf(lire("track-list/$i/type") ?: "", lire("track-list/$i/id") ?: "", lire("track-list/$i/title") ?: "") }
+                            carteAudio = fr.pdfl.tv.data.Correspondance.associer(audiosMpv, mt.filter { it[0] == "audio" }) { it[2] }.mapValues { it.value[1] }
+                            carteSous = fr.pdfl.tv.data.Correspondance.associer(textesMpv, mt.filter { it[0] == "sub" }) { it[2] }.mapValues { it.value[1] }
+                            l.mpv_set_property_string(h, "aid", aid(EtatLecture.audio.value))
+                            l.mpv_set_property_string(h, "sid", sid(EtatLecture.sous.value))
+                        }
                         EV_END_FILE -> {
                             val raison = ev.getPointer(16)?.getInt(0) ?: -1
                             if ((enRechargement || !charge) && raison != FIN_ERREUR) continue

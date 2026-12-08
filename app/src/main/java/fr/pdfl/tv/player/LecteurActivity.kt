@@ -184,11 +184,13 @@ class LecteurActivity : ComponentActivity() {
         val audios = pistes.filter { it.Type == "Audio" && !it.IsExternal }.sortedBy { it.Index }
         val textes = pistes.filter { it.Type == "Subtitle" && !it.IsExternal }.sortedBy { it.Index }
         val p = lecteur.trackSelectionParameters.buildUpon()
-        val ia = audios.indexOfFirst { it.Index == audio }
-        if (ia in ga.indices) p.setOverrideForType(TrackSelectionOverride(ga[ia].mediaTrackGroup, 0))
-        val it_ = textes.indexOfFirst { it.Index == sous }
-        if (sous == null || it_ !in gt.indices) p.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-        else { p.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false); p.setOverrideForType(TrackSelectionOverride(gt[it_].mediaTrackGroup, 0)) }
+        // nos pistes → groupes du lecteur, par le nom de la piste (sinon par l'ordre)
+        val ca = fr.pdfl.tv.data.Correspondance.associer(audios, ga) { it.getTrackFormat(0).label }
+        val ct = fr.pdfl.tv.data.Correspondance.associer(textes, gt) { it.getTrackFormat(0).label }
+        audio?.let { ca[it] }?.let { p.setOverrideForType(TrackSelectionOverride(it.mediaTrackGroup, 0)) }
+        val g = sous?.let { ct[it] }
+        if (g == null) p.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+        else { p.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false); p.setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, 0)) }
         lecteur.trackSelectionParameters = p.build()
     }
 
