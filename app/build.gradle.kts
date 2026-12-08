@@ -25,9 +25,9 @@ android {
         create("pdfl") {
             if (cle.exists()) {
                 storeFile = cle
-                storePassword = System.getenv("ANDROID_KEYSTORE_PASS")
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASS")?.trim()
                 keyAlias = "pdfl"
-                keyPassword = System.getenv("ANDROID_KEYSTORE_PASS")
+                keyPassword = System.getenv("ANDROID_KEYSTORE_PASS")?.trim()
             }
         }
     }
