@@ -221,7 +221,7 @@ fun EcranFiche(pile: Pile, id: String) {
                         episodes.forEach { ep -> LigneEpisode(ep) { Lecteur.lancer(listOf(ep.id), debut = if (ep.vu) 0L else reprise(ep.position)) } }
                     }
                 }
-                if (x.estSaga) item { Rangee("Films de la saga", x.films, lire = ::lireVignette) { pile.aller(Ecran.Fiche(it.id)) } }
+                if (x.estSaga) item { GrilleSaga(x.films) { pile.aller(Ecran.Fiche(it.id)) } }
                 val sg = x.saga
                 if (sg != null && sg.films.isNotEmpty()) item { Rangee("${nomSaga(sg.nom)} : la saga", sg.films, lire = ::lireVignette) { pile.aller(Ecran.Fiche(it.id)) } }
                 if (x.casting.isNotEmpty()) item {
@@ -293,5 +293,19 @@ private fun LigneEpisode(ep: Episode, onClick: () -> Unit) {
             Spacer(Modifier.height(6.dp))
             Text(ep.resume, color = Couleurs.gris, fontSize = 14.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 20.sp)
         }
+    }
+}
+
+
+/** Films d'une saga : sur plusieurs lignes (toute la saga visible, comme les grilles Films / Séries). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun GrilleSaga(films: List<fr.pdfl.tv.data.Vignette>, ouvrir: (fr.pdfl.tv.data.Vignette) -> Unit) {
+    Column(Modifier.padding(bottom = 26.dp)) {
+        Text("Films de la saga", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 56.dp, bottom = 12.dp))
+        androidx.compose.foundation.layout.FlowRow(
+            Modifier.padding(horizontal = 56.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(24.dp),
+        ) { films.forEach { f -> Carte(f, 300, lire = ::lireVignette) { ouvrir(it) } } }
     }
 }

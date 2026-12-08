@@ -75,16 +75,21 @@ fun Modifier.main(): Modifier = this.pointerHoverIcon(PointerIcon.Hand)
 
 @Composable
 fun LigneBadges(liste: List<Badge>, modifier: Modifier = Modifier, petit: Boolean = false) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(if (petit) 4.dp else 6.dp)) {
+    // tous les badges à la même hauteur ; la résolution en plein (blanc), le reste en contour, sur fond sombre lisible partout
+    val haut = if (petit) 17.dp else 22.dp
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(if (petit) 4.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
         liste.forEach { b ->
-            val rouge = b.k == "res"
-            Text(
-                b.t, fontSize = if (petit) 10.sp else 12.sp, fontWeight = FontWeight.Bold, color = Color.White,
-                modifier = Modifier.clip(RoundedCornerShape(3.dp))
-                    .background(if (rouge) Couleurs.rouge else Color(0xCC000000))
-                    .then(if (rouge) Modifier else Modifier.border(1.dp, Color(0x99FFFFFF), RoundedCornerShape(3.dp)))
-                    .padding(horizontal = if (petit) 4.dp else 6.dp, vertical = if (petit) 1.dp else 2.dp),
-            )
+            val plein = b.k == "res"
+            Box(
+                Modifier.height(haut).clip(RoundedCornerShape(4.dp))
+                    .background(if (plein) Color(0xF2FFFFFF) else Color(0xB3141414))
+                    .then(if (plein) Modifier else Modifier.border(1.dp, Color(0x80FFFFFF), RoundedCornerShape(4.dp)))
+                    .padding(horizontal = if (petit) 5.dp else 7.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(b.t, fontSize = if (petit) 10.sp else 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp,
+                    color = if (plein) Color.Black else Color.White, maxLines = 1)
+            }
         }
     }
 }
