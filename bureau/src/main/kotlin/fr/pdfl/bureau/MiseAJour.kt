@@ -54,17 +54,22 @@ object MiseAJourPc {
     suspend fun verifier(): NouveautePc? = withContext(Dispatchers.IO) {
         if (App.version <= 0) return@withContext null
         runCatching {
-            val req = Request.Builder().url("https://api.github.com/repos/PDFL-git/pdfl-tv/releases?per_page=30")
-                .header("Accept", "application/vnd.github+json").header("User-Agent", "pdfl-pc").build()
-            http.newCall(req).execute().use { r ->
-                if (!r.isSuccessful) return@use null
-                val liste = JSON.decodeFromString<List<VersionGithubPc>>(r.body?.string() ?: "[]")
-                val v = liste.filter { it.tag_name.startsWith("pc-") }
-                    .maxByOrNull { Regex("(\\d+)$").find(it.tag_name)?.groupValues?.get(1)?.toIntOrNull() ?: 0 } ?: return@use null
-                val n = Regex("(\\d+)$").find(v.tag_name)?.groupValues?.get(1)?.toIntOrNull() ?: return@use null
-                val msi = v.assets.firstOrNull { it.name.endsWith(".exe") } ?: return@use null
-                if (n > App.version) NouveautePc(n, msi.browser_download_url, msi.size, v.body.lines().firstOrNull() ?: "") else null
+            // les versions TV (« v0.N ») sortent souvent : on feuillette jusqu'à trouver une version PC (5 pages de 100 au plus)
+            var v: VersionGithubPc? = null
+            for (page in 1..5) {
+                val req = Request.Builder().url("https://api.github.com/repos/PDFL-git/pdfl-tv/releases?per_page=100&page=$page")
+                    .header("Accept", "application/vnd.github+json").header("User-Agent", "pdfl-pc").build()
+                val liste = http.newCall(req).execute().use { r ->
+                    if (!r.isSuccessful) null else JSON.decodeFromString<List<VersionGithubPc>>(r.body?.string() ?: "[]")
+                } ?: break
+                v = liste.filter { it.tag_name.startsWith("pc-") && it.assets.any { a -> a.name.endsWith(".exe") } }
+                    .maxByOrNull { Regex("(\\d+)$").find(it.tag_name)?.groupValues?.get(1)?.toIntOrNull() ?: 0 }
+                if (v != null || liste.size < 100) break
             }
+            val w = v ?: return@runCatching null
+            val n = Regex("(\\d+)$").find(w.tag_name)?.groupValues?.get(1)?.toIntOrNull() ?: return@runCatching null
+            val msi = w.assets.firstOrNull { it.name.endsWith(".exe") } ?: return@runCatching null
+            if (n > App.version) NouveautePc(n, msi.browser_download_url, msi.size, w.body.lines().firstOrNull() ?: "") else null
         }.getOrNull()
     }
 
