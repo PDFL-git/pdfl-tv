@@ -263,7 +263,7 @@ private fun Accueil(pile: Pile, defile: androidx.compose.foundation.lazy.LazyLis
                 }
             }
             items(rangees, key = { it.titre }) { r ->
-                Rangee(r.titre, r.elements, lire = ::lireVignette, plus = r.suite?.let { s -> { n: Int -> App.bib.suiteDecouvrir(s, n) } }) { ouvrir(pile, it) }
+                Rangee(r.titre, r.elements, lire = ::lireVignette, plus = if (r.suite != null) { n -> App.bib.suiteDecouvrir(r.suite!!, n) } else null) { ouvrir(pile, it) }
             }
         }
     }

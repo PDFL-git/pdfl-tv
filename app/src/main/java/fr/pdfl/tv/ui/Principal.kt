@@ -304,7 +304,7 @@ private fun Accueil(ouvrir: (Vignette) -> Unit, cache: CacheRangees = CacheAccue
                         Rangee(r.titre, r.elements, auFocus = { choisi = it; cache.element = it.id; cache.rangee = i },
                             focusPremier = if (r.titre == rangees.first().titre) premier else null,
                             retour = if (i == rangeeRetour) retourActif else null,
-                            plus = r.suite?.let { s -> { n: Int -> App.bib.suiteDecouvrir(s, n) } }, onClick = ouvrir)
+                            plus = if (r.suite != null) { n -> App.bib.suiteDecouvrir(r.suite!!, n) } else null, onClick = ouvrir)
                     }
                 }
             }
