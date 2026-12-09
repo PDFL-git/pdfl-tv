@@ -200,6 +200,10 @@ fun EcranFiche(pile: Pile, id: String) {
     Box(Modifier.fillMaxSize()) {
         if (x == null) {
             Text(if (erreur.isEmpty()) "Chargement…" else "Impossible d'ouvrir ce titre : $erreur", color = Couleurs.gris, modifier = Modifier.align(Alignment.Center))
+            // pendant le chargement, la sélection reste ici (sinon elle partait dans le menu de gauche, qui s'ouvrait puis se refermait)
+            val attente = remember { FocusRequester() }
+            Box(Modifier.size(1.dp).focusRequester(attente).focusable())
+            LaunchedEffect(Unit) { runCatching { attente.requestFocus() } }
             return@Box
         }
         // fond
