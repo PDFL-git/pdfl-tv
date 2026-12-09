@@ -168,6 +168,9 @@ data class Fiche(
     val vu: Boolean = false,
     /** true : pas (encore) sur le NAS (fiche lue sur TMDb, aucun fichier). */
     val absent: Boolean = false,
+    /** true : l'administrateur peut le télécharger (C411 → qBittorrent). */
+    val telechargeable: Boolean = false,
+    val telechargement: Telechargement? = null,
     val progression: Float = 0f,
     val position: Int = 0,
     val badges: List<Badge> = emptyList(),
@@ -242,4 +245,48 @@ data class Tableau(
     val cpuPdfl: List<Double> = emptyList(), val cpuSysteme: List<Double> = emptyList(),
     val ramPdflPct: List<Double> = emptyList(), val ramSystemePct: List<Double> = emptyList(),
     val visionnage: List<TempsVisionnage> = emptyList(), val historique: List<LigneHistorique> = emptyList(),
+    val telechargements: List<LigneTelechargement> = emptyList(),
 )
+
+// ---------- téléchargements (C411 → qBittorrent) ----------
+@Serializable
+data class Telechargement(
+    /** « en cours », « import » (fini, arrive dans la bibliothèque), « pret », « erreur » */
+    val etat: String = "", val progression: Float = 0f, val vitesse: Long = 0, val reste: Long? = null, val sources: Int = 0,
+    val release: String = "", val taille: Long = 0, val erreur: String? = null,
+) { val actif: Boolean get() = etat == "en cours" || etat == "import" }
+
+@Serializable
+data class Release(
+    val guid: String = "", val titre: String = "", val taille: Long = 0, val sources: Int = 0, val clients: Int = 0, val gratuit: Boolean = false,
+    val res: Int = 0, val source: String = "", val langue: String = "", val dv: Boolean = false, val hdr10p: Boolean = false, val hdr: Boolean = false,
+    val atmos: Boolean = false, val note: Int = 0, val refus: String? = null, val conseille: Boolean = false,
+) {
+    /** « 4K · REMUX · MULTI VFF · DV · Atmos » */
+    val resume: String get() = listOfNotNull(
+        when (res) { 2160 -> "4K"; 1080 -> "1080p"; 720 -> "720p"; 0 -> null; else -> "${res}p" }, source.ifEmpty { null }, langue,
+        if (dv) "DV" else null, if (hdr10p) "HDR10+" else if (hdr) "HDR" else null, if (atmos) "Atmos" else null,
+    ).joinToString(" · ")
+}
+
+@Serializable
+data class ListeReleases(val releases: List<Release> = emptyList(), val libre: Long? = null)
+
+@Serializable
+data class LigneTelechargement(
+    val id: String = "", val titre: String = "", val release: String = "", val taille: Long = 0, val etat: String = "", val progression: Float = 0f,
+    val vitesse: Long = 0, val reste: Long? = null, val sources: Int = 0, val debut: Long = 0, val par: Profil? = null, val erreur: String? = null,
+)
+
+/** « 1,2 Go », « 850 Mo » */
+fun tailleLisible(o: Long): String = if (o >= 1_000_000_000) "%.1f Go".format(java.util.Locale.FRANCE, o / 1e9) else "${o / 1_000_000} Mo"
+/** Texte d'un téléchargement : « 45 % · 12,3 Mo/s · 3 min restantes · 25 sources » */
+fun texteTelechargement(t: Telechargement): String = when (t.etat) {
+    "en cours" -> listOfNotNull("${(t.progression * 100).toInt()} %", if (t.vitesse > 0) "%.1f Mo/s".format(java.util.Locale.FRANCE, t.vitesse / 1e6) else null,
+        t.reste?.let { r -> if (r >= 3600) "${r / 3600} h ${"%02d".format(r % 3600 / 60)} restantes" else if (r >= 60) "${r / 60} min restantes" else "$r s restantes" },
+        "${t.sources} source${if (t.sources > 1) "s" else ""}").joinToString(" · ")
+    "import" -> "Téléchargé : arrivée dans la bibliothèque…"
+    "pret" -> "Prêt à regarder"
+    "erreur" -> "Erreur : ${t.erreur ?: "?"}"
+    else -> t.etat
+}

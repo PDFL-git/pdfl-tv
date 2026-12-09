@@ -30,6 +30,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
@@ -82,8 +85,9 @@ fun EcranFiche(pile: Pile, id: String) {
     var audio by remember(id) { mutableStateOf<Int?>(null) }
     var sous by remember(id) { mutableStateOf<Int?>(null) }      // -1 = aucun, null = règle de la maison
     val lecture = App.retourLecture.value
+    var rafraichir by remember(id) { mutableStateOf(0) }
 
-    LaunchedEffect(id, lecture) {
+    LaunchedEffect(id, lecture, rafraichir) {
         runCatching { App.bib.fiche(id) }
             .onSuccess { x ->
                 if (f == null) { version = x.choix.version; audio = x.choix.audio; sous = x.choix.sous }
@@ -98,6 +102,19 @@ fun EcranFiche(pile: Pile, id: String) {
         episodes = runCatching { App.bib.episodes(id, n) }.getOrDefault(emptyList())
     }
     val agir: (suspend () -> Fiche) -> Unit = { a -> portee.launch { runCatching { a() }.onSuccess { f = it } } }
+    // téléchargement (administrateur) : suivi toutes les 3 s tant qu'il est en cours
+    var releases by remember(id) { mutableStateOf<List<fr.pdfl.tv.data.Release>?>(null) }
+    var voirReleases by remember(id) { mutableStateOf(false) }
+    var messageTel by remember(id) { mutableStateOf("") }
+    LaunchedEffect(f?.telechargement?.actif) { while (f?.telechargement?.actif == true) { kotlinx.coroutines.delay(3000); rafraichir++ } }
+    val telecharger: (String?) -> Unit = { guid ->
+        messageTel = "Recherche sur C411…"; voirReleases = false
+        portee.launch {
+            runCatching { App.bib.telecharger(id, guid) }
+                .onSuccess { messageTel = ""; rafraichir++ }
+                .onFailure { messageTel = it.message ?: "erreur" }
+        }
+    }
 
     val x = f
     Box(Modifier.fillMaxSize()) {
@@ -143,7 +160,17 @@ fun EcranFiche(pile: Pile, id: String) {
                                 val enCours = x.estFilm && x.position > 0 && !x.vu
                                 when {
                                     // pas sur le NAS (Découvrir) : rien à lire pour l'instant
-                                    x.absent -> Bouton("Pas encore sur le NAS", Icons.Filled.CloudOff, principal = true) { App.message.value = "Le bouton Télécharger arrive bientôt." }
+                                    x.absent && x.telechargement?.actif == true -> Bouton("Annuler le téléchargement", Icons.Filled.Close, principal = true) {
+                                        portee.launch { runCatching { App.bib.annulerTelechargement(id) }; rafraichir++ }
+                                    }
+                                    x.absent && x.telechargeable -> {
+                                        Bouton("Télécharger", Icons.Filled.Download, principal = true) { telecharger(null) }
+                                        Bouton("Choisir la version", Icons.Filled.Tune) {
+                                            voirReleases = !voirReleases
+                                            if (voirReleases) { releases = null; portee.launch { runCatching { App.bib.releases(id) }.onSuccess { releases = it.releases }.onFailure { voirReleases = false; messageTel = it.message ?: "erreur" } } }
+                                        }
+                                    }
+                                    x.absent -> Bouton("Pas encore sur le NAS", Icons.Filled.CloudOff, principal = true) { App.message.value = "Seul l'administrateur peut télécharger un titre." }
                                     x.estSerie -> {
                                         val ep = x.suivant
                                         Bouton(if (ep != null) "${if (ep.position > 0) "Reprendre" else "Lecture"} S${ep.saison} É${ep.numero}" else "Lecture",
@@ -173,6 +200,32 @@ fun EcranFiche(pile: Pile, id: String) {
                                 Bouton(null, Icons.Filled.ThumbUp, actif = x.maNote == 1) { agir { App.bib.noter(id, if (x.maNote == 1) 0 else 1) } }
                                 Bouton(null, Icons.Filled.ThumbDown, actif = x.maNote == -1) { agir { App.bib.noter(id, if (x.maNote == -1) 0 else -1) } }
                                 if (!x.absent) Bouton(null, if (x.vu) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, actif = x.vu) { agir { App.bib.marquerVu(id, !x.vu) } }
+                            }
+                            // téléchargement : avancement en direct, ou liste des versions trouvées sur C411
+                            val tl = x.telechargement
+                            if (x.absent && tl != null) {
+                                Spacer(Modifier.height(14.dp))
+                                Text(fr.pdfl.tv.data.texteTelechargement(tl), color = if (tl.etat == "erreur") Couleurs.rouge else Color.White, fontSize = 16.sp)
+                                if (tl.actif) Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x44FFFFFF))) {
+                                    Box(Modifier.fillMaxWidth(tl.progression.coerceIn(0f, 1f)).height(6.dp).background(Couleurs.rouge))
+                                }
+                                Text(tl.release + if (tl.taille > 0) " · ${fr.pdfl.tv.data.tailleLisible(tl.taille)}" else "", color = Couleurs.grisFonce, fontSize = 13.sp, maxLines = 1,
+                                    modifier = Modifier.padding(top = 4.dp))
+                            }
+                            if (messageTel.isNotEmpty()) Text(messageTel, color = Couleurs.gris, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp))
+                            if (voirReleases) Column(Modifier.padding(top = 14.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xEE181818)).padding(8.dp)) {
+                                val l = releases
+                                when {
+                                    l == null -> Text("Recherche sur C411…", color = Couleurs.gris, fontSize = 14.sp, modifier = Modifier.padding(8.dp))
+                                    l.isEmpty() -> Text("Aucune release trouvée sur C411.", color = Couleurs.gris, fontSize = 14.sp, modifier = Modifier.padding(8.dp))
+                                    else -> l.take(15).forEach { r ->
+                                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).main().clickable { telecharger(r.guid) }.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                                            Text((if (r.conseille) "★ " else "") + r.resume + " · " + fr.pdfl.tv.data.tailleLisible(r.taille) + " · ${r.sources} sources" + (r.refus?.let { " — $it" } ?: ""),
+                                                color = if (r.refus != null) Couleurs.grisFonce else Color.White, fontSize = 14.sp, fontWeight = if (r.conseille) FontWeight.Bold else FontWeight.Normal)
+                                            Text(r.titre, color = Couleurs.grisFonce, fontSize = 11.sp, maxLines = 1)
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

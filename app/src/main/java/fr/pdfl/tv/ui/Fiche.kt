@@ -31,6 +31,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
@@ -71,6 +74,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import fr.pdfl.tv.App
+import fr.pdfl.tv.data.texteTelechargement
+import fr.pdfl.tv.data.tailleLisible
 import fr.pdfl.tv.data.Episode
 import fr.pdfl.tv.data.Fiche
 import fr.pdfl.tv.data.Suivant
@@ -166,6 +171,19 @@ fun EcranFiche(pile: Pile, id: String) {
         onPauseOrDispose { }
     }
     val agir: (suspend () -> Fiche) -> Unit = { action -> portee.launch { runCatching { action() }.onSuccess { f = it } } }
+    // téléchargement (administrateur) : suivi toutes les 3 s tant qu'il est en cours
+    var releases by remember(id) { mutableStateOf<List<fr.pdfl.tv.data.Release>?>(null) }
+    var messageTel by remember(id) { mutableStateOf("") }
+    LaunchedEffect(f?.telechargement?.actif) { while (f?.telechargement?.actif == true) { delay(3000); rafraichir++ } }
+    LaunchedEffect(f?.absent) { if (f?.absent == false && rafraichir > 0) { delay(300); runCatching { fLire.requestFocus() } } }
+    val telecharger: (String?) -> Unit = { guid ->
+        messageTel = "Recherche sur C411…"
+        portee.launch {
+            runCatching { App.bib.telecharger(id, guid) }
+                .onSuccess { messageTel = ""; rafraichir++ }
+                .onFailure { messageTel = it.message ?: "erreur" }
+        }
+    }
 
     val x = f
     Box(Modifier.fillMaxSize()) {
@@ -229,7 +247,16 @@ fun EcranFiche(pile: Pile, id: String) {
                         val enCours = x.estFilm && x.position > 0 && !x.vu
                         when {
                             // pas sur le NAS (Découvrir) : rien à lire pour l'instant
-                            x.absent -> Bouton(if (infoAbsent) "Téléchargement : bientôt" else "Pas encore sur le NAS", Icons.Filled.CloudOff, principal = true,
+                            x.absent && x.telechargement?.actif == true -> Bouton("Annuler le téléchargement", Icons.Filled.Close, principal = true,
+                                modifier = Modifier.focusRequester(fLire)) { portee.launch { runCatching { App.bib.annulerTelechargement(id) }; rafraichir++ } }
+                            x.absent && x.telechargeable -> {
+                                Bouton("Télécharger", Icons.Filled.Download, principal = true, modifier = Modifier.focusRequester(fLire)) { telecharger(null) }
+                                Bouton("Choisir la version", Icons.Filled.Tune) {
+                                    releases = null; choix = "releases"
+                                    portee.launch { runCatching { App.bib.releases(id) }.onSuccess { releases = it.releases }.onFailure { choix = null; messageTel = it.message ?: "erreur" } }
+                                }
+                            }
+                            x.absent -> Bouton(if (infoAbsent) "Seul l'administrateur peut télécharger" else "Pas encore sur le NAS", Icons.Filled.CloudOff, principal = true,
                                 modifier = Modifier.focusRequester(fLire)) { infoAbsent = !infoAbsent }
                             x.estSerie -> {
                                 val ep: Suivant? = x.suivant
@@ -259,6 +286,20 @@ fun EcranFiche(pile: Pile, id: String) {
                         if (!x.absent) Bouton(null, if (x.vu) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, actif = x.vu) { agir { App.bib.marquerVu(id, !x.vu) } }
                         Bouton(null, Icons.Filled.ThumbUp, actif = x.maNote == 1) { agir { App.bib.noter(id, if (x.maNote == 1) 0 else 1) } }
                         Bouton(null, Icons.Filled.ThumbDown, actif = x.maNote == -1) { agir { App.bib.noter(id, if (x.maNote == -1) 0 else -1) } }
+                    }
+                }
+                // téléchargement en cours : avancement en direct
+                val tl = x.telechargement
+                if ((x.absent && tl != null) || messageTel.isNotEmpty()) item {
+                    Column(Modifier.padding(start = 48.dp, top = 4.dp, bottom = 12.dp).fillMaxWidth(0.5f)) {
+                        if (x.absent && tl != null) {
+                            Text(texteTelechargement(tl), color = if (tl.etat == "erreur") Couleurs.rouge else Color.White, fontSize = 15.sp)
+                            if (tl.etat == "en cours" || tl.etat == "import") Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x44FFFFFF))) {
+                                Box(Modifier.fillMaxWidth(tl.progression.coerceIn(0f, 1f)).height(6.dp).background(Couleurs.rouge))
+                            }
+                            Text(tl.release + if (tl.taille > 0) " · ${tailleLisible(tl.taille)}" else "", color = Couleurs.grisFonce, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+                        }
+                        if (messageTel.isNotEmpty()) Text(messageTel, color = Couleurs.gris, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
                     }
                 }
                 if (x.estFilm && v != null) item {
@@ -320,6 +361,9 @@ fun EcranFiche(pile: Pile, id: String) {
 
         // fenêtres de choix
         when (choix) {
+            "releases" -> FenetreChoix("Choisir la version (C411)",
+                releases?.map { r -> r.guid to ((if (r.conseille) "★ " else "") + r.resume + " · " + tailleLisible(r.taille) + " · ${r.sources} sources" + (r.refus?.let { " — $it" } ?: "")) }
+                    ?.ifEmpty { listOf("" to "Aucune release trouvée sur C411") } ?: listOf("" to "Recherche sur C411…"), releases?.firstOrNull()?.guid ?: "", { choix = null }) { c -> if (c.isNotEmpty()) telecharger(c) }
             "version" -> FenetreChoix("Version", versions.map { it.id to (it.badges.joinToString(" · ") { b -> b.t }.ifEmpty { it.nom }) }, v?.id, { choix = null }) { c ->
                 version = c; audio = null; sous = null
                 portee.launch { runCatching { App.bib.memoriserChoix(id, c, null, null) } }
@@ -379,7 +423,7 @@ private fun FenetreChoix(titre: String, options: List<Pair<String, String>>, act
             }
         }
     }
-    LaunchedEffect(Unit) { delay(120); runCatching { fr.requestFocus() } }
+    LaunchedEffect(options.firstOrNull()?.first) { delay(120); runCatching { fr.requestFocus() } }
 }
 
 @Composable

@@ -96,6 +96,26 @@ fun TableauDeBord(
             } else LigneQuiPasse(x.lectures.map { l -> @Composable { CarteLecture(l, image, avatar) } })
         }
 
+        // ---------- téléchargements (C411 → qBittorrent) ----------
+        if (x.telechargements.isNotEmpty()) Section("Téléchargements", tele) {
+            x.telechargements.forEach { d ->
+                val t = fr.pdfl.tv.data.Telechargement(d.etat, d.progression, d.vitesse, d.reste, d.sources, d.release, d.taille, d.erreur)
+                Column(Modifier.padding(vertical = 6.dp).fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        T(d.titre, 16, gras = true)
+                        Spacer(Modifier.width(10.dp))
+                        T(fr.pdfl.tv.data.texteTelechargement(t), 14, if (d.etat == "erreur") ROSE else if (d.etat == "pret") Color(0xFF4ADE80) else Color(0xFFE4E4E7))
+                        Spacer(Modifier.weight(1f))
+                        T("${d.par?.nom ?: "?"} · ${quand(d.debut)}", 12, GRIS_FONCE)
+                    }
+                    if (t.actif) Box(Modifier.padding(top = 5.dp).fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(TRAIT)) {
+                        Box(Modifier.fillMaxWidth(d.progression.coerceIn(0f, 1f)).fillMaxHeight().background(ROSE))
+                    }
+                    T(d.release + if (d.taille > 0) " · ${fr.pdfl.tv.data.tailleLisible(d.taille)}" else "", 12, GRIS_FONCE, modifier = Modifier.padding(top = 3.dp))
+                }
+            }
+        }
+
         // ---------- débit ----------
         val pas = max(1, x.pas)
         Section("Débit envoyé", tele) {

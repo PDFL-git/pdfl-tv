@@ -43,6 +43,11 @@ class Bibliotheque(val s: Serveur) {
     /** Découvrir : tout le catalogue TMDb (rangées), même ce qui n'est pas sur le NAS. */
     suspend fun decouvrir(): Accueil = s.get("/api/decouvrir")
     suspend fun rechercheTmdb(q: String): List<Vignette> = s.get("/api/decouvrir/recherche", mapOf("q" to q))
+    // téléchargements (administrateur) : C411 → qBittorrent
+    suspend fun releases(id: String): ListeReleases = s.get("/api/titres/$id/releases")
+    suspend fun telecharger(id: String, guid: String? = null): Telechargement =
+        s.post("/api/titres/$id/telecharger", buildJsonObject { if (guid != null) put("guid", guid) }.toString())
+    suspend fun annulerTelechargement(id: String) { s.texte("DELETE", "/api/titres/$id/telecharger") }
     /** Recherche sur le NAS, puis ce qui n'y est pas (catalogue TMDb). */
     suspend fun rechercheTout(q: String): List<Vignette> {
         val ici = recherche(q)
