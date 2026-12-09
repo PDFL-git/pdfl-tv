@@ -49,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -226,28 +227,33 @@ private fun Accueil(pile: Pile, defile: androidx.compose.foundation.lazy.LazyLis
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val hauteurVedette = maxHeight * 0.82f
         LazyColumn(state = defile, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 80.dp)) {
-            item { vedette?.let { Vedette(pile, it, Modifier.height(hauteurVedette)) } }
-            items(rangees, key = { it.titre }) { r ->
-                // les rangées remontent sur le bas de la grande image (comme Netflix)
-                Box(Modifier.offset(y = -(hauteurVedette * 0.16f))) {
-                    Rangee(r.titre, r.elements, lire = ::lireVignette) { ouvrir(pile, it) }
+            // les rangées remontent sur le bas de la grande image (comme Netflix) : la grande image annonce une hauteur plus
+            // petite que celle qu'elle dessine (avant : décalage des rangées → une rangée n'apparaissait qu'une fois entière)
+            item {
+                vedette?.let {
+                    Vedette(pile, it, hauteurVedette * 0.16f + 40.dp, Modifier.height(hauteurVedette).layout { m, c ->
+                        val pl = m.measure(c); val dessous = (hauteurVedette * 0.16f).roundToPx()
+                        layout(pl.width, pl.height - dessous) { pl.place(0, 0) }
+                    })
                 }
             }
+            items(rangees, key = { it.titre }) { r -> Rangee(r.titre, r.elements, lire = ::lireVignette) { ouvrir(pile, it) } }
         }
     }
 }
 
 @Composable
-private fun Vedette(pile: Pile, v: Vignette, modifier: Modifier) {
+private fun Vedette(pile: Pile, v: Vignette, bas: androidx.compose.ui.unit.Dp, modifier: Modifier) {
     Box(modifier.fillMaxWidth()) {
         AsyncImage(v.fondGrand ?: v.fond, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
-        BandeAnnonceFond(v.bandeAnnonce, v.bandeAnnonceLocale, coinSon = Modifier.align(Alignment.BottomEnd).padding(end = 56.dp, bottom = 120.dp))
+        BandeAnnonceFond(v.bandeAnnonce, v.bandeAnnonceLocale, coinSon = Modifier.align(Alignment.BottomEnd).padding(end = 56.dp, bottom = bas))
         // bande-annonce visible : voile plus léger (juste ce qu'il faut pour lire le texte à gauche)
         val ba = BandeAnnonce.affichee.value && BandeAnnonce.enCours.value == v.bandeAnnonce
         Box(Modifier.fillMaxSize().background(if (ba) Brush.horizontalGradient(0f to Color(0x99000000), 0.35f to Color(0x1A000000), 0.55f to Color.Transparent)
             else Brush.horizontalGradient(0f to Color(0xCC000000), 0.45f to Color(0x33000000), 0.7f to Color.Transparent)))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient((if (ba) 0.8f else 0.6f) to Color.Transparent, 1f to Couleurs.fond)))
-        Column(Modifier.align(Alignment.CenterStart).padding(start = 56.dp, top = 40.dp).fillMaxWidth(0.4f)) {
+        // calé en bas, au-dessus des rangées (petit écran : ne passe plus sous « Ajouts récents »)
+        Column(Modifier.align(Alignment.BottomStart).padding(start = 56.dp, bottom = bas).fillMaxWidth(0.42f)) {
             if (v.logo != null) AsyncImage(v.logo, v.titre, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
                 modifier = Modifier.height(150.dp).fillMaxWidth(0.85f))
             else Text(v.titre, color = Color.White, fontSize = 52.sp, fontWeight = FontWeight.Black, maxLines = 2)

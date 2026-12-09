@@ -142,23 +142,29 @@ fun Puce(plein: Boolean, h: androidx.compose.ui.unit.Dp, contenu: @Composable ()
 /** Ligne « 84 % de recommandation · 2022 · 16+ · 2 h 10 min ». */
 @Composable
 fun LigneMeta(note: Int?, annee: String?, age: String, longueur: String, notes: Notes? = null) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (note != null && note > 0) Text("$note % de recommandation", color = Couleurs.vert, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+    // passe à la ligne si la place manque (petit écran) au lieu d'écraser un texte en colonne
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (note != null && note > 0) Cellule { Text("$note % de recommandation", color = Couleurs.vert, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, softWrap = false) }
         if (notes != null) NotesPubliques(notes, 16.sp)
-        if (!annee.isNullOrEmpty()) Text(annee, color = Couleurs.gris, fontSize = 16.sp)
+        if (!annee.isNullOrEmpty()) Cellule { Text(annee, color = Couleurs.gris, fontSize = 16.sp, maxLines = 1, softWrap = false) }
         val a = if (Regex("^\\d+$").matches(age)) "$age+" else age
-        if (a.isNotEmpty()) Box(Modifier.height(22.dp).border(1.dp, Color(0x99FFFFFF), RoundedCornerShape(3.dp)).padding(horizontal = 7.dp),
-            contentAlignment = Alignment.Center) { Text(a, color = Color.White, style = styleBadge.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium), maxLines = 1) }
-        if (longueur.isNotEmpty()) Text(longueur, color = Couleurs.gris, fontSize = 16.sp)
+        if (a.isNotEmpty()) Cellule { Box(Modifier.height(22.dp).border(1.dp, Color(0x99FFFFFF), RoundedCornerShape(3.dp)).padding(horizontal = 7.dp),
+            contentAlignment = Alignment.Center) { Text(a, color = Color.White, style = styleBadge.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium), maxLines = 1, softWrap = false) } }
+        if (longueur.isNotEmpty()) Cellule { Text(longueur, color = Couleurs.gris, fontSize = 16.sp, maxLines = 1, softWrap = false) }
     }
 }
+
+/** Élément d'une ligne d'infos : même hauteur pour tous, centré verticalement. */
+@Composable
+private fun Cellule(contenu: @Composable () -> Unit) = Box(Modifier.height(26.dp), contentAlignment = Alignment.CenterStart) { contenu() }
 
 
 /** Notes publiques : IMDb (pastille jaune), Tomatometer (critiques) et Popcornmeter (public) de Rotten Tomatoes. */
 @Composable
 private fun NotesPubliques(n: Notes, taille: androidx.compose.ui.unit.TextUnit) {
     n.imdb?.let {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.height(26.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             Box(Modifier.height(17.dp).background(Color(0xFFF5C518), RoundedCornerShape(3.dp)).padding(horizontal = 5.dp),
                 contentAlignment = Alignment.Center) {
                 Text("IMDb", color = Color.Black, maxLines = 1, softWrap = false, style = androidx.compose.ui.text.TextStyle(
@@ -175,7 +181,7 @@ private fun NotesPubliques(n: Notes, taille: androidx.compose.ui.unit.TextUnit) 
 
 @Composable
 private fun NoteRt(v: Int, tomate: Boolean, quoi: String, taille: androidx.compose.ui.unit.TextUnit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+    Row(Modifier.height(26.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         IconeNote(tomate, v >= 60, Modifier.size(18.dp))
         Text("$v %", color = Color.White, fontSize = taille, fontWeight = FontWeight.Bold)
         Text(quoi, color = Couleurs.gris, fontSize = taille * 0.85f)
