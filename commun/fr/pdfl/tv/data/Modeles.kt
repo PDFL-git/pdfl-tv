@@ -72,6 +72,8 @@ data class Vignette(
     val absent: Boolean = false,
     /** En téléchargement : avancement (0 à 1), sinon null. */
     val telechargement: Float? = null,
+    /** Onglet « À venir » : sortie estimée (« Vers le 30 janv. 2027 »). */
+    val attente: String? = null,
     val progression: Float = 0f,
     val bandeAnnonce: String? = null,
     /** true : la bande-annonce est gardée sur le serveur (/api/bandes-annonces/<id>). */

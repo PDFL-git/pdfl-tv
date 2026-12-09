@@ -44,6 +44,8 @@ class Bibliotheque(val s: Serveur) {
     suspend fun decouvrir(): Accueil = s.get("/api/decouvrir")
     suspend fun rechercheTmdb(q: String): List<Vignette> = s.get("/api/decouvrir/recherche", mapOf("q" to q))
     // téléchargements (administrateur) : C411 → qBittorrent
+    /** Titres en attente de sortie (« Télécharger dès que disponible »). */
+    suspend fun aVenir(): List<Vignette> = s.get("/api/avenir")
     suspend fun releases(id: String): ListeReleases = s.get("/api/titres/$id/releases")
     /** Administrateur : films TMDb pour corriger un film mal reconnu. */
     suspend fun chercherFilmsTmdb(q: String): List<ResultatTmdb> =

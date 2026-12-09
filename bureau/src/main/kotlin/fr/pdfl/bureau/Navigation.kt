@@ -57,7 +57,7 @@ sealed class Ecran {
     data class Avatar(val profil: Profil) : Ecran()
 }
 
-enum class Onglet(val nom: String) { ACCUEIL("Accueil"), SERIES("Séries"), FILMS("Films"), MA_LISTE("Ma liste"), DECOUVRIR("Découvrir"), TELECHARGEMENTS("Téléchargements"), RECHERCHE("Recherche") }
+enum class Onglet(val nom: String) { ACCUEIL("Accueil"), SERIES("Séries"), FILMS("Films"), MA_LISTE("À venir"), DECOUVRIR("Découvrir"), TELECHARGEMENTS("Téléchargements"), RECHERCHE("Recherche") }
 
 class Pile(depart: Ecran) {
     val ecrans = mutableStateListOf(depart)

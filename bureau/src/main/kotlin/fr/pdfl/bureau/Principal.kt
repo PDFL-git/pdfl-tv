@@ -131,7 +131,7 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
             )
             onglet == Onglet.FILMS -> Grille("Films", onglet) { App.bib.films() }.let { GrilleVue(pile, it) }
             onglet == Onglet.SERIES -> Grille("Séries", onglet) { App.bib.series() }.let { GrilleVue(pile, it) }
-            else -> Grille("Ma liste", onglet) { App.bib.maListe() }.let { GrilleVue(pile, it) }
+            else -> Grille("À venir", onglet) { App.bib.aVenir() }.let { GrilleVue(pile, it) }
         }
         BarreHaut(onglet, opaque || onglet != Onglet.ACCUEIL || recherche.isNotBlank(), recherche, { recherche = it }, { onglet = it; recherche = "" },
             { CacheAccueil.vider(); Memoire.vider(); App.serveur.jetonProfil = ""; pile.remplacerTout(Ecran.Profils) }, { pile.aller(Ecran.Famille) }, { pile.aller(Ecran.Avatar(it)) }, { pile.aller(Ecran.Tableau) })
@@ -323,7 +323,8 @@ private fun GrilleVue(pile: Pile, g: Grille) {
         val liste = l
         when {
             liste == null -> Text("Chargement…", color = Couleurs.gris, modifier = Modifier.padding(56.dp))
-            liste.isEmpty() -> Text("Rien ici pour l'instant.", color = Couleurs.gris, modifier = Modifier.padding(56.dp))
+            liste.isEmpty() -> Text(if (g.titre == "À venir") "Rien en attente : sur la fiche d'un film pas encore sorti (Découvrir), clique sur « Télécharger dès que disponible »." else "Rien ici pour l'instant.",
+                color = Couleurs.gris, modifier = Modifier.padding(56.dp))
             else -> LazyVerticalGrid(
                 state = etat,
                 columns = GridCells.Adaptive(290.dp),

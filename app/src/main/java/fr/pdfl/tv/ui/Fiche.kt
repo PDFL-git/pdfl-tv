@@ -317,7 +317,6 @@ fun EcranFiche(pile: Pile, id: String) {
                             }
                         }
                         if (x.bandesAnnonces.isNotEmpty()) Bouton(null, Icons.Filled.Movie) { plein = true }
-                        Bouton(null, if (x.liste) Icons.Filled.Check else Icons.Filled.Add, actif = x.liste) { agir { App.bib.mettreDansListe(id, !x.liste) } }
                         if (!x.absent) Bouton(null, if (x.vu) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, actif = x.vu) { agir { App.bib.marquerVu(id, !x.vu) } }
                         Bouton(null, Icons.Filled.ThumbUp, actif = x.maNote == 1) { agir { App.bib.noter(id, if (x.maNote == 1) 0 else 1) } }
                         Bouton(null, Icons.Filled.ThumbDown, actif = x.maNote == -1) { agir { App.bib.noter(id, if (x.maNote == -1) 0 else -1) } }

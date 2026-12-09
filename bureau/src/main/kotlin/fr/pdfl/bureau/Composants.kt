@@ -275,7 +275,7 @@ fun Carte(e: Vignette, largeur: Int = 300, modifier: Modifier = Modifier, lire: 
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0x66FFFFFF))) {
                 Box(Modifier.fillMaxWidth(tl.coerceIn(0f, 1f)).height(4.dp).background(Couleurs.rouge))
             }
-        } else if (e.absent) Text("Pas sur le NAS", color = Color(0xFFE4E4E7), fontSize = 11.sp, fontWeight = FontWeight.Bold,
+        } else if (e.absent) Text(e.attente ?: "Pas sur le NAS", color = Color(0xFFE4E4E7), fontSize = 11.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xB3000000)).padding(horizontal = 6.dp, vertical = 2.dp))
         if (e.estEpisode && e.episode != null) Text(e.episode, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = if (haut.isEmpty()) 6.dp else 26.dp, end = 8.dp))

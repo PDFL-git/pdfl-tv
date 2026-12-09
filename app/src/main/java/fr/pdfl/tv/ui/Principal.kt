@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Home
@@ -139,7 +140,7 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
                 Onglet.ACCUEIL -> Accueil(ouvrir)
                 Onglet.FILMS -> Grille("Films", { App.bib.films() }, ouvrir, alphabet = true)
                 Onglet.SERIES -> Grille("Séries", { App.bib.series() }, ouvrir, alphabet = true)
-                Onglet.MA_LISTE -> Grille("Ma liste", { App.bib.maListe() }, ouvrir, vide = { MemoireGrille.vider(); onglet = Onglet.FILMS })
+                Onglet.MA_LISTE -> Grille("À venir", { App.bib.aVenir() }, ouvrir, vide = { MemoireGrille.vider(); onglet = Onglet.DECOUVRIR })
                 Onglet.RECHERCHE -> Recherche(ouvrir)
                 Onglet.DECOUVRIR -> Accueil(ouvrir, CacheDecouvrir) { App.bib.decouvrir() }
                 Onglet.TELECHARGEMENTS -> fr.pdfl.tv.tableau.ListeTelechargements(
@@ -194,7 +195,7 @@ private fun Menu(actuel: Onglet, ouvert: Boolean, ouvrirMenu: (Boolean) -> Unit,
             ElementMenu(Icons.Filled.Home, "Accueil", actuel == Onglet.ACCUEIL, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.ACCUEIL))) { choisir(Onglet.ACCUEIL) }
             ElementMenu(Icons.Filled.Movie, "Films", actuel == Onglet.FILMS, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.FILMS))) { choisir(Onglet.FILMS) }
             ElementMenu(Icons.Filled.Tv, "Séries", actuel == Onglet.SERIES, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.SERIES))) { choisir(Onglet.SERIES) }
-            ElementMenu(Icons.Filled.Add, "Ma liste", actuel == Onglet.MA_LISTE, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.MA_LISTE))) { choisir(Onglet.MA_LISTE) }
+            ElementMenu(Icons.Filled.Schedule, "À venir", actuel == Onglet.MA_LISTE, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.MA_LISTE))) { choisir(Onglet.MA_LISTE) }
             ElementMenu(Icons.Filled.Explore, "Découvrir", actuel == Onglet.DECOUVRIR, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.DECOUVRIR))) { choisir(Onglet.DECOUVRIR) }
             ElementMenu(Icons.Filled.Download, "Téléchargements", actuel == Onglet.TELECHARGEMENTS, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.TELECHARGEMENTS))) { choisir(Onglet.TELECHARGEMENTS) }
             Spacer(Modifier.height(30.dp))
@@ -457,11 +458,11 @@ private fun Grille(titre: String, charger: suspend () -> List<Vignette>, ouvrir:
             liste == null -> Text("Chargement…", color = Couleurs.gris, modifier = Modifier.padding(48.dp))
             // liste vide : un bouton à sélectionner (sinon la sélection restait dans le menu, resté ouvert)
             liste.isEmpty() -> Column(Modifier.padding(48.dp)) {
-                Text(if (vide != null) "Ta liste est vide : ajoute des films ou des séries avec le bouton + de leur fiche." else "Rien ici pour l'instant.", color = Couleurs.gris, fontSize = 18.sp)
+                Text(if (vide != null) "Rien en attente : sur la fiche d'un film pas encore sorti (Découvrir), choisis « Télécharger dès que disponible »." else "Rien ici pour l'instant.", color = Couleurs.gris, fontSize = 18.sp)
                 if (vide != null) {
                     val fr = remember { FocusRequester() }
                     Spacer(Modifier.height(20.dp))
-                    Bouton("Parcourir les films", principal = true, modifier = Modifier.focusRequester(fr)) { vide() }
+                    Bouton("Aller dans Découvrir", principal = true, modifier = Modifier.focusRequester(fr)) { vide() }
                     LaunchedEffect(Unit) { delay(150); runCatching { fr.requestFocus() } }
                 }
             }
