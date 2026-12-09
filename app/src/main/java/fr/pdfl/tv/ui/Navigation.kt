@@ -53,7 +53,7 @@ fun AppPdfl() {
             Ecran.Profils -> EcranProfils(pile)
             is Ecran.Code -> EcranCode(pile, e.profil)
             is Ecran.Principal -> EcranPrincipal(pile, e.onglet)
-            is Ecran.Fiche -> EcranFiche(pile, e.id)
+            is Ecran.Fiche -> AvecMenu(pile) { EcranFiche(pile, e.id) }
             Ecran.Famille -> EcranFamille(pile)
             is Ecran.Avatar -> EcranAvatar(pile, e.profil)
         }

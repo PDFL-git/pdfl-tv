@@ -99,13 +99,27 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
                 Onglet.ACCUEIL -> Accueil(ouvrir)
                 Onglet.FILMS -> Grille("Films", { App.bib.films() }, ouvrir)
                 Onglet.SERIES -> Grille("Séries", { App.bib.series() }, ouvrir)
-                Onglet.MA_LISTE -> Grille("Ma liste", { App.bib.maListe() }, ouvrir)
+                Onglet.MA_LISTE -> Grille("Ma liste", { App.bib.maListe() }, ouvrir, vide = { onglet = Onglet.FILMS })
                 Onglet.RECHERCHE -> Recherche(ouvrir)
             }
         }
         // menu ouvert : l'écran s'assombrit derrière (comme Netflix)
         if (menuOuvert) Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xF5000000), 0.3f to Color(0xE6000000), 0.75f to Color(0x80000000))))
         Menu(onglet, menuOuvert, { menuOuvert = it }, { onglet = it }, { CacheAccueil.vider(); MemoireOnglet.onglet.value = Onglet.ACCUEIL; App.serveur.jetonProfil = ""; pile.remplacerTout(Ecran.Profils) }, { pile.aller(Ecran.Famille) }, { pile.aller(Ecran.Avatar(it)) })
+    }
+}
+
+/** Écran (fiche…) avec le menu de gauche replié : Accueil, Films, Séries… y ramènent. */
+@Composable
+fun AvecMenu(pile: Pile, contenu: @Composable () -> Unit) {
+    var menuOuvert by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().padding(start = 72.dp)) { contenu() }
+        if (menuOuvert) Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xF5000000), 0.3f to Color(0xE6000000), 0.75f to Color(0x80000000))))
+        Menu(MemoireOnglet.onglet.value, menuOuvert, { menuOuvert = it },
+            { MemoireOnglet.onglet.value = it; pile.remplacerTout(Ecran.Principal(it)) },
+            { CacheAccueil.vider(); MemoireOnglet.onglet.value = Onglet.ACCUEIL; App.serveur.jetonProfil = ""; pile.remplacerTout(Ecran.Profils) },
+            { pile.aller(Ecran.Famille) }, { pile.aller(Ecran.Avatar(it)) })
     }
 }
 
@@ -147,7 +161,7 @@ private fun ElementMenu(icone: ImageVector?, texte: String, actif: Boolean, ouve
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // écran en cours (Accueil, Films, Séries…) : violet des badges de résolution
-        val c = when { focus && actif -> Color(0xFF9333EA); focus -> Color.Black; actif -> Couleurs.violet; else -> Couleurs.grisFonce }
+        val c = when { focus -> Color.Black; actif -> Couleurs.violet; else -> Couleurs.grisFonce }
         if (icone != null) Icon(icone, texte, tint = c, modifier = Modifier.size(26.dp))
         else ImageProfil(App.serveur.profil, Modifier.size(26.dp).clip(RoundedCornerShape(4.dp)), 26.dp)
         if (ouvert) {
@@ -346,7 +360,7 @@ private fun IconeNote(tomate: Boolean, bon: Boolean, modifier: Modifier) {
 
 // ---------------- grilles : Films, Séries, Ma liste ----------------
 @Composable
-private fun Grille(titre: String, charger: suspend () -> List<Vignette>, ouvrir: (Vignette) -> Unit) {
+private fun Grille(titre: String, charger: suspend () -> List<Vignette>, ouvrir: (Vignette) -> Unit, vide: (() -> Unit)? = null) {
     var l by remember(titre) { mutableStateOf<List<Vignette>?>(null) }
     LaunchedEffect(titre) { l = runCatching { charger() }.getOrDefault(emptyList()) }
     Column(Modifier.fillMaxSize().padding(top = 28.dp)) {
@@ -354,7 +368,16 @@ private fun Grille(titre: String, charger: suspend () -> List<Vignette>, ouvrir:
         val liste = l
         when {
             liste == null -> Text("Chargement…", color = Couleurs.gris, modifier = Modifier.padding(48.dp))
-            liste.isEmpty() -> Text("Rien ici pour l'instant.", color = Couleurs.gris, modifier = Modifier.padding(48.dp))
+            // liste vide : un bouton à sélectionner (sinon la sélection restait dans le menu, resté ouvert)
+            liste.isEmpty() -> Column(Modifier.padding(48.dp)) {
+                Text(if (vide != null) "Ta liste est vide : ajoute des films ou des séries avec le bouton + de leur fiche." else "Rien ici pour l'instant.", color = Couleurs.gris, fontSize = 18.sp)
+                if (vide != null) {
+                    val fr = remember { FocusRequester() }
+                    Spacer(Modifier.height(20.dp))
+                    Bouton("Parcourir les films", principal = true, modifier = Modifier.focusRequester(fr)) { vide() }
+                    LaunchedEffect(Unit) { delay(150); runCatching { fr.requestFocus() } }
+                }
+            }
             else -> DefilementNetflix(0.1f) {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(5),
