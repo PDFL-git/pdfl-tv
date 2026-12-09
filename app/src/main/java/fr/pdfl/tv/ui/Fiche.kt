@@ -292,7 +292,7 @@ fun EcranFiche(pile: Pile, id: String) {
                                     portee.launch { runCatching { App.bib.releases(id) }.onSuccess { releases = it.releases }.onFailure { choix = null; messageTel = it.message ?: "erreur" } }
                                 }
                             }
-                            x.absent -> Bouton(if (infoAbsent) "Seul l'administrateur peut télécharger" else "Pas encore sur le NAS", Icons.Filled.CloudOff, principal = true,
+                            x.absent -> Bouton(if (infoAbsent) "Les séries ne se téléchargent pas encore" else "Pas encore sur le NAS", Icons.Filled.CloudOff, principal = true,
                                 modifier = Modifier.focusRequester(fLire)) { infoAbsent = !infoAbsent }
                             x.estSerie -> {
                                 val ep: Suivant? = x.suivant

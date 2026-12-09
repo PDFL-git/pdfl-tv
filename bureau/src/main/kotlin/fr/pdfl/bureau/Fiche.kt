@@ -199,7 +199,7 @@ fun EcranFiche(pile: Pile, id: String) {
                                             if (voirReleases) { releases = null; portee.launch { runCatching { App.bib.releases(id) }.onSuccess { releases = it.releases }.onFailure { voirReleases = false; messageTel = it.message ?: "erreur" } } }
                                         }
                                     }
-                                    x.absent -> Bouton("Pas encore sur le NAS", Icons.Filled.CloudOff, principal = true) { App.message.value = "Seul l'administrateur peut télécharger un titre." }
+                                    x.absent -> Bouton("Pas encore sur le NAS", Icons.Filled.CloudOff, principal = true) { App.message.value = "Les séries ne se téléchargent pas encore." }
                                     x.estSerie -> {
                                         val ep = x.suivant
                                         Bouton(if (ep != null) "${if (ep.position > 0) "Reprendre" else "Lecture"} S${ep.saison} É${ep.numero}" else "Lecture",
