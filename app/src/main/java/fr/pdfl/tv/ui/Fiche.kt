@@ -45,6 +45,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
@@ -126,6 +128,8 @@ fun EcranFiche(pile: Pile, id: String) {
         episodes = runCatching { App.bib.episodes(id, n) }.getOrDefault(emptyList())
     }
     val liste = androidx.compose.foundation.lazy.rememberLazyListState()
+    // boutons et pistes : la fiche reste tout en haut (titre, notes, bande-annonce derrière) ; plus bas (distribution…) elle défile
+    fun Modifier.enHaut() = this.onFocusChanged { f -> if (f.hasFocus) portee.launch { delay(60); liste.animateScrollToItem(0) } }
     // focus sur « Lecture » ; si le bouton n'est pas encore à l'écran (fiche longue), on descend jusqu'à lui d'abord
     LaunchedEffect(f?.id) {
         if (f == null) return@LaunchedEffect
@@ -199,7 +203,7 @@ fun EcranFiche(pile: Pile, id: String) {
                 }
                 item {
                     // boutons
-                    Row(Modifier.padding(start = 48.dp, top = 22.dp, bottom = 10.dp)
+                    Row(Modifier.padding(start = 48.dp, top = 22.dp, bottom = 10.dp).enHaut()
                         // ↑ depuis les boutons : rien n'est sélectionnable au-dessus, on remonte la fiche tout en haut
                         .onPreviewKeyEvent { k ->
                             if (k.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && k.key == androidx.compose.ui.input.key.Key.DirectionUp)
@@ -239,7 +243,7 @@ fun EcranFiche(pile: Pile, id: String) {
                     }
                 }
                 if (x.estFilm && v != null) item {
-                    Row(Modifier.padding(start = 48.dp, top = 6.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.padding(start = 48.dp, top = 6.dp, bottom = 16.dp).enHaut(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (versions.size > 1) Choix("Version", v.badges.joinToString(" · ") { it.t }.ifEmpty { v.nom }) { choix = "version" }
                         Choix("Audio", audioPiste?.let { Pistes.nomAudio(it) } ?: "—") { choix = "audio" }
                         Choix("Sous-titres", sousPiste?.let { Pistes.nomSousTitre(it) } ?: "Aucun") { choix = "sous" }
@@ -266,8 +270,12 @@ fun EcranFiche(pile: Pile, id: String) {
                         Text("Distribution", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 48.dp, bottom = 10.dp))
                         LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                             items(x.casting.take(20)) { p ->
-                                Column(Modifier.width(110.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Box(Modifier.size(96.dp).clip(RoundedCornerShape(50)).background(Couleurs.carte), contentAlignment = Alignment.Center) {
+                                // sélectionnable à la télécommande (cercle blanc autour de la photo)
+                                val src = remember { MutableInteractionSource() }
+                                val sel by src.collectIsFocusedAsState()
+                                Column(Modifier.width(110.dp).focusable(interactionSource = src), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Box(Modifier.size(96.dp).scale(if (sel) 1.08f else 1f).border(3.dp, if (sel) Color.White else Color.Transparent, RoundedCornerShape(50))
+                                        .padding(3.dp).clip(RoundedCornerShape(50)).background(Couleurs.carte), contentAlignment = Alignment.Center) {
                                         if (p.photo != null) AsyncImage(p.photo, p.nom, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                                         else Text(p.nom.take(1), color = Couleurs.gris, fontSize = 34.sp, fontWeight = FontWeight.Bold)
                                     }
