@@ -174,6 +174,10 @@ data class Fiche(
     val absent: Boolean = false,
     /** true : l'administrateur peut le télécharger (C411 → qBittorrent). */
     val telechargeable: Boolean = false,
+    /** profil non administrateur : peut demander ce film (un administrateur accepte ou refuse). */
+    val demandable: Boolean = false,
+    /** demande en attente pour ce titre (moi : je l'ai demandé ; noms : qui l'a demandé). */
+    val demande: DemandeInfo? = null,
     val telechargement: Telechargement? = null,
     val progression: Float = 0f,
     val position: Int = 0,
@@ -295,6 +299,7 @@ fun texteTelechargement(t: Telechargement): String = when (t.etat) {
     "import" -> "Téléchargé : arrivée dans la bibliothèque…"
     "pret" -> "Prêt à regarder"
     "erreur" -> "Erreur : ${t.erreur ?: "?"}"
+    "demande" -> "Demande en attente de validation par l'administrateur"
     else -> t.etat
 }
 
@@ -327,5 +332,7 @@ data class ResultatTmdb(val tmdb: Int = 0, val titre: String = "", val titreOrig
 data class ResultatsTmdb(val resultats: List<ResultatTmdb> = emptyList())
 @Serializable
 data class Identifie(val id: String = "")
+@Serializable
+data class DemandeInfo(val moi: Boolean = false, val noms: List<String> = emptyList())
 @Serializable
 data class BilanSuppression(val torrents: Int = 0, val fichiers: Int = 0, val dossiers: Int = 0, val erreurs: List<String> = emptyList())

@@ -44,6 +44,11 @@ class Bibliotheque(val s: Serveur) {
     suspend fun decouvrir(): Accueil = s.get("/api/decouvrir")
     suspend fun rechercheTmdb(q: String): List<Vignette> = s.get("/api/decouvrir/recherche", mapOf("q" to q))
     // téléchargements (administrateur) : C411 → qBittorrent
+    /** Profil non administrateur : demande (ou retire sa demande de) ce film. */
+    suspend fun demander(id: String, oui: Boolean) { s.texte(if (oui) "POST" else "DELETE", "/api/titres/$id/demander", corps = if (oui) "{}" else null) }
+    /** Administrateur : accepte (téléchargement lancé, ou dès sa sortie) ou refuse une demande. */
+    suspend fun deciderDemande(id: String, accepter: Boolean): String =
+        s.texte("POST", "/api/demandes/$id/" + (if (accepter) "accepter" else "refuser"), corps = "{}")
     /** Administrateur : supprime le film du NAS (torrent qBittorrent + fichiers + dossier). */
     suspend fun supprimerFilm(id: String): BilanSuppression = JSON.decodeFromString(s.texte("DELETE", "/api/admin/titres/$id"))
     /** Titres en attente de sortie (« Télécharger dès que disponible »). */

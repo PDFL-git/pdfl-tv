@@ -126,6 +126,8 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
                 ouvrir = { pile.aller(Ecran.Fiche(it)) },
                 annuler = if (App.serveur.profil?.admin == true) { id -> App.bib.annulerTelechargement(id) } else null,
                 tele = false,
+                decider = { id, oui -> if (App.serveur.profil?.admin == true) App.bib.deciderDemande(id, oui) else App.bib.demander(id, false) },
+                admin = App.serveur.profil?.admin == true,
                 modifier = Modifier.padding(top = 70.dp),
                 entete = { Text("Téléchargements", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White) },
             )

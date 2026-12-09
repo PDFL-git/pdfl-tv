@@ -274,8 +274,18 @@ fun EcranFiche(pile: Pile, id: String) {
                         val enCours = x.estFilm && x.position > 0 && !x.vu
                         when {
                             // pas sur le NAS (Découvrir) : rien à lire pour l'instant
+                            x.absent && x.telechargement?.actif == true && App.serveur.profil?.admin != true ->
+                                Bouton("Téléchargement en cours", Icons.Filled.Download, principal = true, modifier = Modifier.focusRequester(fLire)) { }
                             x.absent && x.telechargement?.actif == true -> Bouton("Annuler le téléchargement", Icons.Filled.Close, principal = true,
                                 modifier = Modifier.focusRequester(fLire)) { portee.launch { runCatching { App.bib.annulerTelechargement(id) }; rafraichir++ } }
+                            // profil non administrateur : il demande, un administrateur accepte
+                            x.absent && x.demandable -> {
+                                val moi = x.demande?.moi == true
+                                Bouton(if (moi) "Demande envoyée" else "Demander ce film", if (moi) Icons.Filled.Check else Icons.Filled.Add, principal = true, actif = moi,
+                                    modifier = Modifier.focusRequester(fLire)) {
+                                    portee.launch { runCatching { App.bib.demander(id, !moi) }.onFailure { messageTel = it.message ?: "erreur" }; rafraichir++ }
+                                }
+                            }
                             x.absent && x.telechargeable && dispo == null -> Bouton("Recherche sur C411…", Icons.Filled.Schedule, principal = true, modifier = Modifier.focusRequester(fLire)) { }
                             x.absent && x.telechargeable && dispo?.versions == 0 -> {
                                 val d = dispo!!
@@ -325,6 +335,13 @@ fun EcranFiche(pile: Pile, id: String) {
                         if (x.estFilm && !x.absent && App.serveur.profil?.admin == true) Bouton(null, Icons.Filled.Edit) { choix = "identifier" }
                         if (x.estFilm && !x.absent && App.serveur.profil?.admin == true) Bouton(null, Icons.Filled.Delete) { choix = "supprimer" }
                     }
+                }
+                // demande en attente : qui l'a demandé (administrateur) / où en est ma demande
+                val dm = x.demande
+                if (x.absent && dm != null && x.telechargement?.actif != true) item {
+                    Text(if (App.serveur.profil?.admin == true) "Demandé par " + dm.noms.joinToString(", ") + " : accepte-la dans Téléchargements, ou télécharge directement."
+                        else "Ta demande est envoyée : l'administrateur va la valider. Tu seras prévenu.",
+                        color = Color(0xFFC084FC), fontSize = 15.sp, modifier = Modifier.padding(start = 48.dp, top = 4.dp, bottom = 8.dp))
                 }
                 // téléchargement en cours : avancement en direct
                 val tl = x.telechargement

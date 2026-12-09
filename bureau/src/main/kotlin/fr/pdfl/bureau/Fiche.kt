@@ -176,6 +176,13 @@ fun EcranFiche(pile: Pile, id: String) {
                                 val enCours = x.estFilm && x.position > 0 && !x.vu
                                 when {
                                     // pas sur le NAS (Découvrir) : rien à lire pour l'instant
+                                    x.absent && x.telechargement?.actif == true && App.serveur.profil?.admin != true -> Bouton("Téléchargement en cours", Icons.Filled.Download, principal = true) { }
+                                    x.absent && x.demandable -> {
+                                        val moi = x.demande?.moi == true
+                                        Bouton(if (moi) "Demande envoyée" else "Demander ce film", if (moi) Icons.Filled.Check else Icons.Filled.Add, principal = true, actif = moi) {
+                                            portee.launch { runCatching { App.bib.demander(id, !moi) }.onFailure { messageTel = it.message ?: "erreur" }; rafraichir++ }
+                                        }
+                                    }
                                     x.absent && x.telechargement?.actif == true -> Bouton("Annuler le téléchargement", Icons.Filled.Close, principal = true) {
                                         portee.launch { runCatching { App.bib.annulerTelechargement(id) }; rafraichir++ }
                                     }
@@ -277,6 +284,11 @@ fun EcranFiche(pile: Pile, id: String) {
                                     }
                                 }
                             }
+                            val dm = x.demande
+                            if (x.absent && dm != null && x.telechargement?.actif != true) Text(
+                                if (App.serveur.profil?.admin == true) "Demandé par " + dm.noms.joinToString(", ") + " : accepte-la dans Téléchargements, ou télécharge directement."
+                                else "Ta demande est envoyée : l'administrateur va la valider. Tu seras prévenu.",
+                                color = Color(0xFFC084FC), fontSize = 15.sp, modifier = Modifier.padding(top = 12.dp))
                             // téléchargement : avancement en direct, ou liste des versions trouvées sur C411
                             val tl = x.telechargement
                             if (x.absent && tl != null) {

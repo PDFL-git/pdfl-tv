@@ -53,6 +53,9 @@ fun ListeTelechargements(
     tele: Boolean,
     modifier: Modifier = Modifier,
     entete: @Composable () -> Unit = {},
+    /** demandes de la famille : (id, true = accepter / false = refuser ou retirer sa demande) */
+    decider: (suspend (String, Boolean) -> Unit)? = null,
+    admin: Boolean = false,
 ) {
     var l by remember { mutableStateOf<List<LigneTelechargement>?>(null) }
     var erreur by remember { mutableStateOf("") }
@@ -71,11 +74,13 @@ fun ListeTelechargements(
         when {
             erreur.isNotEmpty() && x == null -> Tx("Impossible de lire les téléchargements : $erreur", 15, ROSE_T, modifier = Modifier.padding(top = 16.dp))
             x == null -> Tx("Chargement…", 16, Color(0xFFA1A1AA), modifier = Modifier.padding(top = 16.dp))
+            erreur.isNotEmpty() && x != null && x.any { it.etat == "demande" } -> Tx(erreur, 15, ROSE_T, modifier = Modifier.padding(top = 16.dp))
             x.isEmpty() -> Tx("Aucun téléchargement. Pour en lancer un : Découvrir → un film → Télécharger.", 16, Color(0xFFA1A1AA), modifier = Modifier.padding(top = 16.dp))
             else -> LazyColumn(Modifier.fillMaxSize().padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(x, key = { it.id }) { d ->
                     Ligne(d, image, Modifier.then(if (x.first().id == d.id) Modifier.focusRequester(premier) else Modifier), ouvrir,
-                        annuler?.let { a -> { portee.launch { runCatching { a(d.id) }; tour++ } } })
+                        annuler?.let { a -> { portee.launch { runCatching { a(d.id) }; tour++ } } },
+                        decider?.let { dc -> { oui: Boolean -> portee.launch { runCatching { dc(d.id, oui) }.onFailure { erreur = it.message ?: "erreur" }; tour++ } } }, admin)
                 }
             }
         }
@@ -84,7 +89,8 @@ fun ListeTelechargements(
 }
 
 @Composable
-private fun Ligne(d: LigneTelechargement, image: @Composable (String?, Modifier) -> Unit, modifier: Modifier, ouvrir: (String) -> Unit, annuler: (() -> Unit)?) {
+private fun Ligne(d: LigneTelechargement, image: @Composable (String?, Modifier) -> Unit, modifier: Modifier, ouvrir: (String) -> Unit, annuler: (() -> Unit)?,
+                  decider: ((Boolean) -> Unit)? = null, admin: Boolean = false) {
     val src = remember { MutableInteractionSource() }
     val focus by src.collectIsFocusedAsState()
     val survol by src.collectIsHoveredAsState()
@@ -101,23 +107,33 @@ private fun Ligne(d: LigneTelechargement, image: @Composable (String?, Modifier)
             Column(Modifier.weight(1f)) {
                 Tx(d.titre, 20, gras = true)
                 Spacer(Modifier.height(4.dp))
-                Tx(texteTelechargement(t), 15, when (d.etat) { "erreur" -> ROSE_T; "pret" -> VERT_T; else -> Color(0xFFE4E4E7) })
+                Tx(texteTelechargement(t), 15, when (d.etat) { "erreur" -> ROSE_T; "pret" -> VERT_T; "demande" -> Color(0xFFC084FC); else -> Color(0xFFE4E4E7) })
                 if (t.actif) Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x33FFFFFF))) {
                     Box(Modifier.fillMaxWidth(d.progression.coerceIn(0f, 1f)).fillMaxHeight().background(ROSE_T))
                 }
                 Spacer(Modifier.height(6.dp))
-                Tx(d.release + (if (d.taille > 0) " · ${tailleLisible(d.taille)}" else "") + (d.par?.nom?.let { " · lancé par $it" } ?: ""), 12, Color(0xFF71717A))
+                Tx(if (d.etat == "demande") d.release else d.release + (if (d.taille > 0) " · ${tailleLisible(d.taille)}" else "") + (d.par?.nom?.let { " · lancé par $it" } ?: ""), 12, Color(0xFF71717A))
             }
         }
-        if (annuler != null && t.actif) {
+        if (annuler != null && t.actif) { Spacer(Modifier.width(10.dp)); PetitBouton("Annuler") { annuler() } }
+        if (d.etat == "demande" && decider != null) {
             Spacer(Modifier.width(10.dp))
-            val s2 = remember { MutableInteractionSource() }
-            val f2 by s2.collectIsFocusedAsState()
-            val h2 by s2.collectIsHoveredAsState()
-            Box(Modifier.clip(RoundedCornerShape(8.dp)).background(if (f2 || h2) Color.White else Color(0x33FFFFFF))
-                .clickable(interactionSource = s2, indication = null) { annuler() }.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Tx("Annuler", 15, if (f2 || h2) Color.Black else Color.White, gras = true)
-            }
+            if (admin) {
+                PetitBouton("Accepter", fort = true) { decider(true) }
+                Spacer(Modifier.width(8.dp))
+                PetitBouton("Refuser") { decider(false) }
+            } else PetitBouton("Retirer ma demande") { decider(false) }
         }
+    }
+}
+
+@Composable
+private fun PetitBouton(texte: String, fort: Boolean = false, onClick: () -> Unit) {
+    val s2 = remember { MutableInteractionSource() }
+    val f2 by s2.collectIsFocusedAsState()
+    val h2 by s2.collectIsHoveredAsState()
+    Box(Modifier.clip(RoundedCornerShape(8.dp)).background(if (f2 || h2) Color.White else if (fort) Color(0xFF9333EA) else Color(0x33FFFFFF))
+        .clickable(interactionSource = s2, indication = null) { onClick() }.padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Tx(texte, 15, if (f2 || h2) Color.Black else Color.White, gras = true)
     }
 }
