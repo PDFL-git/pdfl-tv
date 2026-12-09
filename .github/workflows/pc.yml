@@ -43,6 +43,16 @@ jobs:
           if (-not (Test-Path bureau/ressources/common/yt-dlp.exe)) { throw "yt-dlp.exe absent" }
       - name: Fabriquer l'appli
         run: gradle --no-daemon -p bureau createDistributable
+      - name: Signatures des fichiers (diagnostic Contrôle intelligent des applications)
+        shell: pwsh
+        run: |
+          $d = (Resolve-Path bureau/build/compose/binaries/main/app/PDFL).Path
+          Get-Content "$d/app/PDFL.cfg"
+          Get-ChildItem $d -Recurse -Include *.exe,*.dll | ForEach-Object {
+            $s = Get-AuthenticodeSignature $_.FullName
+            "{0,-12} {1,-40} {2}" -f $s.Status, ($s.SignerCertificate.Subject -replace ',.*',''), $_.FullName.Substring($d.Length)
+          }
+          Get-ChildItem bureau/build -Recurse -Include *.jar | Where-Object { $_.Name -match 'jna|skiko' } | ForEach-Object { $_.Name }
       - name: Fabriquer l'installateur (Inno Setup)
         shell: pwsh
         run: |
