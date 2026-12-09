@@ -46,6 +46,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.launch
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -400,11 +405,20 @@ private fun Grille(titre: String, charger: suspend () -> List<Vignette>, ouvrir:
                     liste.forEachIndexed { i, e -> val c = initiale(e.titre); if (c !in m) m[c] = i to FocusRequester() }
                     m
                 }
+                val cases = remember(liste) { List(liste.size) { FocusRequester() } }
+                fun aller(j: Int) {
+                    portee.launch {
+                        // la vignette visée doit être affichée (dessinée) avant de pouvoir la sélectionner
+                        val vues = etat.layoutInfo.visibleItemsInfo
+                        if (vues.none { it.index == j }) etat.scrollToItem(j)
+                        repeat(5) { if (runCatching { cases[j].requestFocus() }.isSuccess) return@launch; delay(30) }
+                    }
+                }
                 Box(Modifier.weight(1f)) {
                     DefilementNetflix(0.1f) {
                         LazyVerticalGrid(
                             state = etat,
-                            columns = GridCells.Fixed(5),
+                            columns = GridCells.Fixed(COLONNES),
                             contentPadding = PaddingValues(horizontal = 48.dp, vertical = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                             verticalArrangement = Arrangement.spacedBy(22.dp),
@@ -412,6 +426,19 @@ private fun Grille(titre: String, charger: suspend () -> List<Vignette>, ouvrir:
                             itemsIndexed(liste, key = { _, e -> e.id }) { i, e ->
                                 var m: Modifier = if (i == 0) Modifier.focusRequester(premier) else Modifier
                                 debuts.values.firstOrNull { it.first == i }?.let { m = m.focusRequester(it.second) }
+                                m = m.focusRequester(cases[i]).onPreviewKeyEvent { k ->
+                                    if (k.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                                    when (k.key) {
+                                        // ↑ / ↓ : on va nous-mêmes à la vignette du dessus / du dessous
+                                        // (sinon, après un saut par l'alphabet, la sélection partait dans le menu ou en bas de la liste)
+                                        Key.DirectionUp -> { if (i >= COLONNES) aller(i - COLONNES); true }
+                                        Key.DirectionDown -> {
+                                            val dernier = liste.lastIndex
+                                            if (i / COLONNES < dernier / COLONNES) aller(minOf(i + COLONNES, dernier)); true
+                                        }
+                                        else -> false
+                                    }
+                                }
                                 Carte(e, modifier = m, largeur = 300, onClick = ouvrir)
                             }
                         }
@@ -436,6 +463,8 @@ private fun Grille(titre: String, charger: suspend () -> List<Vignette>, ouvrir:
         }
     }
 }
+
+private const val COLONNES = 5
 
 /** Initiale pour l'alphabet : 1re lettre sans accent (A…Z), « # » pour un chiffre ou autre chose. */
 private fun initiale(t: String): Char {
