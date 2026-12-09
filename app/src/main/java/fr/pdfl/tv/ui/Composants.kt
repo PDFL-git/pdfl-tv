@@ -58,11 +58,12 @@ import fr.pdfl.tv.data.Vignette
 /** Garde l'élément sélectionné à gauche / en haut (comme Netflix) au lieu de le laisser au bord. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun DefilementNetflix(fraction: Float = 0.08f, contenu: @Composable () -> Unit) {
+fun DefilementNetflix(fraction: Float = 0.08f, figer: () -> Boolean = { false }, contenu: @Composable () -> Unit) {
     val spec = remember(fraction) {
         object : BringIntoViewSpec {
+            // figer() : l'élément sélectionné est déjà entièrement visible → on ne bouge pas (fiche gardée en haut)
             override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
-                offset - containerSize * fraction
+                if (figer() && offset >= 0f && offset + size <= containerSize) 0f else offset - containerSize * fraction
         }
     }
     CompositionLocalProvider(LocalBringIntoViewSpec provides spec) { contenu() }

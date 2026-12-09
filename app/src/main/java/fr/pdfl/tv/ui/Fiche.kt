@@ -129,7 +129,11 @@ fun EcranFiche(pile: Pile, id: String) {
     }
     val liste = androidx.compose.foundation.lazy.rememberLazyListState()
     // boutons et pistes : la fiche reste tout en haut (titre, notes, bande-annonce derrière) ; plus bas (distribution…) elle défile
-    fun Modifier.enHaut() = this.onFocusChanged { f -> if (f.hasFocus) portee.launch { delay(60); liste.animateScrollToItem(0) } }
+    var enHautFige by remember { mutableStateOf(false) }
+    fun Modifier.enHaut() = this.onFocusChanged { f ->
+        enHautFige = f.hasFocus      // quitter les boutons / pistes (vers la distribution…) : la fiche peut de nouveau défiler
+        if (f.hasFocus && (liste.firstVisibleItemIndex != 0 || liste.firstVisibleItemScrollOffset != 0)) portee.launch { liste.animateScrollToItem(0) }
+    }
     // focus sur « Lecture » ; si le bouton n'est pas encore à l'écran (fiche longue), on descend jusqu'à lui d'abord
     LaunchedEffect(f?.id) {
         if (f == null) return@LaunchedEffect
@@ -175,7 +179,7 @@ fun EcranFiche(pile: Pile, id: String) {
         val sousPiste: Piste? = if (sous == -1) null else pistes.firstOrNull { it.Type == "Subtitle" && it.Index == sous } ?: Pistes.sousTitreSelon(pistes, audioPiste)
         val memoriser: (Int?, Int?) -> Unit = { a, st -> portee.launch { runCatching { App.bib.memoriserChoix(id, v?.id, a, st ?: -1) } } }
 
-        DefilementNetflix(0.05f) {
+        DefilementNetflix(0.05f, figer = { enHautFige }) {
             LazyColumn(Modifier.fillMaxSize(), state = liste, contentPadding = PaddingValues(top = 48.dp, bottom = 120.dp)) {
                 item {
                     Column(Modifier.padding(start = 48.dp).fillMaxWidth(0.5f)) {
