@@ -318,3 +318,10 @@ fun texteSortie(d: Disponibilite): String {
     }
     return base + if (d.refus.isNotEmpty()) " · versions écartées : " + d.refus.joinToString(", ") else ""
 }
+
+@Serializable
+data class ResultatTmdb(val tmdb: Int = 0, val titre: String = "", val titreOriginal: String = "", val annee: Int? = null, val affiche: String? = null, val resume: String = "")
+@Serializable
+data class ResultatsTmdb(val resultats: List<ResultatTmdb> = emptyList())
+@Serializable
+data class Identifie(val id: String = "")

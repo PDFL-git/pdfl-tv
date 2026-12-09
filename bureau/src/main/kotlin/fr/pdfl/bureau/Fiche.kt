@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Movie
@@ -107,6 +108,11 @@ fun EcranFiche(pile: Pile, id: String) {
     // téléchargement (administrateur) : suivi toutes les 3 s tant qu'il est en cours
     var releases by remember(id) { mutableStateOf<List<fr.pdfl.tv.data.Release>?>(null) }
     var voirReleases by remember(id) { mutableStateOf(false) }
+    var corriger by remember(id) { mutableStateOf(false) }        // administrateur : film mal reconnu
+    var qCorr by remember(id) { mutableStateOf("") }
+    var resCorr by remember(id) { mutableStateOf<List<fr.pdfl.tv.data.ResultatTmdb>?>(null) }
+    var attenteCorr by remember(id) { mutableStateOf(false) }
+    LaunchedEffect(qCorr, corriger) { if (corriger && qCorr.isNotBlank()) { kotlinx.coroutines.delay(500); resCorr = runCatching { App.bib.chercherFilmsTmdb(qCorr) }.getOrDefault(emptyList()) } }
     var messageTel by remember(id) { mutableStateOf("") }
     // titre absent : y a-t-il des versions sur C411 ? sinon date de sortie prévue et « Télécharger dès que disponible »
     var dispo by remember(id) { mutableStateOf<fr.pdfl.tv.data.Disponibilite?>(null) }
@@ -217,6 +223,36 @@ fun EcranFiche(pile: Pile, id: String) {
                                 Bouton(null, Icons.Filled.ThumbUp, actif = x.maNote == 1) { agir { App.bib.noter(id, if (x.maNote == 1) 0 else 1) } }
                                 Bouton(null, Icons.Filled.ThumbDown, actif = x.maNote == -1) { agir { App.bib.noter(id, if (x.maNote == -1) 0 else -1) } }
                                 if (!x.absent) Bouton(null, if (x.vu) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, actif = x.vu) { agir { App.bib.marquerVu(id, !x.vu) } }
+                                if (x.estFilm && !x.absent && App.serveur.profil?.admin == true) Bouton(null, Icons.Filled.Edit, actif = corriger) {
+                                    corriger = !corriger; if (corriger && qCorr.isBlank()) qCorr = x.titre
+                                }
+                            }
+                            if (corriger) Column(Modifier.padding(top = 14.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xEE181818)).padding(12.dp)) {
+                                Text("Ce n'est pas le bon film ? Cherche le bon et clique dessus.", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                Text("Fichier : " + (versions.firstOrNull()?.nom ?: ""), color = Couleurs.grisFonce, fontSize = 12.sp, maxLines = 2, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
+                                if (attenteCorr) Text("Mise à jour du film…", color = Couleurs.gris, fontSize = 14.sp, modifier = Modifier.padding(8.dp))
+                                else {
+                                    Champ(qCorr, { qCorr = it }, "Titre à chercher sur TMDb", largeur = 520)
+                                    (resCorr ?: emptyList()).take(12).forEach { r ->
+                                        Row(Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(5.dp)).main().clickable {
+                                            attenteCorr = true
+                                            portee.launch {
+                                                runCatching { App.bib.identifierEtAttendre(x.id, r.tmdb) }
+                                                    .onSuccess { n -> CacheAccueil.vider(); pile.retour(); pile.aller(Ecran.Fiche(n)) }
+                                                    .onFailure { attenteCorr = false; messageTel = it.message ?: "erreur" }
+                                            }
+                                        }.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Box(Modifier.width(40.dp).height(60.dp).clip(RoundedCornerShape(3.dp)).background(Couleurs.carte)) {
+                                                r.affiche?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                                            }
+                                            Column(Modifier.padding(start = 12.dp)) {
+                                                Text(r.titre + (r.annee?.let { " ($it)" } ?: ""), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                                if (r.titreOriginal.isNotEmpty() && r.titreOriginal != r.titre) Text(r.titreOriginal, color = Couleurs.gris, fontSize = 12.sp)
+                                                Text(r.resume, color = Couleurs.grisFonce, fontSize = 12.sp, maxLines = 1)
+                                            }
+                                        }
+                                    }
+                                }
                             }
                             // téléchargement : avancement en direct, ou liste des versions trouvées sur C411
                             val tl = x.telechargement

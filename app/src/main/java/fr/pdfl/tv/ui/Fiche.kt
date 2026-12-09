@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Movie
@@ -310,6 +311,8 @@ fun EcranFiche(pile: Pile, id: String) {
                         if (!x.absent) Bouton(null, if (x.vu) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, actif = x.vu) { agir { App.bib.marquerVu(id, !x.vu) } }
                         Bouton(null, Icons.Filled.ThumbUp, actif = x.maNote == 1) { agir { App.bib.noter(id, if (x.maNote == 1) 0 else 1) } }
                         Bouton(null, Icons.Filled.ThumbDown, actif = x.maNote == -1) { agir { App.bib.noter(id, if (x.maNote == -1) 0 else -1) } }
+                        // administrateur : film mal reconnu → choisir le bon sur TMDb
+                        if (x.estFilm && !x.absent && App.serveur.profil?.admin == true) Bouton(null, Icons.Filled.Edit) { choix = "identifier" }
                     }
                 }
                 // téléchargement en cours : avancement en direct
@@ -394,6 +397,13 @@ fun EcranFiche(pile: Pile, id: String) {
 
         // fenêtres de choix
         when (choix) {
+            "identifier" -> FenetreIdentifier(x.titre + (x.annee?.let { " " } ?: ""), versions.firstOrNull()?.nom ?: "", { choix = null }) { r ->
+                portee.launch {
+                    runCatching { App.bib.identifierEtAttendre(x.id, r.tmdb) }
+                        .onSuccess { n -> choix = null; CacheAccueil.vider(); pile.retour(); pile.aller(Ecran.Fiche(n)) }
+                        .onFailure { choix = null; messageTel = it.message ?: "erreur" }
+                }
+            }
             "releases" -> FenetreChoix("Choisir la version (C411)",
                 releases?.map { r -> r.guid to ((if (r.conseille) "★ " else "") + r.resume + " · " + tailleLisible(r.taille) + " · ${r.sources} sources" + (r.refus?.let { " — $it" } ?: "")) }
                     ?.ifEmpty { listOf("" to "Aucune release trouvée sur C411") } ?: listOf("" to "Recherche sur C411…"), releases?.firstOrNull()?.guid ?: "", { choix = null }) { c -> if (c.isNotEmpty()) telecharger(c) }
@@ -479,4 +489,49 @@ private fun CarteEpisode(ep: Episode, onClick: () -> Unit) {
         }
         if (focus) Text(ep.resume, color = Couleurs.gris, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 18.sp)
     }
+}
+
+
+/** Administrateur : chercher le bon film sur TMDb pour un film mal reconnu. */
+@Composable
+private fun FenetreIdentifier(depart: String, fichier: String, fermer: () -> Unit, choisir: (fr.pdfl.tv.data.ResultatTmdb) -> Unit) {
+    var q by remember { mutableStateOf(depart.trim()) }
+    var res by remember { mutableStateOf<List<fr.pdfl.tv.data.ResultatTmdb>?>(null) }
+    var attente by remember { mutableStateOf(false) }
+    val champ = remember { FocusRequester() }
+    LaunchedEffect(q) { delay(500); if (q.isNotBlank()) res = runCatching { App.bib.chercherFilmsTmdb(q) }.getOrDefault(emptyList()) }
+    Dialog(onDismissRequest = { if (!attente) fermer() }) {
+        Column(Modifier.width(760.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF1F1F1F)).padding(20.dp)) {
+            Text("Ce n'est pas le bon film ?", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text("Fichier : $fichier", color = Couleurs.grisFonce, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+            if (attente) {
+                Text("Mise à jour du film…", color = Color.White, fontSize = 18.sp, modifier = Modifier.padding(vertical = 40.dp))
+                return@Column
+            }
+            ChampTexte(q, { q = it }, largeur = 720, modifier = Modifier.focusRequester(champ))
+            LazyColumn(Modifier.height(380.dp).padding(top = 10.dp)) {
+                items(res ?: emptyList(), key = { it.tmdb }) { r ->
+                    val source = remember { MutableInteractionSource() }
+                    val focus by source.collectIsFocusedAsState()
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(RoundedCornerShape(6.dp))
+                            .background(if (focus) Color.White else Color.Transparent)
+                            .clickable(interactionSource = source, indication = null) { attente = true; choisir(r) }
+                            .padding(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.width(54.dp).height(80.dp).clip(RoundedCornerShape(4.dp)).background(Couleurs.carte)) {
+                            r.affiche?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                        }
+                        Column(Modifier.padding(start = 14.dp)) {
+                            Text(r.titre + (r.annee?.let { " ($it)" } ?: ""), color = if (focus) Color.Black else Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            if (r.titreOriginal.isNotEmpty() && r.titreOriginal != r.titre) Text(r.titreOriginal, color = if (focus) Color.DarkGray else Couleurs.gris, fontSize = 13.sp)
+                            Text(r.resume, color = if (focus) Color.DarkGray else Couleurs.grisFonce, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    LaunchedEffect(Unit) { delay(150); runCatching { champ.requestFocus() } }
 }

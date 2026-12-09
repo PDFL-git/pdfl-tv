@@ -45,6 +45,21 @@ class Bibliotheque(val s: Serveur) {
     suspend fun rechercheTmdb(q: String): List<Vignette> = s.get("/api/decouvrir/recherche", mapOf("q" to q))
     // téléchargements (administrateur) : C411 → qBittorrent
     suspend fun releases(id: String): ListeReleases = s.get("/api/titres/$id/releases")
+    /** Administrateur : films TMDb pour corriger un film mal reconnu. */
+    suspend fun chercherFilmsTmdb(q: String): List<ResultatTmdb> =
+        s.get<ResultatsTmdb>("/api/admin/tmdb/films", mapOf("q" to q)).resultats
+    /** Administrateur : ce film (toutes ses versions) est en fait le film TMDb [tmdb]. Renvoie le nouvel identifiant. */
+    suspend fun identifier(id: String, tmdb: Int): String =
+        s.post<Identifie>("/api/admin/identifier", buildJsonObject { put("titre", id); put("tmdb", tmdb) }.toString()).id
+    /** Identifie puis attend que la nouvelle analyse ait rangé le film (60 s max). */
+    suspend fun identifierEtAttendre(id: String, tmdb: Int): String {
+        val n = identifier(id, tmdb)
+        repeat(40) {
+            kotlinx.coroutines.delay(1500)
+            if (runCatching { !fiche(n).absent }.getOrDefault(false)) return n
+        }
+        return n
+    }
     suspend fun telecharger(id: String, guid: String? = null): Telechargement =
         s.post("/api/titres/$id/telecharger", buildJsonObject { if (guid != null) put("guid", guid) }.toString())
     suspend fun annulerTelechargement(id: String) { s.texte("DELETE", "/api/titres/$id/telecharger") }
