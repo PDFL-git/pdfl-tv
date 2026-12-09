@@ -186,7 +186,7 @@ private fun Menu(actuel: Onglet, ouvert: Boolean, ouvrirMenu: (Boolean) -> Unit,
         Modifier.fillMaxHeight().width(largeur)
             .background(if (ouvert) Brush.horizontalGradient(listOf(Color(0xF2000000), Color(0xCC000000), Color.Transparent)) else Brush.horizontalGradient(listOf(Color(0xCC000000), Color.Transparent)))
             .onFocusChanged { ouvrirMenu(it.hasFocus) }
-            .focusProperties { enter = { cibles[actuel] ?: FocusRequester.Default } }
+            .focusProperties { canFocus = GardeMenu.pret.value; enter = { if (GardeMenu.pret.value) cibles[actuel] ?: FocusRequester.Default else FocusRequester.Cancel } }
             .focusGroup(),
     ) {
         Column(Modifier.fillMaxHeight().padding(vertical = 28.dp), verticalArrangement = Arrangement.Center) {
@@ -214,6 +214,7 @@ private fun ElementMenu(icone: ImageVector?, texte: String, actif: Boolean, ouve
         modifier.padding(vertical = 4.dp, horizontal = 10.dp)
             .clip(RoundedCornerShape(6.dp))
             .background(when { focus -> Color.White; actif -> Couleurs.violet.copy(alpha = 0.22f); else -> Color.Transparent })
+            .focusProperties { canFocus = GardeMenu.pret.value }
             .clickable(interactionSource = source, indication = null) { onClick() }
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,

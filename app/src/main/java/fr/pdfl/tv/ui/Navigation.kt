@@ -79,8 +79,12 @@ fun AppPdfl() {
         ).also { p -> retour?.drop(1)?.forEach { p.aller(it) } }
     }
     BackHandler(enabled = pile.ecrans.size > 1) { pile.retour() }
+    // à chaque changement d'écran, le menu de gauche ne peut pas prendre le focus pendant un instant
+    // (sinon Android le lui donne pendant le chargement et il s'ouvre puis se referme)
+    androidx.compose.runtime.LaunchedEffect(pile.actuel) { GardeMenu.pret.value = false; kotlinx.coroutines.delay(1200); GardeMenu.pret.value = true }
     Box(Modifier.fillMaxSize().background(Couleurs.fond)) {
-        when (val e = pile.actuel) {
+        val actuel = pile.actuel
+        androidx.compose.runtime.key(actuel) { when (val e = actuel) {
             Ecran.Adresse -> EcranAdresse(pile)
             Ecran.Autoriser -> EcranAutoriser(pile)
             Ecran.Profils -> EcranProfils(pile)
@@ -90,7 +94,10 @@ fun AppPdfl() {
             Ecran.Famille -> EcranFamille(pile)
             Ecran.Tableau -> EcranTableau(pile)
             is Ecran.Avatar -> EcranAvatar(pile, e.profil)
-        }
+        } }
         FenetreMiseAJour()
     }
 }
+
+/** le menu de gauche n'accepte le focus que lorsque l'écran est installé */
+object GardeMenu { val pret = androidx.compose.runtime.mutableStateOf(true) }
