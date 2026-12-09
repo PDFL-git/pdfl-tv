@@ -375,6 +375,8 @@ class LecteurActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        // l'écran d'avant a déjà relu les écrans mémorisés s'il a été recréé : on les efface
+        if (isFinishing) runCatching { App.serveur.ecrireRetour("") }
         horloge.removeCallbacks(tic)
         if (::lecteur.isInitialized) {
             suivi?.cancel()

@@ -83,6 +83,10 @@ class Serveur(private val prefs: Stockage, val nomAppareil: String) {
 
     var profil: Profil? = null
 
+    /** Écrans à retrouver après un film (appli TV recréée par Android pendant la lecture). */
+    fun lireRetour(): String = prefs.lire("retour") ?: ""
+    fun ecrireRetour(v: String) = prefs.ecrire("retour", v)
+
     fun url(chemin: String, params: Map<String, Any?> = emptyMap()): HttpUrl {
         val b = (adresseActive + chemin).toHttpUrl().newBuilder()
         params.forEach { (k, v) -> if (v != null) b.addQueryParameter(k, v.toString()) }

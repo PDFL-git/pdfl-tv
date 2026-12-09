@@ -27,23 +27,55 @@ enum class Onglet { RECHERCHE, ACCUEIL, SERIES, FILMS, MA_LISTE }
 
 class Pile(depart: Ecran) {
     val ecrans = mutableStateListOf(depart)
+    init { courante = this }
     val actuel get() = ecrans.last()
     fun aller(e: Ecran) { ecrans.add(e) }
     fun remplacerTout(e: Ecran) { ecrans.clear(); ecrans.add(e) }
     fun retour(): Boolean { if (ecrans.size <= 1) return false; ecrans.removeAt(ecrans.size - 1); return true }
 }
 
+/** Pile affichée (pour retrouver l'écran après un film, si Android a recréé l'appli entre-temps). */
+var courante: Pile? = null
+
+/**
+ * Au lancement d'un film : écrans en cours (accueil / onglet, fiches) gardés dans les préférences.
+ * Si Android recrée l'appli pendant le film (passage de la télé en HDR / Dolby Vision, mémoire), on y revient
+ * au lieu de « Qui regarde ? ». Effacé à la fin du lecteur.
+ */
+fun memoriserEcrans() {
+    val p = courante ?: return
+    val l = p.ecrans.mapNotNull { e -> when (e) { is Ecran.Principal -> "P:${MemoireOnglet.onglet.value.name}"; is Ecran.Fiche -> "F:${e.id}"; else -> null } }
+    App.serveur.ecrireRetour(if (l.isEmpty()) "" else "${System.currentTimeMillis()}|" + l.joinToString(";"))
+}
+
+private fun ecransRetour(): List<Ecran>? {
+    val r = App.serveur.lireRetour().takeIf { it.isNotEmpty() } ?: return null
+    App.serveur.ecrireRetour("")
+    val (t, l) = r.split("|", limit = 2).let { (it.getOrNull(0)?.toLongOrNull() ?: 0L) to (it.getOrNull(1) ?: "") }
+    if (System.currentTimeMillis() - t > 12 * 3600_000L || App.serveur.jetonProfil.isEmpty()) return null
+    val e = l.split(";").mapNotNull { x ->
+        when {
+            x.startsWith("P:") -> runCatching { Onglet.valueOf(x.removePrefix("P:")) }.getOrNull()?.let { MemoireOnglet.onglet.value = it; Ecran.Principal(it) }
+            x.startsWith("F:") -> Ecran.Fiche(x.removePrefix("F:"))
+            else -> null
+        }
+    }
+    return e.takeIf { it.isNotEmpty() && it.first() is Ecran.Principal }
+}
+
 @Composable
 fun AppPdfl() {
     val s = App.serveur
     val pile = remember {
+        val retour = if (s.adresse.isNotEmpty() && s.jetonAppareil.isNotEmpty()) ecransRetour() else null
         Pile(
             when {
+                retour != null -> retour.first()
                 s.adresse.isEmpty() -> Ecran.Adresse
                 s.jetonAppareil.isEmpty() -> Ecran.Autoriser
                 else -> Ecran.Profils   // comme Netflix : « Qui regarde ? » à chaque ouverture
             }
-        )
+        ).also { p -> retour?.drop(1)?.forEach { p.aller(it) } }
     }
     BackHandler(enabled = pile.ecrans.size > 1) { pile.retour() }
     Box(Modifier.fillMaxSize().background(Couleurs.fond)) {

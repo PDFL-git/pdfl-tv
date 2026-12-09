@@ -79,6 +79,7 @@ import kotlinx.coroutines.launch
 
 /** Lance le lecteur. ids = films ou épisodes à enchaîner ; debut en secondes. */
 fun lancer(ctx: Context, ids: List<String>, version: String? = null, audio: Int? = null, sous: Int? = null, debut: Long = 0L) {
+    memoriserEcrans()
     ctx.startActivity(Intent(ctx, LecteurActivity::class.java).apply {
         putStringArrayListExtra("ids", ArrayList(ids))
         if (version != null) putExtra("version", version)
