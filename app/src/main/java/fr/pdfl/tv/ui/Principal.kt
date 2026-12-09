@@ -90,12 +90,20 @@ object CacheAccueil {
 /** Onglet en cours, gardé quand on ouvre une fiche (retour au même endroit). */
 object MemoireOnglet { val onglet = mutableStateOf(Onglet.ACCUEIL) }
 
+/** Films / Séries / Ma liste : liste et vignette sélectionnée, pour revenir au même film en quittant sa fiche. */
+object MemoireGrille {
+    val listes = mutableMapOf<String, List<Vignette>>()
+    val choisis = mutableMapOf<String, String>()
+    /** changement d'écran par le menu ou Retour : on repartira de la 1re vignette */
+    fun vider() { choisis.clear() }
+}
+
 @Composable
 fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
     var onglet by MemoireOnglet.onglet
     var menuOuvert by remember { mutableStateOf(false) }
     // Retour depuis Films, Séries, Ma liste, Recherche : on revient à l'accueil ; seul l'accueil quitte l'appli
-    androidx.activity.compose.BackHandler(enabled = onglet != Onglet.ACCUEIL) { onglet = Onglet.ACCUEIL }
+    androidx.activity.compose.BackHandler(enabled = onglet != Onglet.ACCUEIL) { MemoireGrille.vider(); onglet = Onglet.ACCUEIL }
     // un épisode ouvre la fiche de sa série
     val ouvrir: (Vignette) -> Unit = { e -> pile.aller(Ecran.Fiche(if (e.estEpisode && e.serie != null) e.serie else e.id)) }
     // profil plus valable (appareil retiré, session effacée) → « Qui regarde ? »
@@ -110,13 +118,13 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
                 Onglet.ACCUEIL -> Accueil(ouvrir)
                 Onglet.FILMS -> Grille("Films", { App.bib.films() }, ouvrir, alphabet = true)
                 Onglet.SERIES -> Grille("Séries", { App.bib.series() }, ouvrir, alphabet = true)
-                Onglet.MA_LISTE -> Grille("Ma liste", { App.bib.maListe() }, ouvrir, vide = { onglet = Onglet.FILMS })
+                Onglet.MA_LISTE -> Grille("Ma liste", { App.bib.maListe() }, ouvrir, vide = { MemoireGrille.vider(); onglet = Onglet.FILMS })
                 Onglet.RECHERCHE -> Recherche(ouvrir)
             }
         }
         // menu ouvert : l'écran s'assombrit derrière (comme Netflix)
         if (menuOuvert) Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xF5000000), 0.3f to Color(0xE6000000), 0.75f to Color(0x80000000))))
-        Menu(onglet, menuOuvert, { menuOuvert = it }, { onglet = it }, { CacheAccueil.vider(); MemoireOnglet.onglet.value = Onglet.ACCUEIL; App.serveur.jetonProfil = ""; pile.remplacerTout(Ecran.Profils) }, { pile.aller(Ecran.Famille) }, { pile.aller(Ecran.Avatar(it)) })
+        Menu(onglet, menuOuvert, { menuOuvert = it }, { MemoireGrille.vider(); onglet = it }, { CacheAccueil.vider(); MemoireOnglet.onglet.value = Onglet.ACCUEIL; App.serveur.jetonProfil = ""; pile.remplacerTout(Ecran.Profils) }, { pile.aller(Ecran.Famille) }, { pile.aller(Ecran.Avatar(it)) })
     }
 }
 
@@ -128,7 +136,7 @@ fun AvecMenu(pile: Pile, contenu: @Composable () -> Unit) {
         Box(Modifier.fillMaxSize().padding(start = 72.dp)) { contenu() }
         if (menuOuvert) Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xF5000000), 0.3f to Color(0xE6000000), 0.75f to Color(0x80000000))))
         Menu(MemoireOnglet.onglet.value, menuOuvert, { menuOuvert = it },
-            { MemoireOnglet.onglet.value = it; pile.remplacerTout(Ecran.Principal(it)) },
+            { MemoireGrille.vider(); MemoireOnglet.onglet.value = it; pile.remplacerTout(Ecran.Principal(it)) },
             { CacheAccueil.vider(); MemoireOnglet.onglet.value = Onglet.ACCUEIL; App.serveur.jetonProfil = ""; pile.remplacerTout(Ecran.Profils) },
             { pile.aller(Ecran.Famille) }, { pile.aller(Ecran.Avatar(it)) })
     }
@@ -376,13 +384,16 @@ private fun IconeNote(tomate: Boolean, bon: Boolean, modifier: Modifier) {
 // ---------------- grilles : Films, Séries, Ma liste ----------------
 @Composable
 private fun Grille(titre: String, charger: suspend () -> List<Vignette>, ouvrir: (Vignette) -> Unit, vide: (() -> Unit)? = null, alphabet: Boolean = false) {
-    var l by remember(titre) { mutableStateOf<List<Vignette>?>(null) }
-    LaunchedEffect(titre) { l = runCatching { charger() }.getOrDefault(emptyList()) }
+    // liste gardée : en revenant d'une fiche, elle s'affiche tout de suite (puis est rafraîchie)
+    var l by remember(titre) { mutableStateOf(MemoireGrille.listes[titre]) }
+    LaunchedEffect(titre) { runCatching { charger() }.onSuccess { l = it; MemoireGrille.listes[titre] = it }.onFailure { if (l == null) l = emptyList() } }
     val premier = remember(titre) { FocusRequester() }
-    val etat = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    // film sélectionné avant d'ouvrir sa fiche : on y revient
+    val choisi = remember(titre) { MemoireGrille.choisis[titre] }
+    val depart = remember(titre) { MemoireGrille.listes[titre]?.indexOfFirst { it.id == choisi }?.takeIf { it >= 0 } ?: 0 }
+    val etat = androidx.compose.foundation.lazy.grid.rememberLazyGridState(maxOf(0, depart - depart % COLONNES - COLONNES))
     val portee = rememberCoroutineScope()
-    // en arrivant sur l'écran (depuis le menu) : sélection sur la 1re vignette → le menu se referme
-    LaunchedEffect(l) { if (!l.isNullOrEmpty()) { delay(200); runCatching { premier.requestFocus() } } }
+    var place by remember(titre) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(top = 28.dp)) {
         Text(titre, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 48.dp, bottom = 8.dp))
         val liste = l
@@ -414,6 +425,14 @@ private fun Grille(titre: String, charger: suspend () -> List<Vignette>, ouvrir:
                         repeat(5) { if (runCatching { cases[j].requestFocus() }.isSuccess) return@launch; delay(30) }
                     }
                 }
+                // en arrivant : 1re vignette (depuis le menu, le menu se referme) ou le film dont on quitte la fiche
+                LaunchedEffect(liste) {
+                    if (place) return@LaunchedEffect
+                    place = true
+                    delay(150)
+                    val i = liste.indexOfFirst { it.id == choisi }
+                    if (i > 0) aller(i) else runCatching { premier.requestFocus() }
+                }
                 Box(Modifier.weight(1f)) {
                     DefilementNetflix(0.1f) {
                         LazyVerticalGrid(
@@ -439,7 +458,7 @@ private fun Grille(titre: String, charger: suspend () -> List<Vignette>, ouvrir:
                                         else -> false
                                     }
                                 }
-                                Carte(e, modifier = m, largeur = 300, onClick = ouvrir)
+                                Carte(e, modifier = m, largeur = 300, auFocus = { MemoireGrille.choisis[titre] = it.id }, onClick = ouvrir)
                             }
                         }
                     }
