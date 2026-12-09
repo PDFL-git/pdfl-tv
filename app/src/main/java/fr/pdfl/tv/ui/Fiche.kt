@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -54,6 +55,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -95,6 +98,7 @@ private fun reprise(position: Int) = (position - 5L).coerceAtLeast(0L)
 private fun nomSaga(n: String) = n.replace(Regex("\\s*[-–—:]\\s*saga\\b.*$", RegexOption.IGNORE_CASE), "")
 
 @Composable
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 fun EcranFiche(pile: Pile, id: String) {
     val ctx = LocalContext.current
     val portee = rememberCoroutineScope()
@@ -129,6 +133,10 @@ fun EcranFiche(pile: Pile, id: String) {
         episodes = runCatching { App.bib.episodes(id, n) }.getOrDefault(emptyList())
     }
     val liste = androidx.compose.foundation.lazy.rememberLazyListState()
+    // en arrivant sur une rangée par ↑ / ↓ : toujours son 1er élément (Lecture, 1re piste, 1re personne…)
+    val fPiste = remember { FocusRequester() }
+    val fActeur = remember { FocusRequester() }
+    val etatActeurs = androidx.compose.foundation.lazy.rememberLazyListState()
     // boutons et pistes : la fiche reste tout en haut (titre, notes, bande-annonce derrière) ; plus bas (distribution…) elle défile
     var enHautFige by remember { mutableStateOf(false) }
     fun Modifier.enHaut() = this.onFocusChanged { f ->
@@ -209,6 +217,7 @@ fun EcranFiche(pile: Pile, id: String) {
                 item {
                     // boutons
                     Row(Modifier.padding(start = 48.dp, top = 22.dp, bottom = 10.dp).enHaut()
+                        .focusProperties { enter = { fLire } }.focusGroup()
                         // ↑ depuis les boutons : rien n'est sélectionnable au-dessus, on remonte la fiche tout en haut
                         .onPreviewKeyEvent { k ->
                             if (k.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && k.key == androidx.compose.ui.input.key.Key.DirectionUp)
@@ -248,9 +257,10 @@ fun EcranFiche(pile: Pile, id: String) {
                     }
                 }
                 if (x.estFilm && v != null) item {
-                    Row(Modifier.padding(start = 48.dp, top = 6.dp, bottom = 16.dp).enHaut(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (versions.size > 1) Choix("Version", v.badges.joinToString(" · ") { it.t }.ifEmpty { v.nom }) { choix = "version" }
-                        Choix("Audio", audioPiste?.let { Pistes.nomAudio(it) } ?: "—") { choix = "audio" }
+                    Row(Modifier.padding(start = 48.dp, top = 6.dp, bottom = 16.dp).enHaut()
+                        .focusProperties { enter = { fPiste } }.focusGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (versions.size > 1) Choix("Version", v.badges.joinToString(" · ") { it.t }.ifEmpty { v.nom }, Modifier.focusRequester(fPiste)) { choix = "version" }
+                        Choix("Audio", audioPiste?.let { Pistes.nomAudio(it) } ?: "—", if (versions.size > 1) Modifier else Modifier.focusRequester(fPiste)) { choix = "audio" }
                         Choix("Sous-titres", sousPiste?.let { Pistes.nomSousTitre(it) } ?: "Aucun") { choix = "sous" }
                     }
                 }
@@ -273,12 +283,13 @@ fun EcranFiche(pile: Pile, id: String) {
                 if (x.casting.isNotEmpty()) item {
                     Column(Modifier.padding(bottom = 18.dp)) {
                         Text("Distribution", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 48.dp, bottom = 10.dp))
-                        LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                            items(x.casting.take(20)) { p ->
+                        LazyRow(state = etatActeurs, contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(18.dp),
+                            modifier = Modifier.focusProperties { enter = { if (etatActeurs.firstVisibleItemIndex == 0) fActeur else FocusRequester.Default } }) {
+                            itemsIndexed(x.casting.take(20)) { i, p ->
                                 // sélectionnable à la télécommande (cercle blanc autour de la photo)
                                 val src = remember { MutableInteractionSource() }
                                 val sel by src.collectIsFocusedAsState()
-                                Column(Modifier.width(110.dp).focusable(interactionSource = src), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Column(Modifier.width(110.dp).then(if (i == 0) Modifier.focusRequester(fActeur) else Modifier).focusable(interactionSource = src), horizontalAlignment = Alignment.CenterHorizontally) {
                                     Box(Modifier.size(96.dp).scale(if (sel) 1.08f else 1f).border(3.dp, if (sel) Color.White else Color.Transparent, RoundedCornerShape(50))
                                         .padding(3.dp).clip(RoundedCornerShape(50)).background(Couleurs.carte), contentAlignment = Alignment.Center) {
                                         if (p.photo != null) AsyncImage(p.photo, p.nom, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -324,11 +335,11 @@ fun EcranFiche(pile: Pile, id: String) {
 }
 
 @Composable
-private fun Choix(titre: String, valeur: String, onClick: () -> Unit) {
+private fun Choix(titre: String, valeur: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val focus by source.collectIsFocusedAsState()
     Column(
-        Modifier.scale(if (focus) 1.04f else 1f).clip(RoundedCornerShape(6.dp))
+        modifier.scale(if (focus) 1.04f else 1f).clip(RoundedCornerShape(6.dp))
             .background(if (focus) Color.White else Color(0x40808080))
             .clickable(interactionSource = source, indication = null) { onClick() }
             .padding(horizontal = 16.dp, vertical = 8.dp),
