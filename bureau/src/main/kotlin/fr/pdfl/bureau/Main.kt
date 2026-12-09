@@ -67,7 +67,16 @@ object App {
         System.getProperty("compose.application.resources.dir")?.let { File(it) } ?: File("ressources/common")
     }
     /** Numéro de version (1.0.N → N) ; 0 hors installation. */
-    val version: Int by lazy { System.getProperty("jpackage.app-version")?.substringAfterLast('.')?.toIntOrNull() ?: 0 }
+    /** Numéro de version : d'abord version.ini (écrit par l'installateur), sinon la ligne de commande du raccourci. */
+    val versionTexte: String? by lazy {
+        val ini = runCatching {
+            val res = System.getProperty("compose.application.resources.dir") ?: return@runCatching null
+            java.io.File(res).absoluteFile.parentFile?.parentFile?.resolve("version.ini")?.takeIf { it.exists() }?.readLines()
+                ?.firstNotNullOfOrNull { Regex("""^\s*version\s*=\s*(\S+)""").find(it)?.groupValues?.get(1) }
+        }.getOrNull()
+        ini ?: System.getProperty("jpackage.app-version")
+    }
+    val version: Int by lazy { versionTexte?.substringAfterLast('.')?.toIntOrNull() ?: 0 }
 }
 
 /** Journal de l'appli : %LOCALAPPDATA%\PDFL\journal-pdfl.txt (pour comprendre un plantage). */
@@ -83,7 +92,7 @@ object Journal {
 
 fun main() {
     System.setProperty("jna.encoding", "UTF-8")
-    Journal.ecrire("démarrage PDFL ${System.getProperty("jpackage.app-version") ?: "dev"}, Java ${System.getProperty("java.version")}, ${System.getProperty("os.name")}, lancé par ${ProcessHandle.current().info().command().map { java.io.File(it).name }.orElse("?")}")
+    Journal.ecrire("démarrage PDFL ${App.versionTexte ?: "dev"}, Java ${System.getProperty("java.version")}, ${System.getProperty("os.name")}, lancé par ${ProcessHandle.current().info().command().map { java.io.File(it).name }.orElse("?")}")
     Thread.setDefaultUncaughtExceptionHandler { t, e -> Journal.erreur("plantage (${t.name})", e) }
     try { lancerFenetre() } catch (e: Throwable) {
         Journal.erreur("plantage au démarrage", e)

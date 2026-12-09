@@ -49,6 +49,11 @@ Type: filesandordirs; Name: "{app}\runtime"
 Source: "icone.ico"; DestDir: "{app}"; DestName: "PDFL.ico"; Flags: ignoreversion
 Source: "{#Source}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+[INI]
+; numéro de version gardé à côté de l'appli : un raccourci épinglé à la barre des tâches garde, lui, l'ancien numéro
+; dans sa ligne de commande (avant : « nouvelle version » proposée à chaque lancement par ce raccourci)
+Filename: "{app}\version.ini"; Section: "PDFL"; Key: "version"; String: "{#JVersion}"
+
 [Icons]
 Name: "{userprograms}\PDFL"; Filename: "{#Lanceur}"; Parameters: "{#Options}"; WorkingDir: "{app}"; IconFilename: "{app}\PDFL.ico"
 Name: "{userdesktop}\PDFL"; Filename: "{#Lanceur}"; Parameters: "{#Options}"; WorkingDir: "{app}"; IconFilename: "{app}\PDFL.ico"
