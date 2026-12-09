@@ -91,7 +91,8 @@ data class Vignette(
 }
 
 @Serializable
-data class Rangee(val titre: String = "", val elements: List<Vignette> = emptyList())
+/** suite : rangée sans fin (« sorties ») — la suite se demande à /api/decouvrir/suite. */
+data class Rangee(val titre: String = "", val elements: List<Vignette> = emptyList(), val suite: String? = null)
 
 @Serializable
 data class Accueil(val vedette: List<Vignette> = emptyList(), val rangees: List<Rangee> = emptyList())

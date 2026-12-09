@@ -31,6 +31,8 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -219,14 +221,32 @@ fun Rangee(
     focusPremier: FocusRequester? = null,
     /** id de la vignette à resélectionner (retour d'une fiche) */
     retour: String? = null,
+    /** rangée sans fin : renvoie les vignettes suivantes (à partir de l'indice donné) */
+    plus: (suspend (Int) -> List<Vignette>)? = null,
     onClick: (Vignette) -> Unit,
 ) {
     if (elements.isEmpty()) return
+    var ajout by remember(titre) { mutableStateOf(emptyList<Vignette>()) }
+    var fini by remember(titre) { mutableStateOf(false) }
+    val tous = remember(elements, ajout) { (elements + ajout).distinctBy { it.id } }
     val premier = focusPremier ?: remember { FocusRequester() }
     val iRetour = remember(retour) { if (retour == null) -1 else elements.indexOfFirst { it.id == retour } }
     val etat = androidx.compose.foundation.lazy.rememberLazyListState(maxOf(0, iRetour))
     val frRetour = remember { FocusRequester() }
     if (iRetour >= 0) androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(200); runCatching { frRetour.requestFocus() } }
+    // au bout de la rangée (8 vignettes avant la fin) : on demande la suite
+    if (plus != null) androidx.compose.runtime.LaunchedEffect(titre) {
+        androidx.compose.runtime.snapshotFlow { (etat.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) to etat.layoutInfo.totalItemsCount }
+            .collect { (dernier, total) ->
+                if (!fini && total > 0 && dernier >= total - 8) {
+                    val n = (elements + ajout).distinctBy { it.id }
+                    val l = runCatching { plus(n.size) }.getOrNull()
+                    if (l == null) return@collect
+                    val nouveaux = l.filter { v -> n.none { it.id == v.id } }
+                    if (nouveaux.isEmpty()) fini = true else ajout = ajout + nouveaux
+                }
+            }
+    }
     Column(Modifier.padding(bottom = 18.dp)) {
         Text(titre, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 48.dp, bottom = 10.dp))
         LazyRow(
@@ -238,7 +258,7 @@ fun Rangee(
             contentPadding = PaddingValues(horizontal = 48.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            itemsIndexed(elements, key = { _, e -> e.id }) { i, e ->
+            itemsIndexed(tous, key = { _, e -> e.id }) { i, e ->
                 Carte(e, modifier = (if (i == 0) Modifier.focusRequester(premier) else Modifier).then(if (i == iRetour) Modifier.focusRequester(frRetour) else Modifier),
                     largeur = largeur, auFocus = auFocus, onClick = onClick)
             }

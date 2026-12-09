@@ -295,9 +295,26 @@ fun Carte(e: Vignette, largeur: Int = 300, modifier: Modifier = Modifier, lire: 
 
 /** Rangée façon Netflix : titre + vignettes qui défilent avec les flèches (au survol) ou Maj + molette. */
 @Composable
-fun Rangee(titre: String, elements: List<Vignette>, largeur: Int = 300, lire: ((Vignette) -> Unit)? = null, onClick: (Vignette) -> Unit) {
+fun Rangee(titre: String, elements: List<Vignette>, largeur: Int = 300, lire: ((Vignette) -> Unit)? = null,
+           plus: (suspend (Int) -> List<Vignette>)? = null, onClick: (Vignette) -> Unit) {
     if (elements.isEmpty()) return
     val etat = rememberLazyListState()
+    var ajout by remember(titre) { mutableStateOf(emptyList<Vignette>()) }
+    var fini by remember(titre) { mutableStateOf(false) }
+    val tous = remember(elements, ajout) { (elements + ajout).distinctBy { it.id } }
+    // rangée sans fin : au bout (8 vignettes avant la fin), on demande la suite
+    if (plus != null) androidx.compose.runtime.LaunchedEffect(titre) {
+        androidx.compose.runtime.snapshotFlow { (etat.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) to etat.layoutInfo.totalItemsCount }
+            .collect { (dernier, total) ->
+                if (!fini && total > 0 && dernier >= total - 8) {
+                    val n = (elements + ajout).distinctBy { it.id }
+                    val l = runCatching { plus(n.size) }.getOrNull()
+                    if (l == null) return@collect
+                    val nouveaux = l.filter { v -> n.none { it.id == v.id } }
+                    if (nouveaux.isEmpty()) fini = true else ajout = ajout + nouveaux
+                }
+            }
+    }
     val portee = rememberCoroutineScope()
     val source = remember { MutableInteractionSource() }
     val survol by source.collectIsHoveredAsState()
@@ -306,7 +323,7 @@ fun Rangee(titre: String, elements: List<Vignette>, largeur: Int = 300, lire: ((
         Text(titre, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 56.dp, bottom = 8.dp))
         Box(Modifier.hoverable(source)) {
             LazyRow(state = etat, contentPadding = PaddingValues(horizontal = 56.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(elements, key = { it.id }) { e -> Carte(e, largeur, lire = lire, onClick = onClick) }
+                items(tous, key = { it.id }) { e -> Carte(e, largeur, lire = lire, onClick = onClick) }
             }
             if (survol && etat.canScrollBackward) Fleche(Icons.Filled.ChevronLeft, Modifier.align(Alignment.CenterStart)) {
                 portee.launch { etat.animateScrollBy(-pas) }

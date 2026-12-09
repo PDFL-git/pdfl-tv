@@ -42,6 +42,8 @@ class Bibliotheque(val s: Serveur) {
     suspend fun recherche(q: String): List<Vignette> = s.get("/api/recherche", mapOf("q" to q))
     /** Découvrir : tout le catalogue TMDb (rangées), même ce qui n'est pas sur le NAS. */
     suspend fun decouvrir(): Accueil = s.get("/api/decouvrir")
+    /** Suite d'une rangée sans fin de Découvrir (40 vignettes à partir de « depuis »). */
+    suspend fun suiteDecouvrir(rangee: String, depuis: Int): List<Vignette> = s.get("/api/decouvrir/suite", mapOf("rangee" to rangee, "depuis" to depuis.toString()))
     suspend fun rechercheTmdb(q: String): List<Vignette> = s.get("/api/decouvrir/recherche", mapOf("q" to q))
     // téléchargements (administrateur) : C411 → qBittorrent
     /** Profil non administrateur : demande (ou retire sa demande de) ce film. */
