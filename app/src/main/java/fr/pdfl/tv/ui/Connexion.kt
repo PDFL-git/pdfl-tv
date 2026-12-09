@@ -30,6 +30,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
@@ -214,9 +217,14 @@ fun EcranProfils(pile: Pile) {
         Spacer(Modifier.height(48.dp))
         val l = profils
         if (l == null) Text(if (erreur.isEmpty()) "Chargement…" else "Serveur injoignable : $erreur", color = Couleurs.gris)
-        else Row(horizontalArrangement = Arrangement.spacedBy(36.dp)) {
-            l.forEachIndexed { i, p ->
-                CarteProfil(p, if (i == 0) Modifier.focusRequester(premier) else Modifier) {
+        // rangée qui défile (beaucoup de profils : avant, ceux qui dépassaient à droite n'étaient pas atteignables), centrée s'il y a la place
+        else androidx.compose.foundation.lazy.LazyRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(if (l.size > 5) 28.dp else 36.dp, Alignment.CenterHorizontally),
+            contentPadding = PaddingValues(horizontal = 60.dp, vertical = 16.dp),
+        ) {
+            itemsIndexed(l, key = { _, p -> p.id }) { i, p ->
+                CarteProfil(p, if (i == 0) Modifier.focusRequester(premier) else Modifier, if (l.size > 5) 125 else 150) {
                     if (p.code) pile.aller(Ecran.Code(p))
                     else portee.launch {
                         runCatching { App.bib.ouvrirProfil(p.id, null) }
