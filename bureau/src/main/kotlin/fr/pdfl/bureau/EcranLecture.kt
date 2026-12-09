@@ -138,11 +138,15 @@ object FenetreLecture {
         // retour sur la vidéo après un clic ailleurs : le clavier revient aux commandes
         v.addWindowListener(object : java.awt.event.WindowAdapter() {
             override fun windowActivated(e: java.awt.event.WindowEvent?) {
-                javax.swing.SwingUtilities.invokeLater { calque?.toFront(); calque?.requestFocus(); focus.intValue++ }
+                javax.swing.SwingUtilities.invokeLater { devant(true); calque?.toFront(); calque?.requestFocus(); focus.intValue++ }
             }
+            override fun windowDeactivated(e: java.awt.event.WindowEvent?) = quitteLAppli()
+        })
+        c.addWindowListener(object : java.awt.event.WindowAdapter() {
+            override fun windowDeactivated(e: java.awt.event.WindowEvent?) = quitteLAppli()
         })
         c.addWindowFocusListener(object : java.awt.event.WindowAdapter() {
-            override fun windowGainedFocus(e: java.awt.event.WindowEvent?) { focus.intValue++ }
+            override fun windowGainedFocus(e: java.awt.event.WindowEvent?) { devant(true); focus.intValue++ }
         })
         video = v; calque = c
         principale?.addComponentListener(ecoute)
@@ -167,6 +171,25 @@ object FenetreLecture {
         v.bounds = r
         calque?.bounds = r
         v.validate()
+        devant(pleinEcran.value && (v.isActive || calque?.isActive == true || calque?.isFocused == true || !v.isShowing))
+    }
+
+    /**
+     * Plein écran : vidéo et commandes « toujours au premier plan », sinon Windows laisse la barre des tâches par-dessus
+     * (la fenêtre active est la fenêtre transparente des commandes, qu'il ne reconnaît pas comme plein écran).
+     * Retiré dès qu'on passe à une autre appli (Alt+Tab), remis au retour.
+     */
+    private fun devant(oui: Boolean) {
+        val v = video ?: return
+        val o = oui && pleinEcran.value
+        if (v.isAlwaysOnTop != o) v.isAlwaysOnTop = o
+        calque?.let { if (it.isAlwaysOnTop != o) it.isAlwaysOnTop = o; if (o) it.toFront() }
+    }
+
+    private fun quitteLAppli() = javax.swing.SwingUtilities.invokeLater {
+        val v = video ?: return@invokeLater
+        val actif = v.isActive || calque?.isActive == true || calque?.isFocused == true
+        if (!actif) devant(false)
     }
 
     fun fermer() {
