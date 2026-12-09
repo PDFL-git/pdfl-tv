@@ -4,6 +4,12 @@
 #ifndef Version
   #define Version "0.0"
 #endif
+#ifndef JVersion
+  #define JVersion "1.0.0"
+#endif
+; lancement par javaw.exe (signé) au lieu de PDFL.exe (non signé, bloqué par le Contrôle intelligent des applications)
+#define Lanceur "{app}\runtime\bin\javaw.exe"
+#define Options '-Djpackage.app-version=' + JVersion + ' -Dcompose.application.resources.dir=""{app}\app\resources"" -Dcompose.application.configure.swing.globals=true -Djna.encoding=UTF-8 -Dfile.encoding=UTF-8 -Dskiko.library.path=""{app}\app"" -cp ""{app}\app\*"" fr.pdfl.bureau.MainKt'
 #ifndef Source
   #define Source "build\compose\binaries\main\app\PDFL"
 #endif
@@ -23,7 +29,7 @@ PrivilegesRequired=lowest
 OutputDir=sortie
 OutputBaseFilename=pdfl-pc-setup
 SetupIconFile=icone.ico
-UninstallDisplayIcon={app}\PDFL.exe
+UninstallDisplayIcon={app}\PDFL.ico
 UninstallDisplayName=PDFL
 Compression=lzma2
 SolidCompression=yes
@@ -40,12 +46,13 @@ Type: filesandordirs; Name: "{app}\app"
 Type: filesandordirs; Name: "{app}\runtime"
 
 [Files]
+Source: "icone.ico"; DestDir: "{app}"; DestName: "PDFL.ico"; Flags: ignoreversion
 Source: "{#Source}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{userprograms}\PDFL"; Filename: "{app}\PDFL.exe"
-Name: "{userdesktop}\PDFL"; Filename: "{app}\PDFL.exe"
+Name: "{userprograms}\PDFL"; Filename: "{#Lanceur}"; Parameters: "{#Options}"; WorkingDir: "{app}"; IconFilename: "{app}\PDFL.ico"
+Name: "{userdesktop}\PDFL"; Filename: "{#Lanceur}"; Parameters: "{#Options}"; WorkingDir: "{app}"; IconFilename: "{app}\PDFL.ico"
 
 [Run]
 ; PDFL s'ouvre à la fin de l'installation (fenêtre normale ou installation silencieuse de la mise à jour)
-Filename: "{app}\PDFL.exe"; Flags: nowait
+Filename: "{#Lanceur}"; Parameters: "{#Options}"; WorkingDir: "{app}"; Flags: nowait

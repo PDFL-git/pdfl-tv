@@ -83,7 +83,7 @@ object Journal {
 
 fun main() {
     System.setProperty("jna.encoding", "UTF-8")
-    Journal.ecrire("démarrage PDFL ${System.getProperty("jpackage.app-version") ?: "dev"}, Java ${System.getProperty("java.version")}, ${System.getProperty("os.name")}")
+    Journal.ecrire("démarrage PDFL ${System.getProperty("jpackage.app-version") ?: "dev"}, Java ${System.getProperty("java.version")}, ${System.getProperty("os.name")}, lancé par ${ProcessHandle.current().info().command().map { java.io.File(it).name }.orElse("?")}")
     Thread.setDefaultUncaughtExceptionHandler { t, e -> Journal.erreur("plantage (${t.name})", e) }
     try { lancerFenetre() } catch (e: Throwable) {
         Journal.erreur("plantage au démarrage", e)

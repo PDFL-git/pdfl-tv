@@ -43,6 +43,14 @@ jobs:
           if (-not (Test-Path bureau/ressources/common/yt-dlp.exe)) { throw "yt-dlp.exe absent" }
       - name: Fabriquer l'appli
         run: gradle --no-daemon -p bureau createDistributable
+      - name: Lanceur signé (javaw.exe du même JDK Temurin, signé par la fondation Eclipse)
+        shell: pwsh
+        run: |
+          # PDFL.exe (lanceur fabriqué par jpackage) n'est pas signé : le Contrôle intelligent des applications de Windows 11
+          # le bloque. javaw.exe, lui, est signé : les raccourcis lancent l'appli par lui.
+          $d = (Resolve-Path bureau/build/compose/binaries/main/app/PDFL).Path
+          Copy-Item "$env:JAVA_HOME\bin\javaw.exe" "$d\runtime\bin\javaw.exe"
+          (Get-AuthenticodeSignature "$d\runtime\bin\javaw.exe").Status
       - name: Signatures des fichiers (diagnostic Contrôle intelligent des applications)
         shell: pwsh
         run: |
@@ -60,7 +68,7 @@ jobs:
           $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
           if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
           $source = (Resolve-Path bureau/build/compose/binaries/main/app/PDFL).Path
-          & $iscc "/DVersion=0.${{ github.run_number }}" "/DSource=$source" bureau/installateur.iss
+          & $iscc "/DVersion=0.${{ github.run_number }}" "/DJVersion=1.0.${{ github.run_number }}" "/DSource=$source" bureau/installateur.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup en échec" }
           Copy-Item bureau/sortie/pdfl-pc-setup.exe pdfl-pc-setup.exe
       - name: Publier
