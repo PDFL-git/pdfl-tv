@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
@@ -49,11 +50,20 @@ fun Cloche(pile: Pile, modifier: Modifier = Modifier) {
                 contentAlignment = Alignment.Center) { Text(if (n > 9) "9+" else "$n", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
         }
         DropdownMenu(ouvert, { ouvert = false }, modifier = Modifier.background(Color(0xF2141414)).width(420.dp)) {
-            Text("Notifications", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Notifications", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                if (n > 0) Text("Tout lu", color = Color(0xFFC084FC), fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.main().clickable { portee.launch { CentreNotifications.toutLu(App.bib) } })
+            }
             HorizontalDivider(color = Color(0x33FFFFFF))
             if (l.isEmpty()) Text("Rien pour l'instant.", color = Couleurs.grisFonce, fontSize = 14.sp, modifier = Modifier.padding(16.dp))
             l.forEach { x ->
-                Row(Modifier.fillMaxWidth().main().clickable(enabled = x.id != null) { ouvert = false; x.id?.let { pile.aller(Ecran.Fiche(it)) } }
+                Row(Modifier.fillMaxWidth().main().clickable {
+                    ouvert = false
+                    portee.launch { CentreNotifications.lu(App.bib, x.n) }
+                    // demande d'un profil : onglet Téléchargements (Accepter / Refuser) ; sinon la fiche du titre
+                    if (x.type == "demande") allerTelechargements(pile) else x.id?.let { pile.aller(Ecran.Fiche(it)) }
+                }
                     .padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.Top) {
                     Box(Modifier.padding(top = 6.dp).size(8.dp).clip(CircleShape).background(if (x.lu) Color.Transparent else Couleurs.rouge))
                     Column(Modifier.padding(start = 10.dp)) {
@@ -64,6 +74,11 @@ fun Cloche(pile: Pile, modifier: Modifier = Modifier) {
             }
         }
     }
-    // ouverte : tout est marqué lu au bout d'un instant (le point rouge reste visible pendant qu'on lit)
-    LaunchedEffect(ouvert) { if (ouvert) { delay(1500); portee.launch { CentreNotifications.toutLu(App.bib) } } }
+}
+
+/** Onglet Téléchargements, depuis n'importe quel écran. */
+fun allerTelechargements(pile: Pile) {
+    Memoire.recherche.value = ""
+    Memoire.onglet.value = Onglet.TELECHARGEMENTS
+    if (pile.actuel !is Ecran.Principal) pile.remplacerTout(Ecran.Principal(Onglet.TELECHARGEMENTS))
 }

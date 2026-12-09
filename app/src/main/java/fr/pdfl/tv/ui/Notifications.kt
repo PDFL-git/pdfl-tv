@@ -35,6 +35,7 @@ import androidx.tv.material3.Text
 import fr.pdfl.tv.App
 import fr.pdfl.tv.data.CentreNotifications
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Fenêtre des notifications (menu de gauche → Notifications). */
 object PanneauNotifs { val ouvert = mutableStateOf(false) }
@@ -60,8 +61,19 @@ fun NotificationsTv(pile: Pile) {
     if (PanneauNotifs.ouvert.value) Dialog(onDismissRequest = { PanneauNotifs.ouvert.value = false }) {
         val l = CentreNotifications.liste.value
         val fr = remember { FocusRequester() }
+        val portee = androidx.compose.runtime.rememberCoroutineScope()
         Column(Modifier.width(720.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF1F1F1F)).padding(20.dp)) {
-            Text("Notifications", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 12.dp))
+            Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Notifications", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                if (l.any { !it.lu }) {
+                    val s2 = remember { MutableInteractionSource() }
+                    val f2 by s2.collectIsFocusedAsState()
+                    Text("Tout lu", color = if (f2) Color.Black else Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(if (f2) Color.White else Color(0x33FFFFFF))
+                            .clickable(interactionSource = s2, indication = null) { portee.launch { CentreNotifications.toutLu(App.bib) } }
+                            .padding(horizontal = 14.dp, vertical = 8.dp))
+                }
+            }
             if (l.isEmpty()) Text("Rien pour l'instant.", color = Couleurs.gris, fontSize = 17.sp, modifier = Modifier.clickable { }.focusRequester(fr))
             LazyColumn(Modifier.height(460.dp)) {
                 itemsIndexed(l, key = { _, x -> x.n }) { i, x ->
@@ -69,7 +81,13 @@ fun NotificationsTv(pile: Pile) {
                     val focus by source.collectIsFocusedAsState()
                     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(RoundedCornerShape(6.dp)).background(if (focus) Color.White else Color.Transparent)
                         .then(if (i == 0) Modifier.focusRequester(fr) else Modifier)
-                        .clickable(interactionSource = source, indication = null) { PanneauNotifs.ouvert.value = false; x.id?.let { pile.aller(Ecran.Fiche(it)) } }
+                        .clickable(interactionSource = source, indication = null) {
+                            PanneauNotifs.ouvert.value = false
+                            portee.launch { CentreNotifications.lu(App.bib, x.n) }
+                            // demande d'un profil : onglet Téléchargements (Accepter / Refuser) ; sinon la fiche du titre
+                            if (x.type == "demande") { MemoireOnglet.onglet.value = Onglet.TELECHARGEMENTS; pile.remplacerTout(Ecran.Principal(Onglet.TELECHARGEMENTS)) }
+                            else x.id?.let { pile.aller(Ecran.Fiche(it)) }
+                        }
                         .padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.Top) {
                         Box(Modifier.padding(top = 7.dp).size(9.dp).clip(CircleShape).background(if (x.lu) Color.Transparent else Couleurs.rouge))
                         Column(Modifier.padding(start = 12.dp)) {
@@ -81,6 +99,6 @@ fun NotificationsTv(pile: Pile) {
                 }
             }
         }
-        LaunchedEffect(Unit) { delay(150); runCatching { fr.requestFocus() }; delay(1500); CentreNotifications.toutLu(App.bib) }
+        LaunchedEffect(Unit) { delay(150); runCatching { fr.requestFocus() } }
     }
 }

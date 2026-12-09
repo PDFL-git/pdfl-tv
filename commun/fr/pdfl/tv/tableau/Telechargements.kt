@@ -78,10 +78,20 @@ fun ListeTelechargements(
             erreur.isNotEmpty() && x != null && x.any { it.etat == "demande" } -> Tx(erreur, 15, ROSE_T, modifier = Modifier.padding(top = 16.dp))
             x.isEmpty() -> Tx("Aucun téléchargement. Pour en lancer un : Découvrir → un film → Télécharger.", 16, Color(0xFFA1A1AA), modifier = Modifier.padding(top = 16.dp))
             else -> LazyColumn(Modifier.fillMaxSize().padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(x, key = { it.id }) { d ->
-                    Ligne(d, image, Modifier.then(if (x.first().id == d.id) Modifier.focusRequester(premier) else Modifier), ouvrir,
+                // trois parties : demandes en attente, en cours (et erreurs), téléchargés
+                val parties = listOf(
+                    "En attente de validation" to x.filter { it.etat == "demande" },
+                    "En cours" to x.filter { it.etat == "en cours" || it.etat == "import" || it.etat == "erreur" },
+                    "Téléchargés" to x.filter { it.etat == "pret" },
+                ).filter { it.second.isNotEmpty() }
+                val tete = parties.firstOrNull()?.second?.firstOrNull()?.id
+                for ((nom, lignes) in parties) {
+                    item(key = "titre-$nom") { Tx("$nom (${lignes.size})", 18, Color(0xFFC084FC), gras = true, modifier = Modifier.padding(top = 8.dp)) }
+                    items(lignes, key = { it.id }) { d ->
+                    Ligne(d, image, Modifier.then(if (tete == d.id) Modifier.focusRequester(premier) else Modifier), ouvrir,
                         annuler?.let { a -> { portee.launch { runCatching { a(d.id) }; tour++ } } },
                         decider?.let { dc -> { oui: Boolean -> portee.launch { runCatching { dc(d.id, oui) }.onFailure { erreur = it.message ?: "erreur" }; refocus++; tour++ } } }, admin)
+                    }
                 }
             }
         }

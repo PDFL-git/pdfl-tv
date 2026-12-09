@@ -23,7 +23,14 @@ object CentreNotifications {
         if (neuves.isNotEmpty()) nouvelle.value = "🔔 " + neuves.joinToString("  ·  ") { it.texte }
     }
 
-    /** Cloche ouverte : tout est marqué lu. */
+    /** Une notification lue (clic dessus). */
+    suspend fun lu(bib: Bibliotheque, n: String) {
+        if (liste.value.none { it.n == n && !it.lu }) return
+        liste.value = liste.value.map { if (it.n == n) it.copy(lu = true) else it }
+        runCatching { bib.notificationsLues(listOf(n)) }
+    }
+
+    /** « Tout lu ». */
     suspend fun toutLu(bib: Bibliotheque) {
         val ns = liste.value.filter { !it.lu }.map { it.n }
         if (ns.isEmpty()) return
