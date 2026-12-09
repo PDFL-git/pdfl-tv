@@ -89,7 +89,9 @@ val DegradePdfl = Brush.horizontalGradient(listOf(Color(0xFFC084FC), Color(0xFFF
 @Composable
 fun LogoPdfl(taille: Dp, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(taille * 0.25f)) {
-        App.serveur.urlLogo()?.let { ImageAnimee(it, "logo", Modifier.size(taille * 1.25f).clip(RoundedCornerShape(taille * 0.2f))) }
+        // version du logo relue sur le serveur à l'affichage (un logo changé ailleurs apparaît sans relancer l'appli)
+        val version by androidx.compose.runtime.produceState(App.serveur.logo) { value = runCatching { App.serveur.rafraichirLogo() }.getOrDefault(App.serveur.logo) }
+        if (version != null) App.serveur.urlLogo()?.let { ImageAnimee(it, "logo", Modifier.size(taille * 1.25f).clip(RoundedCornerShape(taille * 0.2f))) }
         BasicText("PDFL", style = TextStyle(brush = DegradePdfl, fontSize = (taille.value).sp, fontWeight = FontWeight.Black))
     }
 }

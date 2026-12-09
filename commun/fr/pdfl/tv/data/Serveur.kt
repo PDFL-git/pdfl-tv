@@ -68,6 +68,8 @@ class Serveur(private val prefs: Stockage, val nomAppareil: String) {
     var logo: String?
         get() = prefs.lire("logo")?.ifEmpty { null }
         set(v) = prefs.ecrire("logo", v ?: "")
+    /** Relit la version du logo sur le serveur (au démarrage de l'écran principal). */
+    suspend fun rafraichirLogo(): String? = withContext(Dispatchers.IO) { etatDe(adresseActive)?.let { logo = it.logo }; logo }
     /** Adresse du logo de l'appli (anti-cache par sa version). */
     fun urlLogo(): String? = logo?.let { url("/api/logo", mapOf("v" to it)).toString() }
 

@@ -84,8 +84,7 @@ fun LigneBadges(liste: List<Badge>, modifier: Modifier = Modifier, petit: Boolea
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(if (petit) 4.dp else 7.dp), verticalAlignment = Alignment.CenterVertically) {
         liste.forEach { b ->
             when {
-                !petit && b.k == "res" && b.t == "4K" -> AsyncImage(LogosPrez.UHD, "4K UHD", contentScale = ContentScale.FillHeight,
-                    modifier = Modifier.height(h).clip(RoundedCornerShape(4.dp)))
+                !petit && b.k == "res" && b.t == "4K" -> Puce(true, h) { TexteBadge("4K UHD", true, false) }
                 !petit && b.t == "HDR10" -> AsyncImage(LogosPrez.HDR10, "HDR10", contentScale = ContentScale.FillHeight,
                     modifier = Modifier.height(h).clip(RoundedCornerShape(4.dp)).border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(4.dp)))
                 !petit && b.t == "HDR10+" -> AsyncImage(LogosPrez.HDR10PLUS, "HDR10+", contentScale = ContentScale.FillHeight,
@@ -125,14 +124,14 @@ private val styleBadge = androidx.compose.ui.text.TextStyle(
 
 @Composable
 private fun TexteBadge(t: String, plein: Boolean, petit: Boolean) =
-    Text(t, style = styleBadge.copy(fontSize = if (petit) 9.sp else 12.sp), color = if (plein) Color.Black else Color(0xFFE4E4E7), maxLines = 1, softWrap = false)
+    Text(t, style = styleBadge.copy(fontSize = if (petit) 9.sp else 12.sp), color = Color.White.takeIf { plein } ?: Color(0xFFE4E4E7), maxLines = 1, softWrap = false)
 
-/** Boîte de hauteur fixe, contenu centré (texte jamais rogné) ; pleine = blanche (résolution). */
+/** Boîte de hauteur fixe, contenu centré (texte jamais rogné) ; pleine = violette (résolution). */
 @Composable
 fun Puce(plein: Boolean, h: androidx.compose.ui.unit.Dp, contenu: @Composable () -> Unit) {
     Row(
         Modifier.height(h)
-            .background(if (plein) Color(0xF2FFFFFF) else Color(0x99000000), RoundedCornerShape(4.dp))
+            .background(if (plein) Color(0xFF9333EA) else Color(0x99000000), RoundedCornerShape(4.dp))     // résolution : violet des prez
             .then(if (plein) Modifier else Modifier.border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(4.dp)))
             .padding(horizontal = if (h < 20.dp) 5.dp else 9.dp),
         verticalAlignment = Alignment.CenterVertically,
