@@ -50,9 +50,13 @@ fun BandeAnnonceFond(id: String, son: Boolean = false, local: Boolean = false) {
         </script>
         <script src="https://www.youtube.com/iframe_api"></script></body></html>
     """.trimIndent()
+    // l'écran passe derrière le lecteur du film : la bande-annonce s'arrête (sinon elle garde la sortie son
+    // et le film ne peut plus envoyer son DTS / TrueHD à l'ampli : AUDIO_TRACK_WRITE_FAILED)
+    val vue = androidx.compose.runtime.remember { arrayOfNulls<WebView>(1) }
+    SuivreCycle({ vue[0]?.onPause() }, { vue[0]?.onResume() })
     AndroidView(
         factory = { ctx ->
-            WebView(ctx).apply {
+            WebView(ctx).also { vue[0] = it }.apply {
                 layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 isFocusable = false
                 isFocusableInTouchMode = false
@@ -90,6 +94,9 @@ private fun BandeAnnonceNas(id: String, son: Boolean) {
             .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(donnees))
             .build().apply {
                 volume = if (son) 1f else 0f
+                // muette : pas de piste son du tout (elle occuperait la sortie audio pour rien)
+                if (!son) trackSelectionParameters = trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_AUDIO, true).build()
                 repeatMode = androidx.media3.common.Player.REPEAT_MODE_ONE
                 setMediaItem(androidx.media3.common.MediaItem.fromUri(s.url("/api/bandes-annonces/$id").toString()))
                 addListener(object : androidx.media3.common.Player.Listener {
@@ -100,6 +107,7 @@ private fun BandeAnnonceNas(id: String, son: Boolean) {
             }
     }
     DisposableEffect(lecteur) { onDispose { lecteur.release() } }
+    SuivreCycle({ lecteur.playWhenReady = false; lecteur.stop() }, { lecteur.prepare(); lecteur.playWhenReady = true })
     AndroidView(
         factory = { c ->
             (android.view.LayoutInflater.from(c).inflate(fr.pdfl.tv.R.layout.bande_annonce, null) as androidx.media3.ui.PlayerView).apply {
@@ -110,4 +118,19 @@ private fun BandeAnnonceNas(id: String, son: Boolean) {
         modifier = Modifier.fillMaxSize().alpha(opacite),
         onRelease = { it.player = null },
     )
+}
+
+
+/** Appelle [arret] quand l'écran n'est plus visible (lecteur du film ouvert, appli en arrière-plan), [reprise] au retour. */
+@Composable
+private fun SuivreCycle(arret: () -> Unit, reprise: () -> Unit) {
+    val cycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(cycle) {
+        val o = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) arret()
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_START) reprise()
+        }
+        cycle.addObserver(o)
+        onDispose { cycle.removeObserver(o) }
+    }
 }
