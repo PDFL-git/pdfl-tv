@@ -188,6 +188,10 @@ fun EcranFiche(pile: Pile, id: String) {
     LaunchedEffect(dispo) { if (dispo != null) { delay(120); runCatching { fLire.requestFocus() } } }
     LaunchedEffect(f?.telechargement?.actif) { while (f?.telechargement?.actif == true) { delay(3000); rafraichir++ } }
     LaunchedEffect(f?.absent) { if (f?.absent == false && rafraichir > 0) { delay(300); runCatching { fLire.requestFocus() } } }
+    // Télécharger → Annuler le téléchargement (et l'inverse) : le bouton qui avait la sélection disparaît ;
+    // sans ça Android la donne au menu de gauche, qui s'ouvre
+    val telActif = f?.telechargement?.actif
+    LaunchedEffect(telActif) { if (f != null && rafraichir > 0) { delay(150); runCatching { fLire.requestFocus() } } }
     val telecharger: (String?) -> Unit = { guid ->
         messageTel = "Recherche sur C411…"
         portee.launch {
