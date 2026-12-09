@@ -118,6 +118,17 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
             .onSuccess { App.serveur.profil = it }
             .onFailure { if (it is ErreurServeur && it.code == 401) { CacheAccueil.vider(); pile.remplacerTout(Ecran.Profils) } }
     }
+    // notifications (téléchargement lancé / prêt à regarder) : bandeau en haut 8 s, relues toutes les minutes
+    var notif by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        while (true) {
+            runCatching { App.bib.notifications() }.onSuccess { l ->
+                if (l.isNotEmpty()) { notif = "🔔 " + l.joinToString("  ·  ") { it.texte }; runCatching { App.bib.notificationsLues(l.map { it.n }) } }
+            }
+            delay(60_000)
+        }
+    }
+    LaunchedEffect(notif) { if (notif.isNotEmpty()) { delay(8000); notif = "" } }
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().padding(start = 72.dp)) {
             when (onglet) {
@@ -140,6 +151,8 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
         // menu ouvert : l'écran s'assombrit derrière (comme Netflix)
         if (menuOuvert) Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xF5000000), 0.3f to Color(0xE6000000), 0.75f to Color(0x80000000))))
         Menu(onglet, menuOuvert, { menuOuvert = it }, { MemoireGrille.vider(); onglet = it }, { CacheAccueil.vider(); MemoireOnglet.onglet.value = Onglet.ACCUEIL; App.serveur.jetonProfil = ""; pile.remplacerTout(Ecran.Profils) }, { pile.aller(Ecran.Famille) }, { pile.aller(Ecran.Avatar(it)) }, { pile.aller(Ecran.Tableau) })
+        if (notif.isNotEmpty()) Text(notif, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 24.dp).clip(RoundedCornerShape(8.dp)).background(Couleurs.rouge).padding(horizontal = 22.dp, vertical = 12.dp))
     }
 }
 

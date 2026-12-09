@@ -33,6 +33,8 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
@@ -106,6 +108,12 @@ fun EcranFiche(pile: Pile, id: String) {
     var releases by remember(id) { mutableStateOf<List<fr.pdfl.tv.data.Release>?>(null) }
     var voirReleases by remember(id) { mutableStateOf(false) }
     var messageTel by remember(id) { mutableStateOf("") }
+    // titre absent : y a-t-il des versions sur C411 ? sinon date de sortie prévue et « Télécharger dès que disponible »
+    var dispo by remember(id) { mutableStateOf<fr.pdfl.tv.data.Disponibilite?>(null) }
+    var relireDispo by remember(id) { mutableStateOf(0) }
+    LaunchedEffect(id, f?.telechargeable, relireDispo) {
+        if (f?.telechargeable == true) runCatching { App.bib.disponibilite(id) }.onSuccess { dispo = it }.onFailure { messageTel = it.message ?: "erreur" }
+    }
     LaunchedEffect(f?.telechargement?.actif) { while (f?.telechargement?.actif == true) { kotlinx.coroutines.delay(3000); rafraichir++ } }
     val telecharger: (String?) -> Unit = { guid ->
         messageTel = "Recherche sur C411…"; voirReleases = false
@@ -163,6 +171,15 @@ fun EcranFiche(pile: Pile, id: String) {
                                     x.absent && x.telechargement?.actif == true -> Bouton("Annuler le téléchargement", Icons.Filled.Close, principal = true) {
                                         portee.launch { runCatching { App.bib.annulerTelechargement(id) }; rafraichir++ }
                                     }
+                                    x.absent && x.telechargeable && dispo == null -> Bouton("Recherche sur C411…", Icons.Filled.Schedule, principal = true) { }
+                                    x.absent && x.telechargeable && dispo?.versions == 0 -> {
+                                        val d = dispo!!
+                                        Bouton("Pas encore disponible", Icons.Filled.Schedule, principal = true) { relireDispo++ }
+                                        Bouton(if (d.surveille) "Téléchargement automatique prévu" else "Télécharger dès que disponible",
+                                            if (d.surveille) Icons.Filled.Check else Icons.Filled.NotificationsActive, actif = d.surveille) {
+                                            portee.launch { runCatching { App.bib.surveiller(id, !d.surveille) }.onFailure { messageTel = it.message ?: "erreur" }; relireDispo++ }
+                                        }
+                                    }
                                     x.absent && x.telechargeable -> {
                                         Bouton("Télécharger", Icons.Filled.Download, principal = true) { telecharger(null) }
                                         Bouton("Choisir la version", Icons.Filled.Tune) {
@@ -211,6 +228,14 @@ fun EcranFiche(pile: Pile, id: String) {
                                 }
                                 Text(tl.release + if (tl.taille > 0) " · ${fr.pdfl.tv.data.tailleLisible(tl.taille)}" else "", color = Couleurs.grisFonce, fontSize = 13.sp, maxLines = 1,
                                     modifier = Modifier.padding(top = 4.dp))
+                            }
+                            val dv = dispo
+                            if (x.absent && tl == null && dv != null && dv.versions == 0) {
+                                Spacer(Modifier.height(14.dp))
+                                Text(fr.pdfl.tv.data.texteSortie(dv), color = Color.White, fontSize = 16.sp)
+                                Text(if (dv.surveille) "C411 est vérifié toutes les 30 min : le film se téléchargera tout seul et tu seras prévenu."
+                                    else "« Télécharger dès que disponible » : il se téléchargera tout seul dès sa sortie sur C411, et tu seras prévenu.",
+                                    color = Couleurs.grisFonce, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
                             }
                             if (messageTel.isNotEmpty()) Text(messageTel, color = Couleurs.gris, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp))
                             if (voirReleases) Column(Modifier.padding(top = 14.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xEE181818)).padding(8.dp)) {

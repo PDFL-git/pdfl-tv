@@ -102,6 +102,15 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
     var recherche by Memoire.recherche
     val defile = Memoire.defile
     val opaque by remember { derivedStateOf { defile.firstVisibleItemIndex > 0 || defile.firstVisibleItemScrollOffset > 40 } }
+    // notifications (téléchargement lancé / prêt à regarder) : bandeau en bas, relues toutes les minutes
+    LaunchedEffect(Unit) {
+        while (true) {
+            runCatching { App.bib.notifications() }.onSuccess { l ->
+                if (l.isNotEmpty()) { App.message.value = "🔔 " + l.joinToString("  ·  ") { it.texte }; runCatching { App.bib.notificationsLues(l.map { it.n }) } }
+            }
+            delay(60_000)
+        }
+    }
     LaunchedEffect(Unit) {
         runCatching { App.bib.moi() }.onSuccess { App.serveur.profil = it }
             .onFailure { if (it is ErreurServeur && it.code == 401) { CacheAccueil.vider(); Memoire.vider(); pile.remplacerTout(Ecran.Profils) } }

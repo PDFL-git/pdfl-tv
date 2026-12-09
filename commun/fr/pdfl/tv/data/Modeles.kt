@@ -295,3 +295,26 @@ fun texteTelechargement(t: Telechargement): String = when (t.etat) {
     "erreur" -> "Erreur : ${t.erreur ?: "?"}"
     else -> t.etat
 }
+
+// ---------- pas encore disponible / notifications ----------
+@Serializable
+data class Sortie(val date: Long = 0, val type: String = "", val pays: String = "", val estimee: Boolean = false, val cinema: Long? = null)
+
+@Serializable
+data class Disponibilite(val versions: Int = 0, val trouvees: Int = 0, val refus: List<String> = emptyList(), val sortie: Sortie? = null, val surveille: Boolean = false)
+
+@Serializable
+data class Notification(val n: String = "", val texte: String = "", val id: String? = null, val date: Long = 0)
+
+/** « Sortie numérique prévue vers le 2 janvier 2027 (estimation : 45 jours après le cinéma) » */
+fun texteSortie(d: Disponibilite): String {
+    val s = d.sortie
+    val fmt = java.text.SimpleDateFormat("d MMMM yyyy", java.util.Locale.FRANCE)
+    val base = when {
+        s == null -> "Date de sortie en numérique inconnue"
+        s.date > System.currentTimeMillis() -> (if (s.estimee) "Sortie en numérique prévue vers le " else "Sortie en numérique prévue le ") + fmt.format(java.util.Date(s.date)) +
+            (if (s.estimee && s.cinema != null) " (estimation : sorti au cinéma le ${fmt.format(java.util.Date(s.cinema))})" else "")
+        else -> (if (s.estimee) "Devrait déjà être sorti en numérique (vers le " else "Sorti en numérique le ") + fmt.format(java.util.Date(s.date)) + (if (s.estimee) ")" else "") + ", mais pas encore sur C411"
+    }
+    return base + if (d.refus.isNotEmpty()) " · versions écartées : " + d.refus.joinToString(", ") else ""
+}

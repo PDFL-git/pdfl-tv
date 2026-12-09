@@ -50,6 +50,15 @@ class Bibliotheque(val s: Serveur) {
     suspend fun annulerTelechargement(id: String) { s.texte("DELETE", "/api/titres/$id/telecharger") }
     /** Onglet Téléchargements : en cours, puis terminés (7 jours). */
     suspend fun telechargements(): List<LigneTelechargement> = s.get("/api/telechargements")
+    suspend fun disponibilite(id: String): Disponibilite = s.get("/api/titres/$id/disponibilite")
+    /** « Télécharger dès que disponible » (true) ou l'annuler (false). */
+    suspend fun surveiller(id: String, oui: Boolean) { s.texte(if (oui) "POST" else "DELETE", "/api/titres/$id/surveiller", corps = if (oui) "{}" else null) }
+    suspend fun notifications(): List<Notification> = s.get("/api/notifications")
+    suspend fun notificationsLues(ns: List<String>) {
+        s.texte("POST", "/api/notifications/lues", corps = kotlinx.serialization.json.buildJsonObject {
+            put("n", kotlinx.serialization.json.JsonArray(ns.map { kotlinx.serialization.json.JsonPrimitive(it) }))
+        }.toString())
+    }
     /** Recherche sur le NAS, puis ce qui n'y est pas (catalogue TMDb). */
     suspend fun rechercheTout(q: String): List<Vignette> {
         val ici = recherche(q)
