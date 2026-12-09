@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Movie
@@ -108,7 +109,8 @@ fun EcranFiche(pile: Pile, id: String) {
     // téléchargement (administrateur) : suivi toutes les 3 s tant qu'il est en cours
     var releases by remember(id) { mutableStateOf<List<fr.pdfl.tv.data.Release>?>(null) }
     var voirReleases by remember(id) { mutableStateOf(false) }
-    var corriger by remember(id) { mutableStateOf(false) }        // administrateur : film mal reconnu
+    var corriger by remember(id) { mutableStateOf(false) }
+    var supprimer by remember(id) { mutableStateOf(false) }       // administrateur : confirmation de suppression        // administrateur : film mal reconnu
     var qCorr by remember(id) { mutableStateOf("") }
     var resCorr by remember(id) { mutableStateOf<List<fr.pdfl.tv.data.ResultatTmdb>?>(null) }
     var attenteCorr by remember(id) { mutableStateOf(false) }
@@ -226,9 +228,23 @@ fun EcranFiche(pile: Pile, id: String) {
                                 Bouton(null, Icons.Filled.ThumbUp, actif = x.maNote == 1) { agir { App.bib.noter(id, if (x.maNote == 1) 0 else 1) } }
                                 Bouton(null, Icons.Filled.ThumbDown, actif = x.maNote == -1) { agir { App.bib.noter(id, if (x.maNote == -1) 0 else -1) } }
                                 if (!x.absent) Bouton(null, if (x.vu) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, actif = x.vu) { agir { App.bib.marquerVu(id, !x.vu) } }
+                                if (x.estFilm && !x.absent && App.serveur.profil?.admin == true) Bouton(null, Icons.Filled.Delete, actif = supprimer) { supprimer = !supprimer }
                                 if (x.estFilm && !x.absent && App.serveur.profil?.admin == true) Bouton(null, Icons.Filled.Edit, actif = corriger) {
                                     corriger = !corriger; if (corriger && qCorr.isBlank()) qCorr = x.titre
                                 }
+                            }
+                            if (supprimer) Row(Modifier.padding(top = 14.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xEE181818)).padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text("Supprimer définitivement ce film du NAS (fichiers, dossier et torrent) ?", color = Color.White, fontSize = 15.sp)
+                                Bouton("Oui, supprimer", Icons.Filled.Delete, principal = true) {
+                                    supprimer = false; messageTel = "Suppression…"
+                                    portee.launch {
+                                        runCatching { App.bib.supprimerFilm(x.id) }
+                                            .onSuccess { b -> if (b.erreurs.isEmpty()) { CacheAccueil.vider(); pile.retour() } else messageTel = "Suppression incomplète : " + b.erreurs.joinToString(" ; ") }
+                                            .onFailure { messageTel = it.message ?: "erreur" }
+                                    }
+                                }
+                                Bouton("Annuler") { supprimer = false }
                             }
                             if (corriger) Column(Modifier.padding(top = 14.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xEE181818)).padding(12.dp)) {
                                 Text("Ce n'est pas le bon film ? Cherche le bon et clique dessus.", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)

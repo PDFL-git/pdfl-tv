@@ -327,3 +327,5 @@ data class ResultatTmdb(val tmdb: Int = 0, val titre: String = "", val titreOrig
 data class ResultatsTmdb(val resultats: List<ResultatTmdb> = emptyList())
 @Serializable
 data class Identifie(val id: String = "")
+@Serializable
+data class BilanSuppression(val torrents: Int = 0, val fichiers: Int = 0, val dossiers: Int = 0, val erreurs: List<String> = emptyList())

@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Movie
@@ -322,6 +323,7 @@ fun EcranFiche(pile: Pile, id: String) {
                         Bouton(null, Icons.Filled.ThumbDown, actif = x.maNote == -1) { agir { App.bib.noter(id, if (x.maNote == -1) 0 else -1) } }
                         // administrateur : film mal reconnu → choisir le bon sur TMDb
                         if (x.estFilm && !x.absent && App.serveur.profil?.admin == true) Bouton(null, Icons.Filled.Edit) { choix = "identifier" }
+                        if (x.estFilm && !x.absent && App.serveur.profil?.admin == true) Bouton(null, Icons.Filled.Delete) { choix = "supprimer" }
                     }
                 }
                 // téléchargement en cours : avancement en direct
@@ -406,6 +408,15 @@ fun EcranFiche(pile: Pile, id: String) {
 
         // fenêtres de choix
         when (choix) {
+            "supprimer" -> FenetreChoix("Supprimer « ${x.titre} » du NAS ?",
+                listOf("non" to "Annuler", "oui" to "Supprimer définitivement (fichiers, dossier et torrent)"), "non", { choix = null }) { c ->
+                if (c == "oui") portee.launch {
+                    messageTel = "Suppression…"
+                    runCatching { App.bib.supprimerFilm(x.id) }
+                        .onSuccess { b -> if (b.erreurs.isEmpty()) { CacheAccueil.vider(); pile.retour() } else messageTel = "Suppression incomplète : " + b.erreurs.joinToString(" ; ") }
+                        .onFailure { messageTel = it.message ?: "erreur" }
+                }
+            }
             "identifier" -> FenetreIdentifier(x.titre + (x.annee?.let { " " } ?: ""), versions.firstOrNull()?.nom ?: "", { choix = null }) { r ->
                 portee.launch {
                     runCatching { App.bib.identifierEtAttendre(x.id, r.tmdb) }
