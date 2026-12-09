@@ -88,6 +88,8 @@ object MemoireOnglet { val onglet = mutableStateOf(Onglet.ACCUEIL) }
 fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
     var onglet by MemoireOnglet.onglet
     var menuOuvert by remember { mutableStateOf(false) }
+    // Retour depuis Films, Séries, Ma liste, Recherche : on revient à l'accueil ; seul l'accueil quitte l'appli
+    androidx.activity.compose.BackHandler(enabled = onglet != Onglet.ACCUEIL) { onglet = Onglet.ACCUEIL }
     // un épisode ouvre la fiche de sa série
     val ouvrir: (Vignette) -> Unit = { e -> pile.aller(Ecran.Fiche(if (e.estEpisode && e.serie != null) e.serie else e.id)) }
     // profil plus valable (appareil retiré, session effacée) → « Qui regarde ? »
