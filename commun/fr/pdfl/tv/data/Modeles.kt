@@ -278,7 +278,10 @@ data class ListeReleases(val releases: List<Release> = emptyList(), val libre: L
 data class LigneTelechargement(
     val id: String = "", val titre: String = "", val release: String = "", val taille: Long = 0, val etat: String = "", val progression: Float = 0f,
     val vitesse: Long = 0, val reste: Long? = null, val sources: Int = 0, val debut: Long = 0, val par: Profil? = null, val erreur: String? = null,
-)
+    val fond: String? = null, val logo: String? = null,
+) {
+    val enTelechargement: Telechargement get() = Telechargement(etat, progression, vitesse, reste, sources, release, taille, erreur)
+}
 
 /** « 1,2 Go », « 850 Mo » */
 fun tailleLisible(o: Long): String = if (o >= 1_000_000_000) "%.1f Go".format(java.util.Locale.FRANCE, o / 1e9) else "${o / 1_000_000} Mo"

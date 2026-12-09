@@ -111,6 +111,15 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
             recherche.trim().length >= 2 -> Recherche(pile, recherche.trim())
             onglet == Onglet.ACCUEIL -> Accueil(pile, defile)
             onglet == Onglet.DECOUVRIR -> Accueil(pile, Memoire.defileDecouvrir, CacheDecouvrir) { App.bib.decouvrir() }
+            onglet == Onglet.TELECHARGEMENTS -> fr.pdfl.tv.tableau.ListeTelechargements(
+                charger = { App.bib.telechargements() },
+                image = { url, m -> AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = m) },
+                ouvrir = { pile.aller(Ecran.Fiche(it)) },
+                annuler = if (App.serveur.profil?.admin == true) { id -> App.bib.annulerTelechargement(id) } else null,
+                tele = false,
+                modifier = Modifier.padding(top = 70.dp),
+                entete = { Text("Téléchargements", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White) },
+            )
             onglet == Onglet.FILMS -> Grille("Films", onglet) { App.bib.films() }.let { GrilleVue(pile, it) }
             onglet == Onglet.SERIES -> Grille("Séries", onglet) { App.bib.series() }.let { GrilleVue(pile, it) }
             else -> Grille("Ma liste", onglet) { App.bib.maListe() }.let { GrilleVue(pile, it) }
@@ -131,7 +140,7 @@ private fun BarreHaut(actuel: Onglet, opaque: Boolean, recherche: String, cherch
     ) {
         LogoPdfl(30.dp, Modifier.main().clickable { choisir(Onglet.ACCUEIL) })
         Spacer(Modifier.width(40.dp))
-        listOf(Onglet.ACCUEIL, Onglet.FILMS, Onglet.SERIES, Onglet.MA_LISTE, Onglet.DECOUVRIR).forEach { o ->
+        listOf(Onglet.ACCUEIL, Onglet.FILMS, Onglet.SERIES, Onglet.MA_LISTE, Onglet.DECOUVRIR, Onglet.TELECHARGEMENTS).forEach { o ->
             LienHaut(o.nom, o == actuel && recherche.isBlank()) { choisir(o) }
             Spacer(Modifier.width(22.dp))
         }

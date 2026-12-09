@@ -1,0 +1,123 @@
+package fr.pdfl.tv.tableau
+
+// Onglet « Téléchargements » (TV et PC) : liste en direct (relue toutes les 3 s), comme l'avancement de la fiche.
+// Compose « foundation » seul ; les images passent par l'appli.
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import fr.pdfl.tv.data.LigneTelechargement
+import fr.pdfl.tv.data.tailleLisible
+import fr.pdfl.tv.data.texteTelechargement
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private val ROSE_T = Color(0xFFFF1493)
+private val VERT_T = Color(0xFF4ADE80)
+
+@Composable
+private fun Tx(texte: String, taille: Int, couleur: Color = Color.White, gras: Boolean = false, modifier: Modifier = Modifier) =
+    BasicText(texte, modifier, style = TextStyle(color = couleur, fontSize = taille.sp, fontWeight = if (gras) FontWeight.Bold else FontWeight.Normal),
+        maxLines = 1, overflow = TextOverflow.Ellipsis)
+
+/**
+ * [ouvrir] : ouvre la fiche du titre ; [annuler] : null si le profil ne peut pas annuler (pas administrateur).
+ * [tele] : la 1re ligne prend la sélection (télécommande).
+ */
+@Composable
+fun ListeTelechargements(
+    charger: suspend () -> List<LigneTelechargement>,
+    image: @Composable (String?, Modifier) -> Unit,
+    ouvrir: (String) -> Unit,
+    annuler: (suspend (String) -> Unit)?,
+    tele: Boolean,
+    modifier: Modifier = Modifier,
+    entete: @Composable () -> Unit = {},
+) {
+    var l by remember { mutableStateOf<List<LigneTelechargement>?>(null) }
+    var erreur by remember { mutableStateOf("") }
+    var tour by remember { mutableIntStateOf(0) }
+    val portee = rememberCoroutineScope()
+    LaunchedEffect(tour) {
+        while (true) {
+            runCatching { charger() }.onSuccess { l = it; erreur = "" }.onFailure { erreur = it.message ?: "erreur" }
+            delay(3000)
+        }
+    }
+    val premier = remember { FocusRequester() }
+    Column(modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 28.dp)) {
+        entete()
+        val x = l
+        when {
+            erreur.isNotEmpty() && x == null -> Tx("Impossible de lire les téléchargements : $erreur", 15, ROSE_T, modifier = Modifier.padding(top = 16.dp))
+            x == null -> Tx("Chargement…", 16, Color(0xFFA1A1AA), modifier = Modifier.padding(top = 16.dp))
+            x.isEmpty() -> Tx("Aucun téléchargement. Pour en lancer un : Découvrir → un film → Télécharger.", 16, Color(0xFFA1A1AA), modifier = Modifier.padding(top = 16.dp))
+            else -> LazyColumn(Modifier.fillMaxSize().padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(x, key = { it.id }) { d ->
+                    Ligne(d, image, Modifier.then(if (x.first().id == d.id) Modifier.focusRequester(premier) else Modifier), ouvrir,
+                        annuler?.let { a -> { portee.launch { runCatching { a(d.id) }; tour++ } } })
+                }
+            }
+        }
+    }
+    if (tele) LaunchedEffect(l?.isNotEmpty()) { if (l?.isNotEmpty() == true) { delay(150); runCatching { premier.requestFocus() } } }
+}
+
+@Composable
+private fun Ligne(d: LigneTelechargement, image: @Composable (String?, Modifier) -> Unit, modifier: Modifier, ouvrir: (String) -> Unit, annuler: (() -> Unit)?) {
+    val src = remember { MutableInteractionSource() }
+    val focus by src.collectIsFocusedAsState()
+    val survol by src.collectIsHoveredAsState()
+    val t = d.enTelechargement
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(Color(0xFF1C1C1F))
+                .border(2.dp, if (focus || survol) Color.White else Color.Transparent, RoundedCornerShape(8.dp))
+                .clickable(interactionSource = src, indication = null) { ouvrir(d.id) }.padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.width(200.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(5.dp)).background(Color.Black)) { image(d.fond, Modifier.fillMaxSize()) }
+            Spacer(Modifier.width(18.dp))
+            Column(Modifier.weight(1f)) {
+                Tx(d.titre, 20, gras = true)
+                Spacer(Modifier.height(4.dp))
+                Tx(texteTelechargement(t), 15, when (d.etat) { "erreur" -> ROSE_T; "pret" -> VERT_T; else -> Color(0xFFE4E4E7) })
+                if (t.actif) Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x33FFFFFF))) {
+                    Box(Modifier.fillMaxWidth(d.progression.coerceIn(0f, 1f)).fillMaxHeight().background(ROSE_T))
+                }
+                Spacer(Modifier.height(6.dp))
+                Tx(d.release + (if (d.taille > 0) " · ${tailleLisible(d.taille)}" else "") + (d.par?.nom?.let { " · lancé par $it" } ?: ""), 12, Color(0xFF71717A))
+            }
+        }
+        if (annuler != null && t.actif) {
+            Spacer(Modifier.width(10.dp))
+            val s2 = remember { MutableInteractionSource() }
+            val f2 by s2.collectIsFocusedAsState()
+            val h2 by s2.collectIsHoveredAsState()
+            Box(Modifier.clip(RoundedCornerShape(8.dp)).background(if (f2 || h2) Color.White else Color(0x33FFFFFF))
+                .clickable(interactionSource = s2, indication = null) { annuler() }.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Tx("Annuler", 15, if (f2 || h2) Color.Black else Color.White, gras = true)
+            }
+        }
+    }
+}

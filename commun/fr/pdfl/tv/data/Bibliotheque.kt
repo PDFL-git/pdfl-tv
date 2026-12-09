@@ -48,6 +48,8 @@ class Bibliotheque(val s: Serveur) {
     suspend fun telecharger(id: String, guid: String? = null): Telechargement =
         s.post("/api/titres/$id/telecharger", buildJsonObject { if (guid != null) put("guid", guid) }.toString())
     suspend fun annulerTelechargement(id: String) { s.texte("DELETE", "/api/titres/$id/telecharger") }
+    /** Onglet Téléchargements : en cours, puis terminés (7 jours). */
+    suspend fun telechargements(): List<LigneTelechargement> = s.get("/api/telechargements")
     /** Recherche sur le NAS, puis ce qui n'y est pas (catalogue TMDb). */
     suspend fun rechercheTout(q: String): List<Vignette> {
         val ici = recherche(q)

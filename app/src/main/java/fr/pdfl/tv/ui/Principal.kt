@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Search
@@ -126,6 +127,14 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
                 Onglet.MA_LISTE -> Grille("Ma liste", { App.bib.maListe() }, ouvrir, vide = { MemoireGrille.vider(); onglet = Onglet.FILMS })
                 Onglet.RECHERCHE -> Recherche(ouvrir)
                 Onglet.DECOUVRIR -> Accueil(ouvrir, CacheDecouvrir) { App.bib.decouvrir() }
+                Onglet.TELECHARGEMENTS -> fr.pdfl.tv.tableau.ListeTelechargements(
+                    charger = { App.bib.telechargements() },
+                    image = { url, m -> AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = m) },
+                    ouvrir = { pile.aller(Ecran.Fiche(it)) },
+                    annuler = if (App.serveur.profil?.admin == true) { id -> App.bib.annulerTelechargement(id) } else null,
+                    tele = true,
+                    entete = { Text("Téléchargements", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White) },
+                )
             }
         }
         // menu ouvert : l'écran s'assombrit derrière (comme Netflix)
@@ -170,6 +179,7 @@ private fun Menu(actuel: Onglet, ouvert: Boolean, ouvrirMenu: (Boolean) -> Unit,
             ElementMenu(Icons.Filled.Tv, "Séries", actuel == Onglet.SERIES, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.SERIES))) { choisir(Onglet.SERIES) }
             ElementMenu(Icons.Filled.Add, "Ma liste", actuel == Onglet.MA_LISTE, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.MA_LISTE))) { choisir(Onglet.MA_LISTE) }
             ElementMenu(Icons.Filled.Explore, "Découvrir", actuel == Onglet.DECOUVRIR, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.DECOUVRIR))) { choisir(Onglet.DECOUVRIR) }
+            ElementMenu(Icons.Filled.Download, "Téléchargements", actuel == Onglet.TELECHARGEMENTS, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.TELECHARGEMENTS))) { choisir(Onglet.TELECHARGEMENTS) }
             Spacer(Modifier.height(30.dp))
             ElementMenu(null, if (nom.isNotEmpty()) "$nom · changer" else "Changer de profil", false, ouvert, lettre = nom.take(1).uppercase()) { profils() }
             App.serveur.profil?.let { moi -> ElementMenu(Icons.Filled.AccountCircle, "Photo de profil", false, ouvert) { photo(moi) } }
