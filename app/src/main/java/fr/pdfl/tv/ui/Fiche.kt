@@ -45,6 +45,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
@@ -126,8 +129,12 @@ fun EcranFiche(pile: Pile, id: String) {
     // focus sur « Lecture » ; si le bouton n'est pas encore à l'écran (fiche longue), on descend jusqu'à lui d'abord
     LaunchedEffect(f?.id) {
         if (f == null) return@LaunchedEffect
-        delay(150)
-        if (runCatching { fLire.requestFocus() }.isFailure) { runCatching { liste.scrollToItem(1) }; delay(100); runCatching { fLire.requestFocus() } }
+        // plusieurs essais (le bouton peut mettre un peu de temps à apparaître), puis on remonte en haut de la fiche :
+        // titre, notes et bande-annonce visibles, le focus reste sur « Lecture »
+        var ok = false
+        repeat(10) { if (!ok) { delay(150); ok = runCatching { fLire.requestFocus() }.isSuccess } }
+        if (!ok) { runCatching { liste.scrollToItem(1) }; delay(100); runCatching { fLire.requestFocus() } }
+        delay(50); runCatching { liste.scrollToItem(0) }
     }
     LaunchedEffect(f?.id) {
         val x = f ?: return@LaunchedEffect
@@ -192,7 +199,13 @@ fun EcranFiche(pile: Pile, id: String) {
                 }
                 item {
                     // boutons
-                    Row(Modifier.padding(start = 48.dp, top = 22.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.padding(start = 48.dp, top = 22.dp, bottom = 10.dp)
+                        // ↑ depuis les boutons : rien n'est sélectionnable au-dessus, on remonte la fiche tout en haut
+                        .onPreviewKeyEvent { k ->
+                            if (k.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && k.key == androidx.compose.ui.input.key.Key.DirectionUp)
+                                portee.launch { liste.animateScrollToItem(0) }
+                            false
+                        }, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         val enCours = x.estFilm && x.position > 0 && !x.vu
                         when {
                             x.estSerie -> {
