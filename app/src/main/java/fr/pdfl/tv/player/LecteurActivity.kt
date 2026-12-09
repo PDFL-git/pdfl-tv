@@ -40,6 +40,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Forward10
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay10
@@ -118,6 +119,10 @@ class LecteurActivity : ComponentActivity() {
     private var cacherBarre: Job? = null
     /** Où mettre la sélection quand la barre apparaît : « lecture » (bouton ⏯) ou « barre » (barre de progression). */
     private val focusVoulu = mutableStateOf<String?>(null)
+    // infos techniques (bouton « Infos » ou touche Info de la télécommande)
+    private val infos = mutableStateOf(InfosLecture.affiche)
+    private val mesures = Mesures()
+    private fun basculerInfos() { infos.value = !infos.value; InfosLecture.affiche = infos.value }
 
     // ---- sous-titres texte mal calés (décalage trouvé par le serveur) : affichés plus tard par nos soins ----
     private var decalageMs = 0L
@@ -160,6 +165,7 @@ class LecteurActivity : ComponentActivity() {
             .setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000)
             .build()
         lecteur.videoChangeFrameRateStrategy = C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF   // on gère nous-mêmes (Frequence)
+        lecteur.addAnalyticsListener(mesures)
         lecteur.addListener(object : Player.Listener {
             override fun onTracksChanged(tracks: Tracks) { if (!pistesAppliquees && !tracks.isEmpty) { pistesAppliquees = true; appliquerPistes() } }
             override fun onPlaybackStateChanged(state: Int) {
@@ -337,6 +343,7 @@ class LecteurActivity : ComponentActivity() {
             KeyEvent.KEYCODE_MEDIA_PAUSE -> { if (event.action == KeyEvent.ACTION_DOWN) { lecteur.pause(); montrerBarre() }; return true }
             KeyEvent.KEYCODE_MEDIA_REWIND -> { if (event.action == KeyEvent.ACTION_DOWN) { avancer(-10_000); montrerBarre() }; return true }
             KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { if (event.action == KeyEvent.ACTION_DOWN) { avancer(10_000); montrerBarre() }; return true }
+            KeyEvent.KEYCODE_INFO -> { if (event.action == KeyEvent.ACTION_DOWN) basculerInfos(); return true }
             KeyEvent.KEYCODE_CAPTIONS, KeyEvent.KEYCODE_MENU -> { if (event.action == KeyEvent.ACTION_DOWN) { panneau.value = true; barre.value = true }; return true }
         }
         if (!barre.value) {
@@ -408,6 +415,7 @@ class LecteurActivity : ComponentActivity() {
                 }
             }, modifier = Modifier.fillMaxSize())
 
+            if (infos.value) PanneauInfos(this@LecteurActivity, lecteur, mesures, source, Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 28.dp))
             AnimatedVisibility(barre.value || erreur.value.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) { Commandes() }
             if (panneau.value) PanneauPistes()
         }
@@ -469,6 +477,7 @@ class LecteurActivity : ComponentActivity() {
                         fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
                     if (rang + 1 < file.size) BoutonLecteur(Icons.Filled.SkipNext, "Suivant") { finDuFilm() }
                     BoutonLecteur(Icons.Filled.Subtitles, "Audio et sous-titres") { panneau.value = true }
+                    BoutonLecteur(Icons.Filled.Info, if (infos.value) "Masquer les infos" else "Infos") { basculerInfos() }
                 }
             }
         }
