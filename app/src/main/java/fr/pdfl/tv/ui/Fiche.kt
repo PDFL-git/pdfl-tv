@@ -122,7 +122,13 @@ fun EcranFiche(pile: Pile, id: String) {
         val n = saison ?: return@LaunchedEffect
         episodes = runCatching { App.bib.episodes(id, n) }.getOrDefault(emptyList())
     }
-    LaunchedEffect(f?.id) { if (f != null) { delay(150); runCatching { fLire.requestFocus() } } }
+    val liste = androidx.compose.foundation.lazy.rememberLazyListState()
+    // focus sur « Lecture » ; si le bouton n'est pas encore à l'écran (fiche longue), on descend jusqu'à lui d'abord
+    LaunchedEffect(f?.id) {
+        if (f == null) return@LaunchedEffect
+        delay(150)
+        if (runCatching { fLire.requestFocus() }.isFailure) { runCatching { liste.scrollToItem(1) }; delay(100); runCatching { fLire.requestFocus() } }
+    }
     LaunchedEffect(f?.id) {
         val x = f ?: return@LaunchedEffect
         delay(3000)
@@ -159,7 +165,7 @@ fun EcranFiche(pile: Pile, id: String) {
         val memoriser: (Int?, Int?) -> Unit = { a, st -> portee.launch { runCatching { App.bib.memoriserChoix(id, v?.id, a, st ?: -1) } } }
 
         DefilementNetflix(0.05f) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 48.dp, bottom = 120.dp)) {
+            LazyColumn(Modifier.fillMaxSize(), state = liste, contentPadding = PaddingValues(top = 48.dp, bottom = 120.dp)) {
                 item {
                     Column(Modifier.padding(start = 48.dp).fillMaxWidth(0.5f)) {
                         if (x.logo != null) AsyncImage(x.logo, x.titre, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,

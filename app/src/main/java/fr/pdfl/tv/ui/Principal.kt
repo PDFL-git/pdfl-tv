@@ -45,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.draw.clip
@@ -140,19 +141,20 @@ private fun ElementMenu(icone: ImageVector?, texte: String, actif: Boolean, ouve
     Row(
         Modifier.padding(vertical = 4.dp, horizontal = 10.dp)
             .clip(RoundedCornerShape(6.dp))
-            .background(if (focus) Color.White else Color.Transparent)
+            .background(when { focus -> Color.White; actif -> Couleurs.violet.copy(alpha = 0.22f); else -> Color.Transparent })
             .clickable(interactionSource = source, indication = null) { onClick() }
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val c = when { focus -> Color.Black; actif -> Color.White; else -> Couleurs.grisFonce }
+        // écran en cours (Accueil, Films, Séries…) : violet des badges de résolution
+        val c = when { focus && actif -> Color(0xFF9333EA); focus -> Color.Black; actif -> Couleurs.violet; else -> Couleurs.grisFonce }
         if (icone != null) Icon(icone, texte, tint = c, modifier = Modifier.size(26.dp))
         else ImageProfil(App.serveur.profil, Modifier.size(26.dp).clip(RoundedCornerShape(4.dp)), 26.dp)
         if (ouvert) {
             Spacer(Modifier.width(16.dp))
             Text(texte, color = c, fontSize = 18.sp, fontWeight = if (actif || focus) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
         }
-        if (actif && !ouvert) Box(Modifier.padding(start = 4.dp).size(4.dp).clip(RoundedCornerShape(50)).background(Couleurs.rouge))
+
     }
 }
 
@@ -245,15 +247,16 @@ fun InfosEnTete(e: Vignette) {
 
 @Composable
 fun LigneMeta(note: Int?, annee: Int?, age: String, longueur: String, genres: List<String>, notes: Notes? = null) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (note != null && note > 0) Text("$note % de recommandation", color = Couleurs.vert, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+    // toujours sur une ligne (jamais un mot coupé en deux)
+    Row(Modifier.wrapContentWidth(Alignment.Start, unbounded = true), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (note != null && note > 0) Text("$note % de recommandation", color = Couleurs.vert, fontWeight = FontWeight.Bold, fontSize = 15.sp, softWrap = false, maxLines = 1)
         if (notes != null) NotesPubliques(notes, 15.sp)
-        if (annee != null) Text(annee.toString(), color = Couleurs.gris, fontSize = 15.sp)
+        if (annee != null) Text(annee.toString(), color = Couleurs.gris, fontSize = 15.sp, softWrap = false, maxLines = 1)
         val a = age.let { if (Regex("^\\d+$").matches(it)) "$it+" else it }
         if (a.isNotEmpty()) Puce(false, 22.dp) { Text(a, color = Color.White, maxLines = 1, style = androidx.compose.ui.text.TextStyle(fontSize = 13.sp,
             lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
                 androidx.compose.ui.text.style.LineHeightStyle.Trim.None))) }
-        if (longueur.isNotEmpty()) Text(longueur, color = Couleurs.gris, fontSize = 15.sp)
+        if (longueur.isNotEmpty()) Text(longueur, color = Couleurs.gris, fontSize = 15.sp, softWrap = false, maxLines = 1)
     }
     if (genres.isNotEmpty()) Text(genres.take(3).joinToString(" · "), color = Couleurs.gris, fontSize = 15.sp, maxLines = 1,
         modifier = Modifier.padding(top = 4.dp))
@@ -283,8 +286,8 @@ private fun NotesPubliques(n: Notes, taille: androidx.compose.ui.unit.TextUnit) 
 private fun NoteRt(v: Int, tomate: Boolean, quoi: String, taille: androidx.compose.ui.unit.TextUnit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         IconeNote(tomate, v >= 60, Modifier.size(18.dp))
-        Text("$v %", color = Color.White, fontSize = taille, fontWeight = FontWeight.Bold)
-        Text(quoi, color = Couleurs.gris, fontSize = taille * 0.85f)
+        Text("$v %", color = Color.White, fontSize = taille, fontWeight = FontWeight.Bold, softWrap = false, maxLines = 1)
+        Text(quoi, color = Couleurs.gris, fontSize = taille * 0.85f, softWrap = false, maxLines = 1)
     }
 }
 

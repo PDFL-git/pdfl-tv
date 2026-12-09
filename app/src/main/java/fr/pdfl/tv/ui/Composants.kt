@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
@@ -188,6 +189,7 @@ fun Carte(
     }
 }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun Rangee(
     titre: String,
@@ -198,14 +200,21 @@ fun Rangee(
     onClick: (Vignette) -> Unit,
 ) {
     if (elements.isEmpty()) return
+    val premier = focusPremier ?: remember { FocusRequester() }
+    val etat = androidx.compose.foundation.lazy.rememberLazyListState()
     Column(Modifier.padding(bottom = 18.dp)) {
         Text(titre, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 48.dp, bottom = 10.dp))
         LazyRow(
+            // en arrivant d'une autre rangée (↑ / ↓) : on entre sur la 1re vignette (comme Netflix), pas sur celle d'en dessous
+            modifier = Modifier.focusProperties {
+                enter = { if (etat.firstVisibleItemIndex == 0) premier else FocusRequester.Default }
+            },
+            state = etat,
             contentPadding = PaddingValues(horizontal = 48.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             itemsIndexed(elements, key = { _, e -> e.id }) { i, e ->
-                Carte(e, modifier = if (i == 0 && focusPremier != null) Modifier.focusRequester(focusPremier) else Modifier,
+                Carte(e, modifier = if (i == 0) Modifier.focusRequester(premier) else Modifier,
                     largeur = largeur, auFocus = auFocus, onClick = onClick)
             }
         }
