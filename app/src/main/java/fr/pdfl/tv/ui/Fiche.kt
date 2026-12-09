@@ -182,6 +182,9 @@ fun EcranFiche(pile: Pile, id: String) {
     LaunchedEffect(id, f?.telechargeable, relireDispo) {
         if (f?.telechargeable == true) runCatching { App.bib.disponibilite(id) }.onSuccess { dispo = it }.onFailure { messageTel = it.message ?: "erreur" }
     }
+    // le bouton « Recherche sur C411… » (sélectionné) est remplacé par Télécharger / Pas encore disponible :
+    // on remet la sélection sur le nouveau bouton (sinon elle partait dans le menu de gauche, qui s'ouvrait)
+    LaunchedEffect(dispo) { if (dispo != null) { delay(120); runCatching { fLire.requestFocus() } } }
     LaunchedEffect(f?.telechargement?.actif) { while (f?.telechargement?.actif == true) { delay(3000); rafraichir++ } }
     LaunchedEffect(f?.absent) { if (f?.absent == false && rafraichir > 0) { delay(300); runCatching { fLire.requestFocus() } } }
     val telecharger: (String?) -> Unit = { guid ->
