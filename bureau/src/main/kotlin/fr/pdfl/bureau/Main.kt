@@ -34,20 +34,20 @@ object Prefs : Stockage {
 object Reglages {
     /** Son envoyé tel quel à l'ampli (TrueHD, DTS-HD, Atmos) : seulement si le PC est branché sur un ampli. */
     val passthrough = mutableStateOf(Prefs.oui("passthrough", false))
-    val pleinEcran = mutableStateOf(Prefs.oui("pleinEcran", true))
+    val pleinEcran = mutableStateOf(true)   // toujours (plus de réglage : le mieux pour tout le monde)
     /** Décodage par la carte graphique (sinon par le processeur, si l'image fait des carrés). */
-    val decodageMateriel = mutableStateOf(Prefs.oui("decodageMateriel", true))
+    val decodageMateriel = mutableStateOf(true)   // toujours (plus de réglage : le mieux pour tout le monde)
     fun changerDecodage(v: Boolean) { decodageMateriel.value = v; Prefs.ecrireOui("decodageMateriel", v) }
     fun changerPassthrough(v: Boolean) { passthrough.value = v; Prefs.ecrireOui("passthrough", v) }
     fun changerPleinEcran(v: Boolean) { pleinEcran.value = v; Prefs.ecrireOui("pleinEcran", v) }
     /** Écran calé sur la fréquence du film (23,976 Hz…), comme la Shield. */
-    val frequence = mutableStateOf(Prefs.oui("frequence", true))
+    val frequence = mutableStateOf(true)   // toujours (plus de réglage : le mieux pour tout le monde)
     fun changerFrequence(v: Boolean) { frequence.value = v; Prefs.ecrireOui("frequence", v) }
     /** Infos techniques en direct pendant la lecture (touche I). */
     val infos = mutableStateOf(Prefs.oui("infos", false))
     fun changerInfos(v: Boolean) { infos.value = v; Prefs.ecrireOui("infos", v) }
     /** Bandes-annonces en fond (accueil, fiches). */
-    val bandesAnnonces = mutableStateOf(Prefs.oui("bandesAnnonces", true))
+    val bandesAnnonces = mutableStateOf(true)   // toujours (plus de réglage : le mieux pour tout le monde)
     fun changerBandesAnnonces(v: Boolean) { bandesAnnonces.value = v; Prefs.ecrireOui("bandesAnnonces", v); if (!v) BandeAnnonce.arreter() }
 }
 

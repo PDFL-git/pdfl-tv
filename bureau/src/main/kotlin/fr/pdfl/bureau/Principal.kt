@@ -205,13 +205,9 @@ private fun MenuProfil(changerProfil: () -> Unit, famille: () -> Unit, photo: (f
             if (p?.admin == true) DropdownMenuItem(text = { Text("Gérer la famille (profils, appareils)", color = Color.White) }, onClick = { ouvert = false; famille() })
             if (p?.admin == true) DropdownMenuItem(text = { Text("Tableau de bord (lectures, débit, processeur)", color = Color.White) }, onClick = { ouvert = false; tableau() })
             HorizontalDivider(color = Color(0x33FFFFFF))
-            Reglage("Lecture en plein écran", Reglages.pleinEcran.value) { Reglages.changerPleinEcran(it) }
-            Reglage("Bandes-annonces en fond", Reglages.bandesAnnonces.value) { Reglages.changerBandesAnnonces(it) }
-            Reglage("Écran à la fréquence du film (24 Hz)", Reglages.frequence.value) { Reglages.changerFrequence(it) }
-            Reglage("Infos techniques pendant la lecture (touche I)", Reglages.infos.value) { Reglages.changerInfos(it) }
-            Reglage("Décodage par la carte graphique", Reglages.decodageMateriel.value) { Reglages.changerDecodage(it) }
+            // un seul réglage : le son tel quel n'a de sens qu'avec un ampli (sinon plus de son du tout)
             Reglage("Son tel quel vers l'ampli (TrueHD, DTS-HD, Atmos)", Reglages.passthrough.value) { Reglages.changerPassthrough(it) }
-            Text("À activer seulement si ce PC est branché à un ampli en HDMI.", color = Couleurs.grisFonce, fontSize = 12.sp,
+            Text("Seulement si ce PC est branché à un ampli en HDMI. Infos techniques pendant un film : touche I.", color = Couleurs.grisFonce, fontSize = 12.sp,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             HorizontalDivider(color = Color(0x33FFFFFF))
             Text("PDFL pour PC · version ${if (App.version > 0) "0.${App.version}" else "dev"}", color = Couleurs.grisFonce, fontSize = 12.sp,
