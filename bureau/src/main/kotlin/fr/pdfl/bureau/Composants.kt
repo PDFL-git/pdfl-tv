@@ -147,11 +147,15 @@ fun LigneMeta(note: Int?, annee: String?, age: String, longueur: String, notes: 
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (note != null && note > 0) Cellule { Text("$note % de recommandation", color = Couleurs.vert, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, softWrap = false) }
         if (notes != null) NotesPubliques(notes, 16.sp)
-        if (!annee.isNullOrEmpty()) Cellule { Text(annee, color = Couleurs.gris, fontSize = 16.sp, maxLines = 1, softWrap = false) }
+        // année, âge et durée restent ensemble : s'ils ne tiennent pas, ils passent à la ligne tous les trois
         val a = if (Regex("^\\d+$").matches(age)) "$age+" else age
-        if (a.isNotEmpty()) Cellule { Box(Modifier.height(22.dp).border(1.dp, Color(0x99FFFFFF), RoundedCornerShape(3.dp)).padding(horizontal = 7.dp),
-            contentAlignment = Alignment.Center) { Text(a, color = Color.White, style = styleBadge.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium), maxLines = 1, softWrap = false) } }
-        if (longueur.isNotEmpty()) Cellule { Text(longueur, color = Couleurs.gris, fontSize = 16.sp, maxLines = 1, softWrap = false) }
+        if (!annee.isNullOrEmpty() || a.isNotEmpty() || longueur.isNotEmpty())
+            Row(Modifier.height(26.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (!annee.isNullOrEmpty()) Text(annee, color = Couleurs.gris, fontSize = 16.sp, maxLines = 1, softWrap = false)
+                if (a.isNotEmpty()) Box(Modifier.height(22.dp).border(1.dp, Color(0x99FFFFFF), RoundedCornerShape(3.dp)).padding(horizontal = 7.dp),
+                    contentAlignment = Alignment.Center) { Text(a, color = Color.White, style = styleBadge.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium), maxLines = 1, softWrap = false) }
+                if (longueur.isNotEmpty()) Text(longueur, color = Couleurs.gris, fontSize = 16.sp, maxLines = 1, softWrap = false)
+            }
     }
 }
 
