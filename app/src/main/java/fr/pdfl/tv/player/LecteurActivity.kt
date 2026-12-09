@@ -93,6 +93,9 @@ import kotlinx.coroutines.launch
  * son envoyé tel quel à l'ampli, pistes selon la règle de la maison, commandes à la télécommande :
  * OK = pause / lecture · ← → = reculer / avancer de 10 s · ↑ ↓ (ou Menu) = audio et sous-titres · Retour = quitter.
  */
+/** Repli « son décodé par l'appareil », le temps que l'appli reste ouverte. */
+private var sonDecode = false
+
 @OptIn(UnstableApi::class)
 class LecteurActivity : ComponentActivity() {
     private lateinit var lecteur: ExoPlayer
@@ -161,9 +164,9 @@ class LecteurActivity : ComponentActivity() {
 
         val s = App.serveur
         val donnees = OkHttpDataSource.Factory(s.http).setDefaultRequestProperties(mapOf("Authorization" to (s.entete() ?: "")))
-        // appareil qui ne sait pas envoyer le son tel quel (TrueHD, DTS-HD… : AUDIO_TRACK_WRITE_FAILED) :
-        // le son est décodé par l'appareil lui-même (PCM), retenu pour cet appareil
-        compat = getSharedPreferences("pdfl", MODE_PRIVATE).getBoolean("audioCompat", false)
+        // le son n'a pas pu être envoyé tel quel à l'ampli (AUDIO_TRACK_WRITE_FAILED : ampli éteint, mauvaise entrée…) :
+        // son décodé par l'appareil jusqu'à ce que l'appli soit fermée (pas retenu : l'ampli peut revenir)
+        compat = sonDecode
         val rendus = object : DefaultRenderersFactory(this) {
             override fun buildAudioSink(context: android.content.Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink? =
                 if (!compat) super.buildAudioSink(context, enableFloatOutput, enableAudioTrackPlaybackParams)
@@ -261,7 +264,7 @@ class LecteurActivity : ComponentActivity() {
             (compat && error.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED)
         if (!audioKo || intent.getBooleanExtra("repli", false)) return false
         val v = source ?: return false
-        getSharedPreferences("pdfl", MODE_PRIVATE).edit().putBoolean("audioCompat", true).apply()
+        sonDecode = true
         val actuelle = pistes.firstOrNull { it.Type == "Audio" && it.Index == audio }
         val a = Pistes.audioCompatible(pistes, actuelle) ?: actuelle
         val st = if (a != null && a.Index != actuelle?.Index) Pistes.sousTitreSelon(pistes, a)?.Index else sous
