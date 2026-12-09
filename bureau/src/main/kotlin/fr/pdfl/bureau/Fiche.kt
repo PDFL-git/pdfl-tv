@@ -176,7 +176,13 @@ fun EcranFiche(pile: Pile, id: String) {
                                 val enCours = x.estFilm && x.position > 0 && !x.vu
                                 when {
                                     // pas sur le NAS (Découvrir) : rien à lire pour l'instant
-                                    x.absent && x.telechargement?.actif == true && App.serveur.profil?.admin != true -> Bouton("Téléchargement en cours", Icons.Filled.Download, principal = true) { }
+                                    // non administrateur : simple indication (rien à cliquer)
+                                    x.absent && x.telechargement?.actif == true && App.serveur.profil?.admin != true ->
+                                        Row(Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0x33FFFFFF)).padding(horizontal = 18.dp, vertical = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(Icons.Filled.Download, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                                            Text("Téléchargement en cours", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
+                                        }
                                     x.absent && x.demandable -> {
                                         val moi = x.demande?.moi == true
                                         Bouton(if (moi) "Demande envoyée" else "Demander ce film", if (moi) Icons.Filled.Check else Icons.Filled.Add, principal = true, actif = moi) {
