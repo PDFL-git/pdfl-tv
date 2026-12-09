@@ -413,7 +413,12 @@ fun EcranFiche(pile: Pile, id: String) {
                 if (c == "oui") portee.launch {
                     messageTel = "Suppression…"
                     runCatching { App.bib.supprimerFilm(x.id) }
-                        .onSuccess { b -> if (b.erreurs.isEmpty()) { CacheAccueil.vider(); pile.retour() } else messageTel = "Suppression incomplète : " + b.erreurs.joinToString(" ; ") }
+                        .onSuccess { b ->
+                            // la jaquette disparaît tout de suite des listes gardées en mémoire
+                            CacheAccueil.vider(); CacheDecouvrir.vider()
+                            MemoireGrille.listes.replaceAll { _, l -> l.filterNot { it.id == x.id } }
+                            if (b.erreurs.isEmpty()) pile.retour() else messageTel = "Suppression incomplète : " + b.erreurs.joinToString(" ; ")
+                        }
                         .onFailure { messageTel = it.message ?: "erreur" }
                 }
             }

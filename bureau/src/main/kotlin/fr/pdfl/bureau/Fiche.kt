@@ -240,7 +240,11 @@ fun EcranFiche(pile: Pile, id: String) {
                                     supprimer = false; messageTel = "Suppression…"
                                     portee.launch {
                                         runCatching { App.bib.supprimerFilm(x.id) }
-                                            .onSuccess { b -> if (b.erreurs.isEmpty()) { CacheAccueil.vider(); pile.retour() } else messageTel = "Suppression incomplète : " + b.erreurs.joinToString(" ; ") }
+                                            .onSuccess { b ->
+                                                CacheAccueil.vider(); CacheDecouvrir.vider()
+                                                Memoire.listes.replaceAll { _, l -> l.filterNot { it.id == x.id } }
+                                                if (b.erreurs.isEmpty()) pile.retour() else messageTel = "Suppression incomplète : " + b.erreurs.joinToString(" ; ")
+                                            }
                                             .onFailure { messageTel = it.message ?: "erreur" }
                                     }
                                 }
