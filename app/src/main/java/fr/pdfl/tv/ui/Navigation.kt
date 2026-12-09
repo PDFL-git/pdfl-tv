@@ -95,6 +95,7 @@ fun AppPdfl() {
             Ecran.Tableau -> EcranTableau(pile)
             is Ecran.Avatar -> EcranAvatar(pile, e.profil)
         } }
+        NotificationsTv(pile)
         FenetreMiseAJour()
     }
 }

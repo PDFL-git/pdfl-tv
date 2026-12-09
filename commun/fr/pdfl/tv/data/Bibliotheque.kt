@@ -78,6 +78,8 @@ class Bibliotheque(val s: Serveur) {
     /** « Télécharger dès que disponible » (true) ou l'annuler (false). */
     suspend fun surveiller(id: String, oui: Boolean) { s.texte(if (oui) "POST" else "DELETE", "/api/titres/$id/surveiller", corps = if (oui) "{}" else null) }
     suspend fun notifications(): List<Notification> = s.get("/api/notifications")
+    /** Centre de notifications : les dernières, lues comprises. */
+    suspend fun toutesNotifications(): List<Notification> = s.get("/api/notifications", mapOf("toutes" to 1))
     suspend fun notificationsLues(ns: List<String>) {
         s.texte("POST", "/api/notifications/lues", corps = kotlinx.serialization.json.buildJsonObject {
             put("n", kotlinx.serialization.json.JsonArray(ns.map { kotlinx.serialization.json.JsonPrimitive(it) }))

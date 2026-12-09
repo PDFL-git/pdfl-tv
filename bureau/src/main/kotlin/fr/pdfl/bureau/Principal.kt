@@ -102,15 +102,6 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
     var recherche by Memoire.recherche
     val defile = Memoire.defile
     val opaque by remember { derivedStateOf { defile.firstVisibleItemIndex > 0 || defile.firstVisibleItemScrollOffset > 40 } }
-    // notifications (téléchargement lancé / prêt à regarder) : bandeau en bas, relues toutes les minutes
-    LaunchedEffect(Unit) {
-        while (true) {
-            runCatching { App.bib.notifications() }.onSuccess { l ->
-                if (l.isNotEmpty()) { App.message.value = "🔔 " + l.joinToString("  ·  ") { it.texte }; runCatching { App.bib.notificationsLues(l.map { it.n }) } }
-            }
-            delay(60_000)
-        }
-    }
     LaunchedEffect(Unit) {
         runCatching { App.bib.moi() }.onSuccess { App.serveur.profil = it }
             .onFailure { if (it is ErreurServeur && it.code == 401) { CacheAccueil.vider(); Memoire.vider(); pile.remplacerTout(Ecran.Profils) } }
@@ -150,13 +141,16 @@ private fun BarreHaut(actuel: Onglet, opaque: Boolean, recherche: String, cherch
         verticalAlignment = Alignment.CenterVertically,
     ) {
         LogoPdfl(30.dp, Modifier.main().clickable { choisir(Onglet.ACCUEIL) })
-        Spacer(Modifier.width(40.dp))
+        Spacer(Modifier.width(36.dp))
+        // recherche à gauche d'« Accueil » ; à droite : la cloche des notifications et le profil
+        ChampRecherche(recherche, chercher)
+        Spacer(Modifier.width(26.dp))
         listOf(Onglet.ACCUEIL, Onglet.FILMS, Onglet.SERIES, Onglet.MA_LISTE, Onglet.DECOUVRIR, Onglet.TELECHARGEMENTS).forEach { o ->
             LienHaut(o.nom, o == actuel && recherche.isBlank()) { choisir(o) }
             Spacer(Modifier.width(22.dp))
         }
         Spacer(Modifier.weight(1f))
-        ChampRecherche(recherche, chercher)
+        Cloche(App.pile)
         Spacer(Modifier.width(22.dp))
         MenuProfil(changerProfil, famille, photo, tableau)
     }

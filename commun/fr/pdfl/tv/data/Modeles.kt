@@ -311,7 +311,7 @@ data class Sortie(val date: Long = 0, val type: String = "", val pays: String = 
 data class Disponibilite(val versions: Int = 0, val trouvees: Int = 0, val refus: List<String> = emptyList(), val sortie: Sortie? = null, val surveille: Boolean = false)
 
 @Serializable
-data class Notification(val n: String = "", val texte: String = "", val id: String? = null, val date: Long = 0)
+data class Notification(val n: String = "", val texte: String = "", val id: String? = null, val date: Long = 0, val lu: Boolean = false)
 
 /** « Sortie numérique prévue vers le 2 janvier 2027 (estimation : 45 jours après le cinéma) » */
 fun texteSortie(d: Disponibilite): String {

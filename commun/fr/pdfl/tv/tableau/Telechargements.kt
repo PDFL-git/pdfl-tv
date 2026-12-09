@@ -68,6 +68,7 @@ fun ListeTelechargements(
         }
     }
     val premier = remember { FocusRequester() }
+    var refocus by remember { mutableIntStateOf(0) }    // après Accepter / Refuser : la ligne disparaît, la sélection revient en tête
     Column(modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 28.dp)) {
         entete()
         val x = l
@@ -80,12 +81,13 @@ fun ListeTelechargements(
                 items(x, key = { it.id }) { d ->
                     Ligne(d, image, Modifier.then(if (x.first().id == d.id) Modifier.focusRequester(premier) else Modifier), ouvrir,
                         annuler?.let { a -> { portee.launch { runCatching { a(d.id) }; tour++ } } },
-                        decider?.let { dc -> { oui: Boolean -> portee.launch { runCatching { dc(d.id, oui) }.onFailure { erreur = it.message ?: "erreur" }; tour++ } } }, admin)
+                        decider?.let { dc -> { oui: Boolean -> portee.launch { runCatching { dc(d.id, oui) }.onFailure { erreur = it.message ?: "erreur" }; refocus++; tour++ } } }, admin)
                 }
             }
         }
     }
     if (tele) LaunchedEffect(l?.isNotEmpty()) { if (l?.isNotEmpty() == true) { delay(150); runCatching { premier.requestFocus() } } }
+    if (tele) LaunchedEffect(l, refocus) { if (refocus > 0 && l?.isNotEmpty() == true) { delay(120); runCatching { premier.requestFocus() } } }
 }
 
 @Composable

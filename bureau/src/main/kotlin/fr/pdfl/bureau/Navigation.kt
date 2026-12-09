@@ -93,6 +93,16 @@ fun AppPdfl(pile: Pile) {
             Ecran.Tableau -> EcranTableau(pile)
             is Ecran.Avatar -> EcranAvatar(pile, e.profil)
         }
+        // notifications : relues toutes les 15 s (cloche) ; les nouvelles s'affichent aussi en bas de l'écran
+        LaunchedEffect(Unit) {
+            while (true) {
+                val j = App.serveur.jetonProfil
+                if (j.isNotEmpty()) fr.pdfl.tv.data.CentreNotifications.relire(App.bib, j)
+                delay(15_000)
+            }
+        }
+        val nv = fr.pdfl.tv.data.CentreNotifications.nouvelle.value
+        LaunchedEffect(nv) { if (nv.isNotEmpty()) { App.message.value = nv; fr.pdfl.tv.data.CentreNotifications.nouvelle.value = "" } }
         // message (erreur de lecture…) en bas de l'écran, 6 s
         val m = App.message.value
         if (m.isNotEmpty()) {

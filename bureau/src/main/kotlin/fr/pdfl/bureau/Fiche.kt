@@ -110,6 +110,8 @@ fun EcranFiche(pile: Pile, id: String) {
     var releases by remember(id) { mutableStateOf<List<fr.pdfl.tv.data.Release>?>(null) }
     var voirReleases by remember(id) { mutableStateOf(false) }
     var corriger by remember(id) { mutableStateOf(false) }
+    // demande en attente : la fiche est relue toutes les 10 s (acceptée → téléchargement, refusée…)
+    LaunchedEffect(f?.demande != null) { while (f?.demande != null) { kotlinx.coroutines.delay(10_000); rafraichir++ } }
     var supprimer by remember(id) { mutableStateOf(false) }       // administrateur : confirmation de suppression        // administrateur : film mal reconnu
     var qCorr by remember(id) { mutableStateOf("") }
     var resCorr by remember(id) { mutableStateOf<List<fr.pdfl.tv.data.ResultatTmdb>?>(null) }
@@ -405,6 +407,7 @@ fun EcranFiche(pile: Pile, id: String) {
             }
         }
         Retour(pile)
+        Cloche(pile, Modifier.align(Alignment.TopEnd).padding(top = 26.dp, end = 30.dp))
     }
 }
 
