@@ -226,8 +226,8 @@ private fun Accueil(pile: Pile, defile: androidx.compose.foundation.lazy.LazyLis
     var erreur by remember(cache) { mutableStateOf("") }
     val lecture = App.retourLecture.value
     LaunchedEffect(cache, lecture) {
-        val frais = System.currentTimeMillis() - cache.date < 2 * 60_000 && cache.lecture == lecture
-        if (rangees.isNotEmpty() && frais) return@LaunchedEffect
+        // toujours relu en arrière-plan (la liste en mémoire s'affiche tout de suite) : un téléchargement lancé
+        // ou fini depuis apparaît sans attendre
         runCatching { charger() }
             .onSuccess { a ->
                 rangees = a.rangees.filter { it.elements.isNotEmpty() }
