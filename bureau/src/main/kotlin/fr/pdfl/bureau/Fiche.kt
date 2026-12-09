@@ -209,10 +209,7 @@ fun EcranFiche(pile: Pile, id: String) {
                                     }
                                     x.absent && x.telechargeable -> {
                                         Bouton("Télécharger", Icons.Filled.Download, principal = true) { telecharger(null) }
-                                        Bouton("Choisir la version", Icons.Filled.Tune) {
-                                            voirReleases = !voirReleases
-                                            if (voirReleases) { releases = null; portee.launch { runCatching { App.bib.releases(id) }.onSuccess { releases = it.releases }.onFailure { voirReleases = false; messageTel = it.message ?: "erreur" } } }
-                                        }
+                                // plus de choix de version : toujours la meilleure (règle de la maison, serveur)
                                     }
                                     x.absent -> Bouton("Pas encore sur le NAS", Icons.Filled.CloudOff, principal = true) { App.message.value = "Les séries ne se téléchargent pas encore." }
                                     x.estSerie -> {
