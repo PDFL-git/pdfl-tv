@@ -24,7 +24,7 @@ sealed class Ecran {
     data class Avatar(val profil: fr.pdfl.tv.data.Profil) : Ecran()
 }
 
-enum class Onglet { RECHERCHE, ACCUEIL, SERIES, FILMS, MA_LISTE }
+enum class Onglet { RECHERCHE, ACCUEIL, SERIES, FILMS, MA_LISTE, DECOUVRIR }
 
 class Pile(depart: Ecran) {
     val ecrans = mutableStateListOf(depart)

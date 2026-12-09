@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
@@ -141,6 +142,8 @@ fun EcranFiche(pile: Pile, id: String) {
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                 val enCours = x.estFilm && x.position > 0 && !x.vu
                                 when {
+                                    // pas sur le NAS (Découvrir) : rien à lire pour l'instant
+                                    x.absent -> Bouton("Pas encore sur le NAS", Icons.Filled.CloudOff, principal = true) { App.message.value = "Le bouton Télécharger arrive bientôt." }
                                     x.estSerie -> {
                                         val ep = x.suivant
                                         Bouton(if (ep != null) "${if (ep.position > 0) "Reprendre" else "Lecture"} S${ep.saison} É${ep.numero}" else "Lecture",
@@ -169,7 +172,7 @@ fun EcranFiche(pile: Pile, id: String) {
                                 Bouton(null, if (x.liste) Icons.Filled.Check else Icons.Filled.Add, actif = x.liste) { agir { App.bib.mettreDansListe(id, !x.liste) } }
                                 Bouton(null, Icons.Filled.ThumbUp, actif = x.maNote == 1) { agir { App.bib.noter(id, if (x.maNote == 1) 0 else 1) } }
                                 Bouton(null, Icons.Filled.ThumbDown, actif = x.maNote == -1) { agir { App.bib.noter(id, if (x.maNote == -1) 0 else -1) } }
-                                Bouton(null, if (x.vu) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, actif = x.vu) { agir { App.bib.marquerVu(id, !x.vu) } }
+                                if (!x.absent) Bouton(null, if (x.vu) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, actif = x.vu) { agir { App.bib.marquerVu(id, !x.vu) } }
                             }
                         }
                     }
@@ -220,7 +223,7 @@ fun EcranFiche(pile: Pile, id: String) {
                                 saison?.toString()) { c -> saison = c.toInt() }
                         }
                         Spacer(Modifier.height(10.dp))
-                        episodes.forEach { ep -> LigneEpisode(ep) { Lecteur.lancer(listOf(ep.id), debut = if (ep.vu) 0L else reprise(ep.position)) } }
+                        episodes.forEach { ep -> LigneEpisode(ep) { if (!x.absent) Lecteur.lancer(listOf(ep.id), debut = if (ep.vu) 0L else reprise(ep.position)) } }
                     }
                 }
                 if (x.estSaga) item { GrilleSaga(x.films) { pile.aller(Ecran.Fiche(it.id)) } }

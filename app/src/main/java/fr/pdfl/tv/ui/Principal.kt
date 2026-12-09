@@ -33,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Search
@@ -81,12 +82,15 @@ import fr.pdfl.tv.data.Vignette
 import kotlinx.coroutines.delay
 
 /** Données de l'accueil gardées en mémoire (retour instantané depuis une fiche). */
-object CacheAccueil {
+open class CacheRangees {
     var rangees: List<RangeeDonnees> = emptyList()
     var vedette: Vignette? = null
     var date = 0L
     fun vider() { rangees = emptyList(); vedette = null; date = 0L }
 }
+object CacheAccueil : CacheRangees()
+/** Découvrir : tout le catalogue TMDb (même ce qui n'est pas sur le NAS). */
+object CacheDecouvrir : CacheRangees()
 
 /** Onglet en cours, gardé quand on ouvre une fiche (retour au même endroit). */
 object MemoireOnglet { val onglet = mutableStateOf(Onglet.ACCUEIL) }
@@ -121,6 +125,7 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
                 Onglet.SERIES -> Grille("Séries", { App.bib.series() }, ouvrir, alphabet = true)
                 Onglet.MA_LISTE -> Grille("Ma liste", { App.bib.maListe() }, ouvrir, vide = { MemoireGrille.vider(); onglet = Onglet.FILMS })
                 Onglet.RECHERCHE -> Recherche(ouvrir)
+                Onglet.DECOUVRIR -> Accueil(ouvrir, CacheDecouvrir) { App.bib.decouvrir() }
             }
         }
         // menu ouvert : l'écran s'assombrit derrière (comme Netflix)
@@ -164,6 +169,7 @@ private fun Menu(actuel: Onglet, ouvert: Boolean, ouvrirMenu: (Boolean) -> Unit,
             ElementMenu(Icons.Filled.Movie, "Films", actuel == Onglet.FILMS, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.FILMS))) { choisir(Onglet.FILMS) }
             ElementMenu(Icons.Filled.Tv, "Séries", actuel == Onglet.SERIES, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.SERIES))) { choisir(Onglet.SERIES) }
             ElementMenu(Icons.Filled.Add, "Ma liste", actuel == Onglet.MA_LISTE, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.MA_LISTE))) { choisir(Onglet.MA_LISTE) }
+            ElementMenu(Icons.Filled.Explore, "Découvrir", actuel == Onglet.DECOUVRIR, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.DECOUVRIR))) { choisir(Onglet.DECOUVRIR) }
             Spacer(Modifier.height(30.dp))
             ElementMenu(null, if (nom.isNotEmpty()) "$nom · changer" else "Changer de profil", false, ouvert, lettre = nom.take(1).uppercase()) { profils() }
             App.serveur.profil?.let { moi -> ElementMenu(Icons.Filled.AccountCircle, "Photo de profil", false, ouvert) { photo(moi) } }
@@ -199,21 +205,21 @@ private fun ElementMenu(icone: ImageVector?, texte: String, actif: Boolean, ouve
 
 // ---------------- accueil : grande zone du haut = film sélectionné, rangées en dessous ----------------
 @Composable
-private fun Accueil(ouvrir: (Vignette) -> Unit) {
-    var rangees by remember { mutableStateOf(CacheAccueil.rangees) }
-    var choisi by remember { mutableStateOf(CacheAccueil.vedette ?: rangees.firstOrNull()?.elements?.firstOrNull()) }
+private fun Accueil(ouvrir: (Vignette) -> Unit, cache: CacheRangees = CacheAccueil, charger: suspend () -> fr.pdfl.tv.data.Accueil = { App.bib.accueil() }) {
+    var rangees by remember(cache) { mutableStateOf(cache.rangees) }
+    var choisi by remember(cache) { mutableStateOf(cache.vedette ?: rangees.firstOrNull()?.elements?.firstOrNull()) }
     var bandeAnnonce by remember { mutableStateOf<String?>(null) }
     var baLocale by remember { mutableStateOf(false) }
     var erreur by remember { mutableStateOf("") }
     val premier = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        if (rangees.isNotEmpty() && System.currentTimeMillis() - CacheAccueil.date < 2 * 60_000) return@LaunchedEffect
-        runCatching { App.bib.accueil() }
+    LaunchedEffect(cache) {
+        if (rangees.isNotEmpty() && System.currentTimeMillis() - cache.date < 2 * 60_000) return@LaunchedEffect
+        runCatching { charger() }
             .onSuccess { a ->
                 val l = a.rangees.filter { it.elements.isNotEmpty() }
-                CacheAccueil.rangees = l; CacheAccueil.vedette = a.vedette.firstOrNull(); CacheAccueil.date = System.currentTimeMillis()
+                cache.rangees = l; cache.vedette = a.vedette.firstOrNull(); cache.date = System.currentTimeMillis()
                 rangees = l
-                if (choisi == null) choisi = CacheAccueil.vedette ?: l.firstOrNull()?.elements?.firstOrNull()
+                if (choisi == null) choisi = cache.vedette ?: l.firstOrNull()?.elements?.firstOrNull()
             }
             .onFailure { if (rangees.isEmpty()) erreur = it.message ?: "erreur" }
     }
@@ -502,7 +508,7 @@ private fun Recherche(ouvrir: (Vignette) -> Unit) {
     LaunchedEffect(texte) {
         if (texte.trim().length < 2) { res = emptyList(); return@LaunchedEffect }
         delay(350)
-        res = runCatching { App.bib.recherche(texte.trim()) }.getOrDefault(emptyList())
+        res = runCatching { App.bib.rechercheTout(texte.trim()) }.getOrDefault(emptyList())
     }
     Column(Modifier.fillMaxSize().padding(top = 32.dp)) {
         Row(Modifier.padding(start = 48.dp), verticalAlignment = Alignment.CenterVertically) {

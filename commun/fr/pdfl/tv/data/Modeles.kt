@@ -68,6 +68,8 @@ data class Vignette(
     val duree: Int? = null,
     val badges: List<Badge> = emptyList(),
     val vu: Boolean = false,
+    /** true : pas (encore) sur le NAS (Découvrir, catalogue TMDb). */
+    val absent: Boolean = false,
     val progression: Float = 0f,
     val bandeAnnonce: String? = null,
     /** true : la bande-annonce est gardée sur le serveur (/api/bandes-annonces/<id>). */
@@ -164,6 +166,8 @@ data class Fiche(
     val duree: Int? = null,
     val liste: Boolean = false,
     val vu: Boolean = false,
+    /** true : pas (encore) sur le NAS (fiche lue sur TMDb, aucun fichier). */
+    val absent: Boolean = false,
     val progression: Float = 0f,
     val position: Int = 0,
     val badges: List<Badge> = emptyList(),

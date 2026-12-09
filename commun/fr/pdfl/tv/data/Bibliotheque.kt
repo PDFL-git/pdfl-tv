@@ -40,6 +40,16 @@ class Bibliotheque(val s: Serveur) {
     suspend fun series(): List<Vignette> = s.get("/api/series")
     suspend fun maListe(): List<Vignette> = s.get("/api/maliste")
     suspend fun recherche(q: String): List<Vignette> = s.get("/api/recherche", mapOf("q" to q))
+    /** Découvrir : tout le catalogue TMDb (rangées), même ce qui n'est pas sur le NAS. */
+    suspend fun decouvrir(): Accueil = s.get("/api/decouvrir")
+    suspend fun rechercheTmdb(q: String): List<Vignette> = s.get("/api/decouvrir/recherche", mapOf("q" to q))
+    /** Recherche sur le NAS, puis ce qui n'y est pas (catalogue TMDb). */
+    suspend fun rechercheTout(q: String): List<Vignette> {
+        val ici = recherche(q)
+        val ailleurs = runCatching { rechercheTmdb(q) }.getOrDefault(emptyList())
+        val vus = ici.map { it.id }.toMutableSet()
+        return ici + ailleurs.filter { it.absent && vus.add(it.id) }
+    }
 
     suspend fun fiche(id: String): Fiche = corriger(s.get<Fiche>("/api/titres/$id"))
     suspend fun similaires(id: String): List<Vignette> = s.get("/api/titres/$id/similaires")

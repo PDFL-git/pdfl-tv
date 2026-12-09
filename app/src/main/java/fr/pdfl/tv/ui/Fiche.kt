@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
@@ -139,6 +140,7 @@ fun EcranFiche(pile: Pile, id: String) {
     val etatActeurs = androidx.compose.foundation.lazy.rememberLazyListState()
     // boutons et pistes : la fiche reste tout en haut (titre, notes, bande-annonce derrière) ; plus bas (distribution…) elle défile
     var enHautFige by remember { mutableStateOf(false) }
+    var infoAbsent by remember { mutableStateOf(false) }
     fun Modifier.enHaut() = this.onFocusChanged { f ->
         enHautFige = f.hasFocus      // quitter les boutons / pistes (vers la distribution…) : la fiche peut de nouveau défiler
         if (f.hasFocus && (liste.firstVisibleItemIndex != 0 || liste.firstVisibleItemScrollOffset != 0)) portee.launch { liste.animateScrollToItem(0) }
@@ -226,6 +228,9 @@ fun EcranFiche(pile: Pile, id: String) {
                         }, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         val enCours = x.estFilm && x.position > 0 && !x.vu
                         when {
+                            // pas sur le NAS (Découvrir) : rien à lire pour l'instant
+                            x.absent -> Bouton(if (infoAbsent) "Téléchargement : bientôt" else "Pas encore sur le NAS", Icons.Filled.CloudOff, principal = true,
+                                modifier = Modifier.focusRequester(fLire)) { infoAbsent = !infoAbsent }
                             x.estSerie -> {
                                 val ep: Suivant? = x.suivant
                                 val txt = if (ep != null) "${if (ep.position > 0) "Reprendre" else "Lecture"} S${ep.saison} É${ep.numero}" else "Lecture"
@@ -251,7 +256,7 @@ fun EcranFiche(pile: Pile, id: String) {
                         }
                         if (x.bandesAnnonces.isNotEmpty()) Bouton(null, Icons.Filled.Movie) { plein = true }
                         Bouton(null, if (x.liste) Icons.Filled.Check else Icons.Filled.Add, actif = x.liste) { agir { App.bib.mettreDansListe(id, !x.liste) } }
-                        Bouton(null, if (x.vu) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, actif = x.vu) { agir { App.bib.marquerVu(id, !x.vu) } }
+                        if (!x.absent) Bouton(null, if (x.vu) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, actif = x.vu) { agir { App.bib.marquerVu(id, !x.vu) } }
                         Bouton(null, Icons.Filled.ThumbUp, actif = x.maNote == 1) { agir { App.bib.noter(id, if (x.maNote == 1) 0 else 1) } }
                         Bouton(null, Icons.Filled.ThumbDown, actif = x.maNote == -1) { agir { App.bib.noter(id, if (x.maNote == -1) 0 else -1) } }
                     }
@@ -273,7 +278,7 @@ fun EcranFiche(pile: Pile, id: String) {
                         }
                         Spacer(Modifier.height(14.dp))
                         LazyRow(contentPadding = PaddingValues(horizontal = 48.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            items(episodes, key = { it.id }) { ep -> CarteEpisode(ep) { lancer(ctx, listOf(ep.id), debut = if (ep.vu) 0L else reprise(ep.position)) } }
+                            items(episodes, key = { it.id }) { ep -> CarteEpisode(ep) { if (!x.absent) lancer(ctx, listOf(ep.id), debut = if (ep.vu) 0L else reprise(ep.position)) } }
                         }
                     }
                 }

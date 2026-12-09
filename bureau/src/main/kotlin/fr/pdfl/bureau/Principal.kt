@@ -70,13 +70,16 @@ import fr.pdfl.tv.data.Vignette
 import kotlinx.coroutines.delay
 
 /** Accueil gardé en mémoire (retour instantané depuis une fiche). */
-object CacheAccueil {
+open class CacheRangees {
     var rangees: List<RangeeDonnees> = emptyList()
     var vedette: Vignette? = null
     var date = 0L
     var lecture = -1
     fun vider() { rangees = emptyList(); vedette = null; date = 0L }
 }
+object CacheAccueil : CacheRangees()
+/** Découvrir : tout le catalogue TMDb (même ce qui n'est pas sur le NAS). */
+object CacheDecouvrir : CacheRangees()
 
 /** Ouvre la bonne fiche (un épisode ouvre sa série) ; lire = lancer tout de suite. */
 fun ouvrir(pile: Pile, v: Vignette) = pile.aller(Ecran.Fiche(if (v.estEpisode && v.serie != null) v.serie!! else v.id))
@@ -87,9 +90,10 @@ object Memoire {
     val onglet = mutableStateOf(Onglet.ACCUEIL)
     val recherche = mutableStateOf("")
     var defile = androidx.compose.foundation.lazy.LazyListState()
+    var defileDecouvrir = androidx.compose.foundation.lazy.LazyListState()
     val grilles = mutableMapOf<Any, androidx.compose.foundation.lazy.grid.LazyGridState>()
     val listes = mutableMapOf<Any, List<Vignette>>()
-    fun vider() { onglet.value = Onglet.ACCUEIL; recherche.value = ""; defile = androidx.compose.foundation.lazy.LazyListState(); grilles.clear(); listes.clear() }
+    fun vider() { onglet.value = Onglet.ACCUEIL; recherche.value = ""; defile = androidx.compose.foundation.lazy.LazyListState(); grilles.clear(); listes.clear(); defileDecouvrir = androidx.compose.foundation.lazy.LazyListState(); CacheDecouvrir.vider() }
 }
 
 @Composable
@@ -106,6 +110,7 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
         when {
             recherche.trim().length >= 2 -> Recherche(pile, recherche.trim())
             onglet == Onglet.ACCUEIL -> Accueil(pile, defile)
+            onglet == Onglet.DECOUVRIR -> Accueil(pile, Memoire.defileDecouvrir, CacheDecouvrir) { App.bib.decouvrir() }
             onglet == Onglet.FILMS -> Grille("Films", onglet) { App.bib.films() }.let { GrilleVue(pile, it) }
             onglet == Onglet.SERIES -> Grille("Séries", onglet) { App.bib.series() }.let { GrilleVue(pile, it) }
             else -> Grille("Ma liste", onglet) { App.bib.maListe() }.let { GrilleVue(pile, it) }
@@ -126,7 +131,7 @@ private fun BarreHaut(actuel: Onglet, opaque: Boolean, recherche: String, cherch
     ) {
         LogoPdfl(30.dp, Modifier.main().clickable { choisir(Onglet.ACCUEIL) })
         Spacer(Modifier.width(40.dp))
-        listOf(Onglet.ACCUEIL, Onglet.FILMS, Onglet.SERIES, Onglet.MA_LISTE).forEach { o ->
+        listOf(Onglet.ACCUEIL, Onglet.FILMS, Onglet.SERIES, Onglet.MA_LISTE, Onglet.DECOUVRIR).forEach { o ->
             LienHaut(o.nom, o == actuel && recherche.isBlank()) { choisir(o) }
             Spacer(Modifier.width(22.dp))
         }
@@ -205,19 +210,20 @@ private fun Reglage(t: String, v: Boolean, change: (Boolean) -> Unit) {
 
 // ---------------- accueil : grande image en haut, rangées en dessous ----------------
 @Composable
-private fun Accueil(pile: Pile, defile: androidx.compose.foundation.lazy.LazyListState) {
-    var rangees by remember { mutableStateOf(CacheAccueil.rangees) }
-    var vedette by remember { mutableStateOf(CacheAccueil.vedette) }
-    var erreur by remember { mutableStateOf("") }
+private fun Accueil(pile: Pile, defile: androidx.compose.foundation.lazy.LazyListState, cache: CacheRangees = CacheAccueil,
+                    charger: suspend () -> fr.pdfl.tv.data.Accueil = { App.bib.accueil() }) {
+    var rangees by remember(cache) { mutableStateOf(cache.rangees) }
+    var vedette by remember(cache) { mutableStateOf(cache.vedette) }
+    var erreur by remember(cache) { mutableStateOf("") }
     val lecture = App.retourLecture.value
-    LaunchedEffect(lecture) {
-        val frais = System.currentTimeMillis() - CacheAccueil.date < 2 * 60_000 && CacheAccueil.lecture == lecture
+    LaunchedEffect(cache, lecture) {
+        val frais = System.currentTimeMillis() - cache.date < 2 * 60_000 && cache.lecture == lecture
         if (rangees.isNotEmpty() && frais) return@LaunchedEffect
-        runCatching { App.bib.accueil() }
+        runCatching { charger() }
             .onSuccess { a ->
                 rangees = a.rangees.filter { it.elements.isNotEmpty() }
-                if (vedette == null || CacheAccueil.vedette == null) vedette = a.vedette.firstOrNull() ?: rangees.firstOrNull()?.elements?.firstOrNull()
-                CacheAccueil.rangees = rangees; CacheAccueil.vedette = vedette; CacheAccueil.date = System.currentTimeMillis(); CacheAccueil.lecture = lecture
+                if (vedette == null || cache.vedette == null) vedette = a.vedette.firstOrNull() ?: rangees.firstOrNull()?.elements?.firstOrNull()
+                cache.rangees = rangees; cache.vedette = vedette; cache.date = System.currentTimeMillis(); cache.lecture = lecture
             }
             .onFailure { if (rangees.isEmpty()) erreur = it.message ?: "erreur" }
     }
@@ -270,7 +276,7 @@ private fun Vedette(pile: Pile, v: Vignette, bas: androidx.compose.ui.unit.Dp, m
             Text(v.resume, color = Color.White, fontSize = 18.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 26.sp)
             Spacer(Modifier.height(22.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Bouton("Lecture", Icons.Filled.PlayArrow, principal = true) { if (v.type == "film") lireVignette(v) else ouvrir(pile, v) }
+                if (!v.absent) Bouton("Lecture", Icons.Filled.PlayArrow, principal = true) { if (v.type == "film") lireVignette(v) else ouvrir(pile, v) }
                 Bouton("Plus d'infos", Icons.Filled.Info) { ouvrir(pile, v) }
             }
         }
@@ -312,7 +318,7 @@ private fun CarteLarge(e: Vignette, pile: Pile) {
 @Composable
 private fun Recherche(pile: Pile, q: String) {
     var res by remember { mutableStateOf<List<Vignette>?>(null) }
-    LaunchedEffect(q) { delay(300); res = runCatching { App.bib.recherche(q) }.getOrDefault(emptyList()) }
+    LaunchedEffect(q) { delay(300); res = runCatching { App.bib.rechercheTout(q) }.getOrDefault(emptyList()) }
     Column(Modifier.fillMaxSize().padding(top = 84.dp)) {
         val l = res
         Text(if (l == null) "Recherche…" else if (l.isEmpty()) "Aucun résultat pour « $q »" else "Résultats pour « $q »",
