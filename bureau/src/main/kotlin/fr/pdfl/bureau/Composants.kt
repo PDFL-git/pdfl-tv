@@ -268,7 +268,14 @@ fun Carte(e: Vignette, largeur: Int = 300, modifier: Modifier = Modifier, lire: 
         else Text(e.titre, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.align(Alignment.BottomStart).padding(10.dp))
         if (haut.isNotEmpty()) LigneBadges(haut, Modifier.align(Alignment.TopStart).padding(6.dp), petit = true)
-        if (e.absent) Text("Pas sur le NAS", color = Color(0xFFE4E4E7), fontSize = 11.sp, fontWeight = FontWeight.Bold,
+        val tl = e.telechargement
+        if (tl != null) {
+            Text("⬇ ${(tl * 100).toInt()} %", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(4.dp)).background(Couleurs.rouge).padding(horizontal = 6.dp, vertical = 2.dp))
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0x66FFFFFF))) {
+                Box(Modifier.fillMaxWidth(tl.coerceIn(0f, 1f)).height(4.dp).background(Couleurs.rouge))
+            }
+        } else if (e.absent) Text("Pas sur le NAS", color = Color(0xFFE4E4E7), fontSize = 11.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xB3000000)).padding(horizontal = 6.dp, vertical = 2.dp))
         if (e.estEpisode && e.episode != null) Text(e.episode, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = if (haut.isEmpty()) 6.dp else 26.dp, end = 8.dp))

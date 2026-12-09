@@ -224,6 +224,17 @@ private fun Accueil(ouvrir: (Vignette) -> Unit, cache: CacheRangees = CacheAccue
             .onFailure { if (rangees.isEmpty()) erreur = it.message ?: "erreur" }
     }
     LaunchedEffect(rangees.isNotEmpty()) { if (rangees.isNotEmpty()) { delay(200); runCatching { premier.requestFocus() } } }
+    // téléchargement en cours : l'avancement des vignettes est relu toutes les 10 s
+    val telechEnCours = rangees.any { r -> r.elements.any { it.telechargement != null } }
+    LaunchedEffect(telechEnCours) {
+        while (telechEnCours) {
+            delay(10_000)
+            runCatching { charger() }.onSuccess { a ->
+                val l = a.rangees.filter { it.elements.isNotEmpty() }
+                cache.rangees = l; cache.date = System.currentTimeMillis(); rangees = l
+            }
+        }
+    }
     // bande-annonce : après 2,5 s sur la même vignette (comme Netflix)
     LaunchedEffect(choisi?.id) {
         bandeAnnonce = null

@@ -227,6 +227,14 @@ private fun Accueil(pile: Pile, defile: androidx.compose.foundation.lazy.LazyLis
             }
             .onFailure { if (rangees.isEmpty()) erreur = it.message ?: "erreur" }
     }
+    // téléchargement en cours : l'avancement des vignettes est relu toutes les 10 s
+    val telechEnCours = rangees.any { r -> r.elements.any { it.telechargement != null } }
+    LaunchedEffect(telechEnCours) {
+        while (telechEnCours) {
+            delay(10_000)
+            runCatching { charger() }.onSuccess { a -> rangees = a.rangees.filter { it.elements.isNotEmpty() }; cache.rangees = rangees; cache.date = System.currentTimeMillis() }
+        }
+    }
     if (rangees.isEmpty()) {
         Text(if (erreur.isEmpty()) "Chargement…" else "Serveur injoignable : $erreur", color = Couleurs.gris, modifier = Modifier.fillMaxSize().padding(120.dp))
         return

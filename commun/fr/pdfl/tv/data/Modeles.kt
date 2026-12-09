@@ -70,6 +70,8 @@ data class Vignette(
     val vu: Boolean = false,
     /** true : pas (encore) sur le NAS (Découvrir, catalogue TMDb). */
     val absent: Boolean = false,
+    /** En téléchargement : avancement (0 à 1), sinon null. */
+    val telechargement: Float? = null,
     val progression: Float = 0f,
     val bandeAnnonce: String? = null,
     /** true : la bande-annonce est gardée sur le serveur (/api/bandes-annonces/<id>). */
