@@ -130,6 +130,7 @@ fun AvecMenu(pile: Pile, contenu: @Composable () -> Unit) {
 }
 
 // ---------------- menu de gauche (comme Netflix : icônes, s'ouvre avec les noms quand on y va) ----------------
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 private fun Menu(actuel: Onglet, ouvert: Boolean, ouvrirMenu: (Boolean) -> Unit, choisir: (Onglet) -> Unit, profils: () -> Unit, famille: () -> Unit, photo: (fr.pdfl.tv.data.Profil) -> Unit) {
     val largeur by animateDpAsState(if (ouvert) 320.dp else 72.dp, label = "menu")
