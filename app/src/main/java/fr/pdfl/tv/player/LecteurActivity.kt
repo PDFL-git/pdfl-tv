@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
+import android.content.Intent
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -95,6 +96,7 @@ import kotlinx.coroutines.launch
 @OptIn(UnstableApi::class)
 class LecteurActivity : ComponentActivity() {
     private lateinit var lecteur: ExoPlayer
+    private var compat = false
     private var file: List<String> = emptyList()
     private var rang = 0
     private var element: Fiche? = null
@@ -159,7 +161,16 @@ class LecteurActivity : ComponentActivity() {
 
         val s = App.serveur
         val donnees = OkHttpDataSource.Factory(s.http).setDefaultRequestProperties(mapOf("Authorization" to (s.entete() ?: "")))
-        val rendus = DefaultRenderersFactory(this).setEnableDecoderFallback(true)
+        // appareil qui ne sait pas envoyer le son tel quel (TrueHD, DTS-HD… : AUDIO_TRACK_WRITE_FAILED) :
+        // le son est décodé par l'appareil lui-même (PCM), retenu pour cet appareil
+        compat = getSharedPreferences("pdfl", MODE_PRIVATE).getBoolean("audioCompat", false)
+        val rendus = object : DefaultRenderersFactory(this) {
+            override fun buildAudioSink(context: android.content.Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink? =
+                if (!compat) super.buildAudioSink(context, enableFloatOutput, enableAudioTrackPlaybackParams)
+                else @Suppress("DEPRECATION") androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
+                    .setAudioCapabilities(androidx.media3.exoplayer.audio.AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES)
+                    .setEnableFloatOutput(enableFloatOutput).setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams).build()
+        }.setEnableDecoderFallback(true)
         lecteur = ExoPlayer.Builder(this, rendus)
             .setMediaSourceFactory(DefaultMediaSourceFactory(donnees))
             .setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000)
@@ -180,6 +191,7 @@ class LecteurActivity : ComponentActivity() {
                 if (reason == Player.DISCONTINUITY_REASON_SEEK) { filCues.clear(); vueDecalee?.setCues(emptyList()) }
             }
             override fun onPlayerError(error: PlaybackException) {
+                if (repliAudio(error)) return
                 erreur.value = "Lecture impossible : ${error.errorCodeName}"
                 barre.value = true
             }
@@ -212,7 +224,9 @@ class LecteurActivity : ComponentActivity() {
         val memeVersion = versionDemandee != null || c.version == null || c.version == v.id
         val aVoulu = audioDemande ?: c.audio.takeIf { memeVersion }
         val sVoulu = sousDemande ?: c.sous.takeIf { memeVersion }
-        val a = pistes.firstOrNull { it.Type == "Audio" && it.Index == aVoulu } ?: Pistes.audioParDefaut(pistes)
+        var a = pistes.firstOrNull { it.Type == "Audio" && it.Index == aVoulu } ?: Pistes.audioParDefaut(pistes)
+        // son décodé par l'appareil : une piste TrueHD / DTS ne peut pas être jouée → même langue dans un format décodable
+        if (compat && a != null && !Pistes.decodable(a)) Pistes.audioCompatible(pistes, a)?.let { a = it }
         audio = a?.Index
         sous = when {
             sVoulu == -1 -> null
@@ -235,6 +249,30 @@ class LecteurActivity : ComponentActivity() {
             demarrerSuivi()
             montrerBarre()
         }
+    }
+
+    /**
+     * Le son ne passe pas (l'appareil ou l'ampli refuse TrueHD / DTS-HD…) : on retient « son décodé par l'appareil »
+     * et on relance au même endroit avec une piste de la même langue que l'appareil sait décoder (E-AC-3, AC-3…).
+     */
+    private fun repliAudio(error: PlaybackException): Boolean {
+        val audioKo = error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED ||
+            error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED ||
+            (compat && error.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED)
+        if (!audioKo || intent.getBooleanExtra("repli", false)) return false
+        val v = source ?: return false
+        getSharedPreferences("pdfl", MODE_PRIVATE).edit().putBoolean("audioCompat", true).apply()
+        val actuelle = pistes.firstOrNull { it.Type == "Audio" && it.Index == audio }
+        val a = Pistes.audioCompatible(pistes, actuelle) ?: actuelle
+        val st = if (a != null && a.Index != actuelle?.Index) Pistes.sousTitreSelon(pistes, a)?.Index else sous
+        val pos = (lecteur.currentPosition / 1000).coerceAtLeast(0)
+        startActivity(Intent(this, LecteurActivity::class.java).apply {
+            putStringArrayListExtra("ids", ArrayList(file.drop(rang)))
+            putExtra("version", v.id); a?.let { putExtra("audio", it.Index) }; putExtra("sous", st ?: -1)
+            putExtra("debut", pos); putExtra("repli", true)
+        })
+        finish()
+        return true
     }
 
     /** Pistes du serveur (numéros du fichier) → pistes du lecteur (même ordre que dans le MKV). */

@@ -88,6 +88,20 @@ object Pistes {
         return fr.firstOrNull { !vfq(it) } ?: fr.firstOrNull() ?: utiles.firstOrNull() ?: au.firstOrNull()
     }
 
+    /** Formats que tout appareil sait décoder lui-même (sans les envoyer tels quels à l'ampli). */
+    private val DECODABLES = listOf("eac3", "ac3", "aac", "opus", "mp3", "flac", "vorbis")
+    fun decodable(p: Piste) = (p.Codec ?: "").lowercase(Locale.ROOT).let { c -> c in DECODABLES || c.startsWith("pcm") }
+
+    /** Repli quand l'appareil n'arrive pas à jouer le son (TrueHD, DTS-HD… refusés) : même langue, format décodable
+     *  (E-AC-3 > AC-3 > AAC…), sinon n'importe quelle langue décodable. */
+    fun audioCompatible(p: List<Piste>, actuelle: Piste?): Piste? {
+        val au = p.filter { it.Type == "Audio" && decodable(it) && !annexe(it) }
+        val rang = { x: Piste -> DECODABLES.indexOf((x.Codec ?: "").lowercase(Locale.ROOT)).let { if (it < 0) 9 else it } }
+        val memeLangue = au.filter { actuelle == null || estFr(it) == estFr(actuelle) && (estFr(it) || code(it) == code(actuelle)) }
+        return (memeLangue.ifEmpty { au.filter { estFr(it) } }.ifEmpty { au })
+            .sortedWith(compareBy<Piste>({ vfq(it) }, { rang(it) }, { -(it.Channels ?: 0) }, { it.Index })).firstOrNull()
+    }
+
     /** Index Jellyfin du sous-titre à afficher selon la langue de l'audio ; null = aucun. */
     fun sousTitreSelon(p: List<Piste>, audio: Piste?): Piste? {
         val audioFr = audio?.let { estFr(it) } ?: true
