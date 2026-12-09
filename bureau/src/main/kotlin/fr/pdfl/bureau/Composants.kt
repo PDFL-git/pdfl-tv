@@ -45,6 +45,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.draw.clip
@@ -142,12 +143,11 @@ fun Puce(plein: Boolean, h: androidx.compose.ui.unit.Dp, contenu: @Composable ()
 /** Ligne « 84 % de recommandation · 2022 · 16+ · 2 h 10 min ». */
 @Composable
 fun LigneMeta(note: Int?, annee: String?, age: String, longueur: String, notes: Notes? = null) {
-    // passe à la ligne si la place manque (petit écran) au lieu d'écraser un texte en colonne
-    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    // toujours sur une seule ligne : prend sa largeur naturelle, même si la colonne est plus étroite (petit écran),
+    // au lieu d'écraser la durée en colonne ou de la passer à la ligne
+    Row(Modifier.wrapContentWidth(Alignment.Start, unbounded = true), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (note != null && note > 0) Cellule { Text("$note % de recommandation", color = Couleurs.vert, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, softWrap = false) }
         if (notes != null) NotesPubliques(notes, 16.sp)
-        // année, âge et durée restent ensemble : s'ils ne tiennent pas, ils passent à la ligne tous les trois
         val a = if (Regex("^\\d+$").matches(age)) "$age+" else age
         if (!annee.isNullOrEmpty() || a.isNotEmpty() || longueur.isNotEmpty())
             Row(Modifier.height(26.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
