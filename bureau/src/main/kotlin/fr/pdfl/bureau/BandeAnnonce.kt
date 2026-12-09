@@ -314,6 +314,7 @@ object BandeAnnonce {
                 info = ImageInfo(ColorInfo(ColorType.BGRA_8888, ColorAlphaType.OPAQUE, null), w, hh)
             }
             var bandeHaut = -1; var bandeBas = -1
+            val mesuresBandes = HashMap<Pair<Int, Int>, Int>()
             var audioAjoute = false
             var suivi = System.currentTimeMillis()
             var rendus = 0
@@ -356,14 +357,16 @@ object BandeAnnonce {
                     // octet de transparence laissé à 0 par mpv : mis à 255, sinon la carte graphique mélange la vidéo
                     // avec l'image de fond (le réglage « opaque » seul ne suffit pas)
                     var i = 3; while (i < octets.size) { octets[i] = -1; i += 4 }
-                    // bandes noires (film en 2.39 dans une vidéo 16/9) : cherchées de temps en temps, on garde les plus fines
-                    // trouvées (une scène sombre en donne de trop grandes ; une image toute noire est ignorée)
+                    // bandes noires (film en 2.39 dans une vidéo 16/9) : mesurées de temps en temps, on garde la hauteur
+                    // la plus fréquente (avant : la plus fine, et un logo de studio plein cadre au début annulait tout ;
+                    // une scène sombre en donne de trop grandes, plus rares ; une image toute noire est ignorée)
                     if (rendus % 12 == 0) {
                         val t = lignesNoires(octets, larg, haut, true); val b = lignesNoires(octets, larg, haut, false)
                         if (t < haut / 3 && b < haut / 3) {
-                            bandeHaut = if (bandeHaut < 0) t else minOf(bandeHaut, t)
-                            bandeBas = if (bandeBas < 0) b else minOf(bandeBas, b)
-                            bandes = (if (bandeHaut > 6) bandeHaut + 2 else 0) to (if (bandeBas > 6) bandeBas + 2 else 0)
+                            mesuresBandes.merge((t / 4) to (b / 4), 1, Int::plus)
+                            val (mh, mb) = mesuresBandes.maxByOrNull { it.value }!!.key
+                            bandeHaut = mh * 4; bandeBas = mb * 4
+                            bandes = (if (bandeHaut > 6) bandeHaut + 4 else 0) to (if (bandeBas > 6) bandeBas + 4 else 0)
                         }
                     }
                     val img = Image.makeRaster(info, octets, larg * 4)
