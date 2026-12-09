@@ -277,6 +277,26 @@ private fun Accueil(ouvrir: (Vignette) -> Unit, cache: CacheRangees = CacheAccue
         bandeAnnonce = e.bandeAnnonce
     }
 
+    val normales = remember(rangees) { rangees.filter { it.suite == null } }
+    val grille = rangees.firstOrNull { it.suite != null }
+    var ajout by remember(cache, grille?.titre) { mutableStateOf(emptyList<Vignette>()) }
+    var fini by remember(cache, grille?.titre) { mutableStateOf(false) }
+    val colonnes = ((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 96 + 12) / (260 + 12)).coerceAtLeast(1)
+    val lignes = remember(grille, ajout, colonnes) { grille?.let { (it.elements + ajout).distinctBy { v -> v.id }.chunked(colonnes) } ?: emptyList() }
+    val frRetourGrille = remember { FocusRequester() }
+    LaunchedEffect(retourActif, lignes.size) { if (retourActif != null && rangeeRetour > normales.size) { delay(250); runCatching { frRetourGrille.requestFocus() } } }
+    // au bas de la page (3 lignes avant la fin) : on demande la suite de la grille
+    if (grille != null) LaunchedEffect(cache, grille.titre) {
+        androidx.compose.runtime.snapshotFlow { (defile.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) to defile.layoutInfo.totalItemsCount }
+            .collect { (dernier, total) ->
+                if (!fini && total > 0 && dernier >= total - 3) {
+                    val n = (grille.elements + ajout).distinctBy { it.id }
+                    val l = runCatching { App.bib.suiteDecouvrir(grille.suite!!, n.size) }.getOrNull() ?: return@collect
+                    val nouveaux = l.filter { v -> n.none { it.id == v.id } }
+                    if (nouveaux.isEmpty()) fini = true else ajout = ajout + nouveaux
+                }
+            }
+    }
     Box(Modifier.fillMaxSize()) {
         // fond : image du titre sélectionné en haut à droite, fondue dans le noir
         Crossfade(choisi, label = "fond", modifier = Modifier.fillMaxWidth().fillMaxHeight(0.72f).align(Alignment.TopEnd)) { e ->
@@ -300,11 +320,26 @@ private fun Accueil(ouvrir: (Vignette) -> Unit, cache: CacheRangees = CacheAccue
             }
             DefilementNetflix(0.02f) {
                 LazyColumn(Modifier.fillMaxSize(), state = defile, contentPadding = PaddingValues(bottom = 200.dp)) {
-                    itemsIndexed(rangees, key = { _, r -> r.titre }) { i, r ->
+                    itemsIndexed(normales, key = { _, r -> r.titre }) { i, r ->
                         Rangee(r.titre, r.elements, auFocus = { choisi = it; cache.element = it.id; cache.rangee = i },
-                            focusPremier = if (r.titre == rangees.first().titre) premier else null,
-                            retour = if (i == rangeeRetour) retourActif else null,
-                            plus = if (r.suite != null) { n -> App.bib.suiteDecouvrir(r.suite!!, n) } else null, onClick = ouvrir)
+                            focusPremier = if (r.titre == normales.first().titre) premier else null,
+                            retour = if (i == rangeeRetour) retourActif else null, onClick = ouvrir)
+                    }
+                    // rangée sans fin (« Dernières sorties ») : grille qui se remplit vers le bas, comme une bibliothèque
+                    grille?.let { r ->
+                        item(key = "titre-" + r.titre) {
+                            Text(r.titre, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 48.dp, bottom = 10.dp))
+                        }
+                        itemsIndexed(lignes, key = { j, _ -> "ligne-" + r.titre + "-" + j }) { j, ligne ->
+                            val n = normales.size + 1 + j        // place de la ligne dans la liste (retour d'une fiche)
+                            Row(Modifier.padding(start = 48.dp, end = 48.dp, top = 6.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                ligne.forEach { f ->
+                                    val fr = if (f.id == retourActif && n == rangeeRetour) frRetourGrille else null
+                                    Carte(f, modifier = if (fr != null) Modifier.focusRequester(fr) else Modifier, largeur = 260,
+                                        auFocus = { choisi = it; cache.element = it.id; cache.rangee = n }, onClick = ouvrir)
+                                }
+                            }
+                        }
                     }
                 }
             }

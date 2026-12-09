@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -249,7 +250,29 @@ private fun Accueil(pile: Pile, defile: androidx.compose.foundation.lazy.LazyLis
         Text(if (erreur.isEmpty()) "Chargement…" else "Serveur injoignable : $erreur", color = Couleurs.gris, modifier = Modifier.fillMaxSize().padding(120.dp))
         return
     }
+    val grille = rangees.firstOrNull { it.suite != null }
+    var ajout by remember(cache, grille?.titre) { mutableStateOf(emptyList<Vignette>()) }
+    var fini by remember(cache, grille?.titre) { mutableStateOf(false) }
+    val tousGrille = remember(grille, ajout) { grille?.let { (it.elements + ajout).distinctBy { v -> v.id } } ?: emptyList() }
+    // au bas de la page (3 lignes avant la fin) : on demande la suite de la grille
+    if (grille != null) LaunchedEffect(cache, grille.titre) {
+        androidx.compose.runtime.snapshotFlow { (defile.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) to defile.layoutInfo.totalItemsCount }
+            .collect { (dernier, total) ->
+                if (!fini && total > 0 && dernier >= total - 3) {
+                    val n = (grille.elements + ajout).distinctBy { it.id }
+                    val l = runCatching { App.bib.suiteDecouvrir(grille.suite!!, n.size) }.getOrNull() ?: return@collect
+                    val nouveaux = l.filter { v -> n.none { it.id == v.id } }
+                    if (nouveaux.isEmpty()) fini = true else ajout = ajout + nouveaux
+                }
+            }
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        // grille : autant de colonnes que la largeur en permet (cartes de 260 px au moins), élargies pour remplir la ligne
+        val ecart = 10
+        val place = maxWidth.value.toInt() - 112
+        val colonnes = ((place + ecart) / (260 + ecart)).coerceAtLeast(1)
+        val largeurCarte = (place - ecart * (colonnes - 1)) / colonnes
+        val lignes = remember(tousGrille, colonnes) { tousGrille.chunked(colonnes) }
         val hauteurVedette = maxHeight * 0.82f
         LazyColumn(state = defile, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 80.dp)) {
             // les rangées remontent sur le bas de la grande image (comme Netflix) : la grande image annonce une hauteur plus
@@ -262,8 +285,19 @@ private fun Accueil(pile: Pile, defile: androidx.compose.foundation.lazy.LazyLis
                     })
                 }
             }
-            items(rangees, key = { it.titre }) { r ->
-                Rangee(r.titre, r.elements, lire = ::lireVignette, plus = if (r.suite != null) { n -> App.bib.suiteDecouvrir(r.suite!!, n) } else null) { ouvrir(pile, it) }
+            items(rangees.filter { it.suite == null }, key = { it.titre }) { r ->
+                Rangee(r.titre, r.elements, lire = ::lireVignette) { ouvrir(pile, it) }
+            }
+            // rangée sans fin (« Dernières sorties ») : une grille qui se remplit vers le bas, comme une bibliothèque
+            grille?.let { r ->
+                item(key = "titre-" + r.titre) {
+                    Text(r.titre, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 56.dp, bottom = 12.dp))
+                }
+                itemsIndexed(lignes, key = { i, _ -> "ligne-" + r.titre + "-" + i }) { _, ligne ->
+                    Row(Modifier.padding(start = 56.dp, end = 56.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(ecart.dp)) {
+                        ligne.forEach { f -> Carte(f, largeurCarte, lire = ::lireVignette) { ouvrir(pile, it) } }
+                    }
+                }
             }
         }
     }
