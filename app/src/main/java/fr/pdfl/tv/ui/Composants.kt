@@ -226,7 +226,7 @@ fun Rangee(
     val iRetour = remember(retour) { if (retour == null) -1 else elements.indexOfFirst { it.id == retour } }
     val etat = androidx.compose.foundation.lazy.rememberLazyListState(maxOf(0, iRetour))
     val frRetour = remember { FocusRequester() }
-    if (iRetour >= 0) LaunchedEffect(Unit) { kotlinx.coroutines.delay(200); runCatching { frRetour.requestFocus() } }
+    if (iRetour >= 0) androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(200); runCatching { frRetour.requestFocus() } }
     Column(Modifier.padding(bottom = 18.dp)) {
         Text(titre, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 48.dp, bottom = 10.dp))
         LazyRow(
