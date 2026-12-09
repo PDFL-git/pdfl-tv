@@ -314,7 +314,7 @@ object BandeAnnonce {
                 info = ImageInfo(ColorInfo(ColorType.BGRA_8888, ColorAlphaType.OPAQUE, null), w, hh)
             }
             var bandeHaut = -1; var bandeBas = -1
-            val mesuresBandes = HashMap<Pair<Int, Int>, Int>()
+            val mesuresHaut = HashMap<Int, Int>(); val mesuresBas = HashMap<Int, Int>()
             var audioAjoute = false
             var suivi = System.currentTimeMillis()
             var rendus = 0
@@ -363,10 +363,11 @@ object BandeAnnonce {
                     if (rendus % 12 == 0) {
                         val t = lignesNoires(octets, larg, haut, true); val b = lignesNoires(octets, larg, haut, false)
                         if (t < haut / 3 && b < haut / 3) {
-                            mesuresBandes.merge((t / 4) to (b / 4), 1, Int::plus)
-                            val (mh, mb) = mesuresBandes.maxByOrNull { it.value }!!.key
-                            bandeHaut = mh * 4; bandeBas = mb * 4
-                            bandes = (if (bandeHaut > 6) bandeHaut + 4 else 0) to (if (bandeBas > 6) bandeBas + 4 else 0)
+                            // haut et bas comptés à part (un sous-titre incrusté ou une scène sombre en bas ne disperse plus le haut)
+                            mesuresHaut.merge(t / 8, 1, Int::plus); mesuresBas.merge(b / 8, 1, Int::plus)
+                            bandeHaut = mesuresHaut.maxByOrNull { it.value }!!.key * 8
+                            bandeBas = mesuresBas.maxByOrNull { it.value }!!.key * 8
+                            bandes = (if (bandeHaut > 6) bandeHaut + 8 else 0) to (if (bandeBas > 6) bandeBas + 8 else 0)
                         }
                     }
                     val img = Image.makeRaster(info, octets, larg * 4)
