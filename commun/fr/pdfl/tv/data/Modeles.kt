@@ -208,3 +208,34 @@ data class Episode(
 
 @Serializable
 data class ReponseLecture(val ok: Boolean = true, val suivant: Suivant? = null)
+
+// ---------- tableau de bord (administrateur) ----------
+@Serializable
+data class VersionLue(val nom: String = "", val badges: List<String> = emptyList(), val debit: Long = 0)
+
+@Serializable
+data class LectureEnCours(
+    val profil: Profil? = null, val appareil: String = "", val ip: String = "", val local: Boolean = true,
+    val titre: String = "", val episode: String? = null, val fond: String? = null, val version: VersionLue? = null,
+    val position: Int = 0, val duree: Int = 0, val pause: Boolean = false, val debit: Long = 0,
+)
+
+@Serializable
+data class TempsVisionnage(val profil: Profil? = null, val minutes7: Int = 0, val minutes30: Int = 0)
+
+@Serializable
+data class LigneHistorique(
+    val debut: Long = 0, val fin: Long = 0, val profil: Profil? = null, val appareil: String = "", val local: Boolean = true,
+    val titre: String = "", val episode: String? = null, val fond: String? = null, val position: Int = 0, val duree: Int = 0,
+)
+
+@Serializable
+data class Tableau(
+    val maintenant: Long = 0, val pas: Int = 2, val coeurs: Int = 0,
+    val ramTotale: Long = 0, val ramUtilisee: Long = 0, val ramPdfl: Long = 0,
+    val lectures: List<LectureEnCours> = emptyList(),
+    val debitLocal: List<Double> = emptyList(), val debitDistant: List<Double> = emptyList(),
+    val cpuPdfl: List<Double> = emptyList(), val cpuSysteme: List<Double> = emptyList(),
+    val ramPdflPct: List<Double> = emptyList(), val ramSystemePct: List<Double> = emptyList(),
+    val visionnage: List<TempsVisionnage> = emptyList(), val historique: List<LigneHistorique> = emptyList(),
+)

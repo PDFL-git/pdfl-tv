@@ -63,6 +63,8 @@ class Bibliotheque(val s: Serveur) {
     // ---------- famille (profil administrateur) ----------
     suspend fun profilsAdmin(): List<Profil> = s.get("/api/admin/profils")
     suspend fun appareils(): List<Appareil> = s.get("/api/admin/appareils")
+    /** Tableau de bord (administrateur) : lectures en cours, débit, processeur, mémoire, visionnage. */
+    suspend fun tableau(): Tableau = s.get("/api/admin/tableau")
     /** Création ou modification d'un profil ; champs null = inchangés (code "" = retirer le code, ageMax -1 = tout). */
     suspend fun enregistrerProfil(id: String?, nom: String?, motDePasse: String?, code: String?, admin: Boolean?, ageMax: Int?): Profil {
         val corps = buildJsonObject {

@@ -111,13 +111,13 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
             else -> Grille("Ma liste", onglet) { App.bib.maListe() }.let { GrilleVue(pile, it) }
         }
         BarreHaut(onglet, opaque || onglet != Onglet.ACCUEIL || recherche.isNotBlank(), recherche, { recherche = it }, { onglet = it; recherche = "" },
-            { CacheAccueil.vider(); Memoire.vider(); App.serveur.jetonProfil = ""; pile.remplacerTout(Ecran.Profils) }, { pile.aller(Ecran.Famille) }, { pile.aller(Ecran.Avatar(it)) })
+            { CacheAccueil.vider(); Memoire.vider(); App.serveur.jetonProfil = ""; pile.remplacerTout(Ecran.Profils) }, { pile.aller(Ecran.Famille) }, { pile.aller(Ecran.Avatar(it)) }, { pile.aller(Ecran.Tableau) })
     }
 }
 
 // ---------------- barre du haut (comme netflix.com) ----------------
 @Composable
-private fun BarreHaut(actuel: Onglet, opaque: Boolean, recherche: String, chercher: (String) -> Unit, choisir: (Onglet) -> Unit, changerProfil: () -> Unit, famille: () -> Unit, photo: (fr.pdfl.tv.data.Profil) -> Unit) {
+private fun BarreHaut(actuel: Onglet, opaque: Boolean, recherche: String, chercher: (String) -> Unit, choisir: (Onglet) -> Unit, changerProfil: () -> Unit, famille: () -> Unit, photo: (fr.pdfl.tv.data.Profil) -> Unit, tableau: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().height(68.dp)
             .background(if (opaque) Brush.verticalGradient(listOf(Couleurs.fond, Couleurs.fond)) else Brush.verticalGradient(listOf(Color(0xCC000000), Color.Transparent)))
@@ -133,7 +133,7 @@ private fun BarreHaut(actuel: Onglet, opaque: Boolean, recherche: String, cherch
         Spacer(Modifier.weight(1f))
         ChampRecherche(recherche, chercher)
         Spacer(Modifier.width(22.dp))
-        MenuProfil(changerProfil, famille, photo)
+        MenuProfil(changerProfil, famille, photo, tableau)
     }
 }
 
@@ -168,7 +168,7 @@ private fun ChampRecherche(texte: String, change: (String) -> Unit) {
 }
 
 @Composable
-private fun MenuProfil(changerProfil: () -> Unit, famille: () -> Unit, photo: (fr.pdfl.tv.data.Profil) -> Unit) {
+private fun MenuProfil(changerProfil: () -> Unit, famille: () -> Unit, photo: (fr.pdfl.tv.data.Profil) -> Unit, tableau: () -> Unit) {
     var ouvert by remember { mutableStateOf(false) }
     val p = App.serveur.profil
     Box {
@@ -178,6 +178,7 @@ private fun MenuProfil(changerProfil: () -> Unit, famille: () -> Unit, photo: (f
             DropdownMenuItem(text = { Text("Changer de profil", color = Color.White) }, onClick = { ouvert = false; changerProfil() })
             if (p != null) DropdownMenuItem(text = { Text("Photo de profil", color = Color.White) }, onClick = { ouvert = false; photo(p) })
             if (p?.admin == true) DropdownMenuItem(text = { Text("Gérer la famille (profils, appareils)", color = Color.White) }, onClick = { ouvert = false; famille() })
+            if (p?.admin == true) DropdownMenuItem(text = { Text("Tableau de bord (lectures, débit, processeur)", color = Color.White) }, onClick = { ouvert = false; tableau() })
             HorizontalDivider(color = Color(0x33FFFFFF))
             Reglage("Lecture en plein écran", Reglages.pleinEcran.value) { Reglages.changerPleinEcran(it) }
             Reglage("Bandes-annonces en fond", Reglages.bandesAnnonces.value) { Reglages.changerBandesAnnonces(it) }

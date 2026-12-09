@@ -33,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -124,7 +125,7 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
         }
         // menu ouvert : l'écran s'assombrit derrière (comme Netflix)
         if (menuOuvert) Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xF5000000), 0.3f to Color(0xE6000000), 0.75f to Color(0x80000000))))
-        Menu(onglet, menuOuvert, { menuOuvert = it }, { MemoireGrille.vider(); onglet = it }, { CacheAccueil.vider(); MemoireOnglet.onglet.value = Onglet.ACCUEIL; App.serveur.jetonProfil = ""; pile.remplacerTout(Ecran.Profils) }, { pile.aller(Ecran.Famille) }, { pile.aller(Ecran.Avatar(it)) })
+        Menu(onglet, menuOuvert, { menuOuvert = it }, { MemoireGrille.vider(); onglet = it }, { CacheAccueil.vider(); MemoireOnglet.onglet.value = Onglet.ACCUEIL; App.serveur.jetonProfil = ""; pile.remplacerTout(Ecran.Profils) }, { pile.aller(Ecran.Famille) }, { pile.aller(Ecran.Avatar(it)) }, { pile.aller(Ecran.Tableau) })
     }
 }
 
@@ -138,14 +139,14 @@ fun AvecMenu(pile: Pile, contenu: @Composable () -> Unit) {
         Menu(MemoireOnglet.onglet.value, menuOuvert, { menuOuvert = it },
             { MemoireGrille.vider(); MemoireOnglet.onglet.value = it; pile.remplacerTout(Ecran.Principal(it)) },
             { CacheAccueil.vider(); MemoireOnglet.onglet.value = Onglet.ACCUEIL; App.serveur.jetonProfil = ""; pile.remplacerTout(Ecran.Profils) },
-            { pile.aller(Ecran.Famille) }, { pile.aller(Ecran.Avatar(it)) })
+            { pile.aller(Ecran.Famille) }, { pile.aller(Ecran.Avatar(it)) }, { pile.aller(Ecran.Tableau) })
     }
 }
 
 // ---------------- menu de gauche (comme Netflix : icônes, s'ouvre avec les noms quand on y va) ----------------
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-private fun Menu(actuel: Onglet, ouvert: Boolean, ouvrirMenu: (Boolean) -> Unit, choisir: (Onglet) -> Unit, profils: () -> Unit, famille: () -> Unit, photo: (fr.pdfl.tv.data.Profil) -> Unit) {
+private fun Menu(actuel: Onglet, ouvert: Boolean, ouvrirMenu: (Boolean) -> Unit, choisir: (Onglet) -> Unit, profils: () -> Unit, famille: () -> Unit, photo: (fr.pdfl.tv.data.Profil) -> Unit, tableau: () -> Unit) {
     val largeur by animateDpAsState(if (ouvert) 320.dp else 72.dp, label = "menu")
     val nom = App.serveur.profil?.nom ?: ""
     // en entrant dans le menu, on arrive sur l'écran en cours (Films, Séries…) et pas sur Recherche
@@ -167,6 +168,7 @@ private fun Menu(actuel: Onglet, ouvert: Boolean, ouvrirMenu: (Boolean) -> Unit,
             ElementMenu(null, if (nom.isNotEmpty()) "$nom · changer" else "Changer de profil", false, ouvert, lettre = nom.take(1).uppercase()) { profils() }
             App.serveur.profil?.let { moi -> ElementMenu(Icons.Filled.AccountCircle, "Photo de profil", false, ouvert) { photo(moi) } }
             if (App.serveur.profil?.admin == true) ElementMenu(Icons.Filled.Settings, "Gérer la famille", false, ouvert) { famille() }
+            if (App.serveur.profil?.admin == true) ElementMenu(Icons.Filled.Insights, "Tableau de bord", false, ouvert) { tableau() }
         }
     }
 }
