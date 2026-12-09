@@ -36,6 +36,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Forward10
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Replay10
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.Subtitles
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -101,6 +116,8 @@ class LecteurActivity : ComponentActivity() {
     private val choixAudio = mutableStateOf<Int?>(null)
     private val choixSous = mutableStateOf<Int?>(null)
     private var cacherBarre: Job? = null
+    /** Où mettre la sélection quand la barre apparaît : « lecture » (bouton ⏯) ou « barre » (barre de progression). */
+    private val focusVoulu = mutableStateOf<String?>(null)
 
     // ---- sous-titres texte mal calés (décalage trouvé par le serveur) : affichés plus tard par nos soins ----
     private var decalageMs = 0L
@@ -162,7 +179,12 @@ class LecteurActivity : ComponentActivity() {
             }
         })
 
-        setContent { ThemePdfl { Ecran() } }
+        setContent {
+            val d = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density * fr.pdfl.tv.ECHELLE, d.fontScale),
+            ) { ThemePdfl { Ecran() } }
+        }
         horloge.post(tic)
         lifecycleScope.launch { charger(intent.getStringExtra("version"), intent.getIntExtra("audio", Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE },
             intent.getIntExtra("sous", Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE }, intent.getLongExtra("debut", 0L)) }
@@ -290,34 +312,52 @@ class LecteurActivity : ComponentActivity() {
     private fun montrerBarre() {
         barre.value = true
         cacherBarre?.cancel()
-        cacherBarre = lifecycleScope.launch { delay(4000); if (lecteur.isPlaying && !panneau.value) barre.value = false }
+        cacherBarre = lifecycleScope.launch { delay(5000); if (lecteur.isPlaying && !panneau.value) barre.value = false }
     }
 
+    private fun avancer(ms: Long) {
+        lecteur.seekTo((lecteur.currentPosition + ms).coerceIn(0, lecteur.duration.takeIf { it > 0 } ?: Long.MAX_VALUE))
+        position.longValue = lecteur.currentPosition
+    }
+
+    /**
+     * Télécommande, comme Netflix : barre cachée → OK = pause / lecture, ← → = ±10 s, ↑ ↓ = afficher les commandes ;
+     * commandes affichées → on se déplace dans les boutons (← → sur la barre = avancer / reculer), Retour = les cacher.
+     */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (panneau.value) {
-            if (event.action == KeyEvent.ACTION_UP && event.keyCode == KeyEvent.KEYCODE_BACK) { panneau.value = false; montrerBarre(); return true }
+            if (event.action == KeyEvent.ACTION_UP && event.keyCode == KeyEvent.KEYCODE_BACK) { panneau.value = false; montrerBarre(); focusVoulu.value = "lecture"; return true }
             if (event.keyCode == KeyEvent.KEYCODE_BACK) return true
             return super.dispatchKeyEvent(event)
         }
-        if (event.action != KeyEvent.ACTION_DOWN) return event.keyCode != KeyEvent.KEYCODE_BACK || super.dispatchKeyEvent(event)
-        when (event.keyCode) {
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_SPACE -> {
-                if (lecteur.isPlaying) lecteur.pause() else lecteur.play(); montrerBarre(); signaler(); return true
-            }
-            KeyEvent.KEYCODE_MEDIA_PLAY -> { lecteur.play(); montrerBarre(); return true }
-            KeyEvent.KEYCODE_MEDIA_PAUSE -> { lecteur.pause(); montrerBarre(); return true }
-            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> {
-                val pas = if (event.repeatCount > 4) 30_000L else 10_000L
-                lecteur.seekTo((lecteur.currentPosition - pas).coerceAtLeast(0)); montrerBarre(); return true
-            }
-            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
-                val pas = if (event.repeatCount > 4) 30_000L else 10_000L
-                lecteur.seekTo(lecteur.currentPosition + pas); montrerBarre(); return true
-            }
-            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_CAPTIONS -> {
-                panneau.value = true; barre.value = true; return true
-            }
+        val k = event.keyCode
+        when (k) {
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { if (event.action == KeyEvent.ACTION_DOWN) { if (lecteur.isPlaying) lecteur.pause() else lecteur.play(); montrerBarre(); signaler() }; return true }
+            KeyEvent.KEYCODE_MEDIA_PLAY -> { if (event.action == KeyEvent.ACTION_DOWN) { lecteur.play(); montrerBarre() }; return true }
+            KeyEvent.KEYCODE_MEDIA_PAUSE -> { if (event.action == KeyEvent.ACTION_DOWN) { lecteur.pause(); montrerBarre() }; return true }
+            KeyEvent.KEYCODE_MEDIA_REWIND -> { if (event.action == KeyEvent.ACTION_DOWN) { avancer(-10_000); montrerBarre() }; return true }
+            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { if (event.action == KeyEvent.ACTION_DOWN) { avancer(10_000); montrerBarre() }; return true }
+            KeyEvent.KEYCODE_CAPTIONS, KeyEvent.KEYCODE_MENU -> { if (event.action == KeyEvent.ACTION_DOWN) { panneau.value = true; barre.value = true }; return true }
         }
+        if (!barre.value) {
+            if (k == KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(event)      // quitter le film
+            if (event.action != KeyEvent.ACTION_DOWN) return true
+            when (k) {
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE -> {
+                    if (lecteur.isPlaying) lecteur.pause() else lecteur.play(); signaler(); focusVoulu.value = "lecture"; montrerBarre()
+                }
+                KeyEvent.KEYCODE_DPAD_LEFT -> { avancer(if (event.repeatCount > 4) -30_000 else -10_000); focusVoulu.value = "barre"; montrerBarre() }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> { avancer(if (event.repeatCount > 4) 30_000 else 10_000); focusVoulu.value = "barre"; montrerBarre() }
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> { focusVoulu.value = "lecture"; montrerBarre() }
+            }
+            return true
+        }
+        // commandes affichées
+        if (k == KeyEvent.KEYCODE_BACK) {
+            if (event.action == KeyEvent.ACTION_UP) { barre.value = false; cacherBarre?.cancel() }
+            return true
+        }
+        montrerBarre()
         return super.dispatchKeyEvent(event)
     }
 
@@ -366,33 +406,90 @@ class LecteurActivity : ComponentActivity() {
                 }
             }, modifier = Modifier.fillMaxSize())
 
-            AnimatedVisibility(barre.value || erreur.value.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
-                Box(Modifier.fillMaxSize()) {
-                    Box(Modifier.fillMaxWidth().fillMaxHeight(0.3f).align(Alignment.TopStart).background(Brush.verticalGradient(listOf(Color(0xCC000000), Color.Transparent))))
-                    Box(Modifier.fillMaxWidth().fillMaxHeight(0.35f).align(Alignment.BottomStart).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000)))))
-                    Column(Modifier.padding(start = 56.dp, top = 40.dp)) {
-                        Text(titre.value, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                        if (sousTitre.value.isNotEmpty()) Text(sousTitre.value, color = Couleurs.gris, fontSize = 18.sp)
-                        if (erreur.value.isNotEmpty()) Text(erreur.value, color = Couleurs.rouge, fontSize = 18.sp, modifier = Modifier.padding(top = 12.dp))
-                    }
-                    Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 56.dp, vertical = 40.dp)) {
-                        val d = dureeMs.longValue.coerceAtLeast(1)
-                        val p = position.longValue
-                        Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x55FFFFFF))) {
-                            Box(Modifier.fillMaxWidth((p.toFloat() / d).coerceIn(0f, 1f)).height(5.dp).background(Couleurs.rouge))
+            AnimatedVisibility(barre.value || erreur.value.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) { Commandes() }
+            if (panneau.value) PanneauPistes()
+        }
+    }
+
+    /** Commandes façon Netflix (comme l'appli PC) : titre en haut, barre rose, boutons ronds, « Audio et sous-titres ». */
+    @Composable
+    private fun Commandes() {
+        val frLecture = remember { FocusRequester() }
+        val frBarre = remember { FocusRequester() }
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxWidth().fillMaxHeight(0.3f).align(Alignment.TopStart).background(Brush.verticalGradient(listOf(Color(0xCC000000), Color.Transparent))))
+            Box(Modifier.fillMaxWidth().fillMaxHeight(0.4f).align(Alignment.BottomStart).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF0000000)))))
+            Column(Modifier.padding(start = 56.dp, top = 40.dp)) {
+                Text(titre.value, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                if (sousTitre.value.isNotEmpty()) Text(sousTitre.value, color = Couleurs.gris, fontSize = 18.sp)
+                if (erreur.value.isNotEmpty()) Text(erreur.value, color = Couleurs.rouge, fontSize = 18.sp, modifier = Modifier.padding(top = 12.dp))
+            }
+            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 56.dp, vertical = 36.dp)) {
+                val d = dureeMs.longValue.coerceAtLeast(1)
+                val p = position.longValue
+                // barre de progression : sélectionnable, ← → pour reculer / avancer de 10 s
+                val srcBarre = remember { MutableInteractionSource() }
+                val surBarre by srcBarre.collectIsFocusedAsState()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f).height(28.dp).focusRequester(frBarre)
+                        .onKeyEvent { e ->
+                            if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
+                            when (e.key) {
+                                Key.DirectionLeft -> { avancer(-10_000); true }
+                                Key.DirectionRight -> { avancer(10_000); true }
+                                Key.DirectionCenter, Key.Enter -> { if (lecteur.isPlaying) lecteur.pause() else lecteur.play(); true }
+                                else -> false
+                            }
                         }
-                        Spacer(Modifier.height(10.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (enPause.value) "❚❚  Pause" else "▶", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.width(18.dp))
-                            Text("${temps(p)} / ${temps(d)}", color = Color.White, fontSize = 16.sp)
-                            Spacer(Modifier.weight(1f))
-                            Text("OK pause · ← → 10 s · ↑ ↓ audio et sous-titres · Retour quitter", color = Couleurs.grisFonce, fontSize = 14.sp)
+                        .focusable(interactionSource = srcBarre), contentAlignment = Alignment.CenterStart) {
+                        val f = (p.toFloat() / d).coerceIn(0f, 1f)
+                        val h = if (surBarre) 8.dp else 5.dp
+                        Box(Modifier.fillMaxWidth().height(h).clip(RoundedCornerShape(4.dp)).background(Color(0x55FFFFFF))) {
+                            Box(Modifier.fillMaxWidth(f).height(h).background(Couleurs.rouge))
+                        }
+                        // pastille au bout de la barre
+                        Box(Modifier.fillMaxWidth(f.coerceAtLeast(0.001f)), contentAlignment = Alignment.CenterEnd) {
+                            Box(Modifier.size(if (surBarre) 22.dp else 14.dp).clip(RoundedCornerShape(50)).background(if (surBarre) Color.White else Couleurs.rouge))
                         }
                     }
+                    Spacer(Modifier.width(20.dp))
+                    Text(temps((d - p).coerceAtLeast(0)), color = Color.White, fontSize = 18.sp)
+                }
+                Spacer(Modifier.height(18.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    BoutonLecteur(if (enPause.value) Icons.Filled.PlayArrow else Icons.Filled.Pause, null, Modifier.focusRequester(frLecture)) {
+                        if (lecteur.isPlaying) lecteur.pause() else lecteur.play(); signaler()
+                    }
+                    BoutonLecteur(Icons.Filled.Replay10, null) { avancer(-10_000) }
+                    BoutonLecteur(Icons.Filled.Forward10, null) { avancer(10_000) }
+                    Spacer(Modifier.width(16.dp))
+                    Text(titre.value + if (sousTitre.value.isNotEmpty()) " · ${sousTitre.value}" else "", color = Color.White, fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
+                    if (rang + 1 < file.size) BoutonLecteur(Icons.Filled.SkipNext, "Suivant") { finDuFilm() }
+                    BoutonLecteur(Icons.Filled.Subtitles, "Audio et sous-titres") { panneau.value = true }
                 }
             }
-            if (panneau.value) PanneauPistes()
+        }
+        LaunchedEffect(focusVoulu.value, barre.value) {
+            if (!barre.value) return@LaunchedEffect
+            delay(80)
+            runCatching { (if (focusVoulu.value == "barre") frBarre else frLecture).requestFocus() }
+        }
+    }
+
+    @Composable
+    private fun BoutonLecteur(icone: androidx.compose.ui.graphics.vector.ImageVector, texte: String?, modifier: Modifier = Modifier, onClick: () -> Unit) {
+        val source = remember { MutableInteractionSource() }
+        val focus by source.collectIsFocusedAsState()
+        Row(
+            modifier.scale(if (focus) 1.08f else 1f).clip(RoundedCornerShape(if (texte == null) 50 else 8))
+                .background(if (focus) Color.White else Color(0x33FFFFFF))
+                .clickable(interactionSource = source, indication = null) { onClick() }
+                .padding(horizontal = if (texte == null) 12.dp else 18.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            androidx.tv.material3.Icon(icone, texte, tint = if (focus) Color.Black else Color.White, modifier = Modifier.size(30.dp))
+            if (texte != null) { Spacer(Modifier.width(10.dp)); Text(texte, color = if (focus) Color.Black else Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
         }
     }
 

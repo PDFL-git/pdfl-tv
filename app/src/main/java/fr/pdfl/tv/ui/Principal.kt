@@ -45,6 +45,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -97,8 +100,8 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
         Box(Modifier.fillMaxSize().padding(start = 72.dp)) {
             when (onglet) {
                 Onglet.ACCUEIL -> Accueil(ouvrir)
-                Onglet.FILMS -> Grille("Films", { App.bib.films() }, ouvrir)
-                Onglet.SERIES -> Grille("Séries", { App.bib.series() }, ouvrir)
+                Onglet.FILMS -> Grille("Films", { App.bib.films() }, ouvrir, alphabet = true)
+                Onglet.SERIES -> Grille("Séries", { App.bib.series() }, ouvrir, alphabet = true)
                 Onglet.MA_LISTE -> Grille("Ma liste", { App.bib.maListe() }, ouvrir, vide = { onglet = Onglet.FILMS })
                 Onglet.RECHERCHE -> Recherche(ouvrir)
             }
@@ -360,9 +363,14 @@ private fun IconeNote(tomate: Boolean, bon: Boolean, modifier: Modifier) {
 
 // ---------------- grilles : Films, Séries, Ma liste ----------------
 @Composable
-private fun Grille(titre: String, charger: suspend () -> List<Vignette>, ouvrir: (Vignette) -> Unit, vide: (() -> Unit)? = null) {
+private fun Grille(titre: String, charger: suspend () -> List<Vignette>, ouvrir: (Vignette) -> Unit, vide: (() -> Unit)? = null, alphabet: Boolean = false) {
     var l by remember(titre) { mutableStateOf<List<Vignette>?>(null) }
     LaunchedEffect(titre) { l = runCatching { charger() }.getOrDefault(emptyList()) }
+    val premier = remember(titre) { FocusRequester() }
+    val etat = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    val portee = rememberCoroutineScope()
+    // en arrivant sur l'écran (depuis le menu) : sélection sur la 1re vignette → le menu se referme
+    LaunchedEffect(l) { if (!l.isNullOrEmpty()) { delay(200); runCatching { premier.requestFocus() } } }
     Column(Modifier.fillMaxSize().padding(top = 28.dp)) {
         Text(titre, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 48.dp, bottom = 8.dp))
         val liste = l
@@ -378,18 +386,54 @@ private fun Grille(titre: String, charger: suspend () -> List<Vignette>, ouvrir:
                     LaunchedEffect(Unit) { delay(150); runCatching { fr.requestFocus() } }
                 }
             }
-            else -> DefilementNetflix(0.1f) {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(5),
-                    contentPadding = PaddingValues(horizontal = 48.dp, vertical = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(22.dp),
-                ) {
-                    items(liste, key = { it.id }) { e -> Carte(e, largeur = 300, onClick = ouvrir) }
+            else -> Row(Modifier.fillMaxSize()) {
+                // alphabet : 1re vignette de chaque lettre (titres triés comme le serveur, sans accents ni ponctuation)
+                val debuts = remember(liste) {
+                    val m = LinkedHashMap<Char, Pair<Int, FocusRequester>>()
+                    liste.forEachIndexed { i, e -> val c = initiale(e.titre); if (c !in m) m[c] = i to FocusRequester() }
+                    m
+                }
+                Box(Modifier.weight(1f)) {
+                    DefilementNetflix(0.1f) {
+                        LazyVerticalGrid(
+                            state = etat,
+                            columns = GridCells.Fixed(5),
+                            contentPadding = PaddingValues(horizontal = 48.dp, vertical = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(22.dp),
+                        ) {
+                            itemsIndexed(liste, key = { _, e -> e.id }) { i, e ->
+                                var m: Modifier = if (i == 0) Modifier.focusRequester(premier) else Modifier
+                                debuts.values.firstOrNull { it.first == i }?.let { m = m.focusRequester(it.second) }
+                                Carte(e, modifier = m, largeur = 300, onClick = ouvrir)
+                            }
+                        }
+                    }
+                }
+                if (alphabet) Column(Modifier.fillMaxHeight().padding(end = 14.dp, top = 6.dp, bottom = 10.dp), verticalArrangement = Arrangement.SpaceEvenly) {
+                    ("#ABCDEFGHIJKLMNOPQRSTUVWXYZ").forEach { c ->
+                        val cible = debuts[c]
+                        val src = remember { MutableInteractionSource() }
+                        val sel by src.collectIsFocusedAsState()
+                        Box(Modifier.size(26.dp).clip(RoundedCornerShape(50)).background(if (sel) Couleurs.violet else Color.Transparent)
+                            .then(if (cible != null) Modifier.onFocusChanged { f -> if (f.isFocused) portee.launch { etat.scrollToItem(cible.first) } }
+                                .clickable(interactionSource = src, indication = null) { portee.launch { etat.scrollToItem(cible.first); delay(60); runCatching { cible.second.requestFocus() } } }
+                            else Modifier),
+                            contentAlignment = Alignment.Center) {
+                            Text(c.toString(), fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                                color = when { sel -> Color.White; cible != null -> Color(0xFFD4D4D8); else -> Color(0x44FFFFFF) })
+                        }
+                    }
                 }
             }
         }
     }
+}
+
+/** Initiale pour l'alphabet : 1re lettre sans accent (A…Z), « # » pour un chiffre ou autre chose. */
+private fun initiale(t: String): Char {
+    val c = java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD).firstOrNull { it.isLetterOrDigit() }?.uppercaseChar() ?: return '#'
+    return if (c in 'A'..'Z') c else '#'
 }
 
 // ---------------- recherche ----------------
