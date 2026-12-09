@@ -217,11 +217,16 @@ fun Rangee(
     auFocus: (Vignette) -> Unit = {},
     largeur: Int = 260,
     focusPremier: FocusRequester? = null,
+    /** id de la vignette à resélectionner (retour d'une fiche) */
+    retour: String? = null,
     onClick: (Vignette) -> Unit,
 ) {
     if (elements.isEmpty()) return
     val premier = focusPremier ?: remember { FocusRequester() }
-    val etat = androidx.compose.foundation.lazy.rememberLazyListState()
+    val iRetour = remember(retour) { if (retour == null) -1 else elements.indexOfFirst { it.id == retour } }
+    val etat = androidx.compose.foundation.lazy.rememberLazyListState(maxOf(0, iRetour))
+    val frRetour = remember { FocusRequester() }
+    if (iRetour >= 0) LaunchedEffect(Unit) { kotlinx.coroutines.delay(200); runCatching { frRetour.requestFocus() } }
     Column(Modifier.padding(bottom = 18.dp)) {
         Text(titre, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 48.dp, bottom = 10.dp))
         LazyRow(
@@ -234,7 +239,7 @@ fun Rangee(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             itemsIndexed(elements, key = { _, e -> e.id }) { i, e ->
-                Carte(e, modifier = if (i == 0) Modifier.focusRequester(premier) else Modifier,
+                Carte(e, modifier = (if (i == 0) Modifier.focusRequester(premier) else Modifier).then(if (i == iRetour) Modifier.focusRequester(frRetour) else Modifier),
                     largeur = largeur, auFocus = auFocus, onClick = onClick)
             }
         }

@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -87,7 +88,10 @@ open class CacheRangees {
     var rangees: List<RangeeDonnees> = emptyList()
     var vedette: Vignette? = null
     var date = 0L
-    fun vider() { rangees = emptyList(); vedette = null; date = 0L }
+    /** vignette sélectionnée (et sa rangée) : on y revient en sortant d'une fiche */
+    var element: String? = null
+    var rangee = 0
+    fun vider() { rangees = emptyList(); vedette = null; date = 0L; element = null; rangee = 0 }
 }
 object CacheAccueil : CacheRangees()
 /** Découvrir : tout le catalogue TMDb (même ce qui n'est pas sur le NAS). */
@@ -101,7 +105,7 @@ object MemoireGrille {
     val listes = mutableMapOf<String, List<Vignette>>()
     val choisis = mutableMapOf<String, String>()
     /** changement d'écran par le menu ou Retour : on repartira de la 1re vignette */
-    fun vider() { choisis.clear() }
+    fun vider() { choisis.clear(); CacheAccueil.element = null; CacheDecouvrir.element = null }
 }
 
 @Composable
@@ -246,7 +250,14 @@ private fun Accueil(ouvrir: (Vignette) -> Unit, cache: CacheRangees = CacheAccue
             }
             .onFailure { if (rangees.isEmpty()) erreur = it.message ?: "erreur" }
     }
-    LaunchedEffect(rangees.isNotEmpty()) { if (rangees.isNotEmpty()) { delay(200); runCatching { premier.requestFocus() } } }
+    // retour d'une fiche : la vignette d'où on venait reprend la sélection ; sinon la 1re vignette
+    val retour = remember(cache) { cache.element }
+    val rangeeRetour = remember(cache) { cache.rangee }
+    // une seule fois : sinon la rangée reprendrait le focus en revenant à l'écran par défilement
+    var retourActif by remember(cache) { mutableStateOf(retour) }
+    LaunchedEffect(retourActif) { if (retourActif != null) { delay(1500); retourActif = null } }
+    LaunchedEffect(rangees.isNotEmpty()) { if (rangees.isNotEmpty() && retour == null) { delay(200); runCatching { premier.requestFocus() } } }
+    val defile = androidx.compose.foundation.lazy.rememberLazyListState(if (retour != null) rangeeRetour else 0)
     // téléchargement en cours : l'avancement des vignettes est relu toutes les 10 s
     val telechEnCours = rangees.any { r -> r.elements.any { it.telechargement != null } }
     LaunchedEffect(telechEnCours) {
@@ -289,9 +300,11 @@ private fun Accueil(ouvrir: (Vignette) -> Unit, cache: CacheRangees = CacheAccue
                 choisi?.let { InfosEnTete(it) }
             }
             DefilementNetflix(0.02f) {
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 200.dp)) {
-                    items(rangees, key = { it.titre }) { r ->
-                        Rangee(r.titre, r.elements, auFocus = { choisi = it }, focusPremier = if (r.titre == rangees.first().titre) premier else null, onClick = ouvrir)
+                LazyColumn(Modifier.fillMaxSize(), state = defile, contentPadding = PaddingValues(bottom = 200.dp)) {
+                    itemsIndexed(rangees, key = { _, r -> r.titre }) { i, r ->
+                        Rangee(r.titre, r.elements, auFocus = { choisi = it; cache.element = it.id; cache.rangee = i },
+                            focusPremier = if (r.titre == rangees.first().titre) premier else null,
+                            retour = if (i == rangeeRetour) retourActif else null, onClick = ouvrir)
                     }
                 }
             }
