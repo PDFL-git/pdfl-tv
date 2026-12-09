@@ -186,7 +186,7 @@ private fun Menu(actuel: Onglet, ouvert: Boolean, ouvrirMenu: (Boolean) -> Unit,
         Modifier.fillMaxHeight().width(largeur)
             .background(if (ouvert) Brush.horizontalGradient(listOf(Color(0xF2000000), Color(0xCC000000), Color.Transparent)) else Brush.horizontalGradient(listOf(Color(0xCC000000), Color.Transparent)))
             .onFocusChanged { ouvrirMenu(it.hasFocus) }
-            .focusProperties { canFocus = GardeMenu.pret.value; enter = { if (GardeMenu.pret.value) cibles[actuel] ?: FocusRequester.Default else FocusRequester.Cancel } }
+            .focusProperties { enter = { if (GardeMenu.pret.value) cibles[actuel] ?: FocusRequester.Default else FocusRequester.Cancel } }
             .focusGroup(),
     ) {
         Column(Modifier.fillMaxHeight().padding(vertical = 28.dp), verticalArrangement = Arrangement.Center) {
