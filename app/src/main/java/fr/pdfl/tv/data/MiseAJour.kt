@@ -65,6 +65,9 @@ object MiseAJour {
     suspend fun installer(ctx: Context, n: Nouveaute, progression: (Float) -> Unit) = withContext(Dispatchers.IO) {
         val pi = ctx.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+            // l'appli peut être sur un stockage USB « adopté » : la mise à jour reste là où elle est
+            // (sinon : « Cannot automatically move fr.pdfl.tv from … to internal storage »)
+            setInstallLocation(android.content.pm.PackageInfo.INSTALL_LOCATION_AUTO)
             setAppPackageName(ctx.packageName)
             if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
