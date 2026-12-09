@@ -109,7 +109,7 @@ object FenetreLecture {
     val pleinEcran = androidx.compose.runtime.mutableStateOf(true)
     /** Augmente quand la fenêtre de lecture revient au premier plan : les commandes reprennent le clavier. */
     val focus = androidx.compose.runtime.mutableIntStateOf(0)
-    private var video: javax.swing.JFrame? = null
+    private var video: javax.swing.JDialog? = null
     /** Écran où s'affiche la vidéo (pour la fréquence). */
     fun ecran(): String? = Frequence.ecranDe(video)
     private var calque: ComposeDialog? = null
@@ -122,7 +122,8 @@ object FenetreLecture {
         fermer()
         val principale = App.fenetre
         pleinEcran.value = Reglages.pleinEcran.value
-        val v = javax.swing.JFrame("PDFL").apply {
+        // fenêtre rattachée à la fenêtre principale : pas de 2e bouton « PDFL » dans la barre des tâches
+        val v = javax.swing.JDialog(principale, "PDFL", false).apply {
             isUndecorated = true
             background = java.awt.Color.BLACK
             contentPane.background = java.awt.Color.BLACK
@@ -153,6 +154,7 @@ object FenetreLecture {
         placer()
         v.isVisible = true
         c.isVisible = true
+        if (pleinEcran.value) { Frequence.couvrirEcran(v); Frequence.couvrirEcran(c) }
         c.toFront()
         c.requestFocus()
     }
@@ -170,6 +172,7 @@ object FenetreLecture {
         }
         v.bounds = r
         calque?.bounds = r
+        if (pleinEcran.value && v.isShowing) { Frequence.couvrirEcran(v); Frequence.couvrirEcran(calque) }
         v.validate()
         devant(pleinEcran.value && (v.isActive || calque?.isActive == true || calque?.isFocused == true || !v.isShowing))
     }

@@ -19,6 +19,7 @@ object Frequence {
         fun ChangeDisplaySettingsExW(device: WString?, devmode: Pointer?, hwnd: Pointer?, flags: Int, param: Pointer?): Int
         fun MonitorFromWindow(hwnd: Pointer, flags: Int): Pointer?
         fun GetMonitorInfoW(monitor: Pointer, info: Pointer): Boolean
+        fun SetWindowPos(hwnd: Pointer, apres: Pointer?, x: Int, y: Int, cx: Int, cy: Int, flags: Int): Boolean
     }
 
     /** Nom Windows (« \\.\DISPLAY2 ») de l'écran où se trouve la fenêtre, null = écran principal. */
@@ -30,6 +31,21 @@ object Frequence {
             val info = Memory(104).apply { clear(); setInt(0, 104) }
             if (u.GetMonitorInfoW(mon, info)) info.getWideString(40) else null
         }.getOrNull()
+    }
+    /**
+     * Pose la fenêtre exactement sur tout l'écran où elle se trouve, en vrais pixels (Windows) : avec la mise à l'échelle
+     * de Windows (125 %, 150 %…), les coordonnées Java arrondies laissaient voir une ligne de la barre des tâches.
+     */
+    fun couvrirEcran(fenetre: java.awt.Window?) {
+        val u = u32 ?: return
+        runCatching {
+            val hwnd = Native.getWindowPointer(fenetre ?: return) ?: return
+            val mon = u.MonitorFromWindow(hwnd, 2) ?: return
+            val info = Memory(104).apply { clear(); setInt(0, 104) }
+            if (!u.GetMonitorInfoW(mon, info)) return
+            val g = info.getInt(4); val h = info.getInt(8); val d = info.getInt(12); val b = info.getInt(16)
+            u.SetWindowPos(hwnd, null, g, h, d - g, b - h, 0x0004 or 0x0010)      // SWP_NOZORDER | SWP_NOACTIVATE
+        }
     }
     private val u32: User32? by lazy { runCatching { Native.load("user32", User32::class.java) }.getOrNull() }
 
