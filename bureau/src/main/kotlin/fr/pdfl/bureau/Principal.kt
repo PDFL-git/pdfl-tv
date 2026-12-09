@@ -124,7 +124,7 @@ private fun BarreHaut(actuel: Onglet, opaque: Boolean, recherche: String, cherch
             .padding(horizontal = 56.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("PDFL", color = Couleurs.rouge, fontSize = 30.sp, fontWeight = FontWeight.Black, modifier = Modifier.main().clickable { choisir(Onglet.ACCUEIL) })
+        LogoPdfl(30.dp, Modifier.main().clickable { choisir(Onglet.ACCUEIL) })
         Spacer(Modifier.width(40.dp))
         listOf(Onglet.ACCUEIL, Onglet.FILMS, Onglet.SERIES, Onglet.MA_LISTE).forEach { o ->
             LienHaut(o.nom, o == actuel && recherche.isBlank()) { choisir(o) }

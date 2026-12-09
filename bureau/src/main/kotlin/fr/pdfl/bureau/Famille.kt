@@ -106,6 +106,19 @@ fun EcranFamille(pile: Pile) {
             Bouton("Ajouter un profil", Icons.Filled.Add) { edition = Profil() }
 
             // ---------- appareils ----------
+            // logo de l'appli, affiché à côté de « PDFL » sur tous les appareils (GIF animé possible)
+            Titre2("Logo de l'appli")
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 10.dp)) {
+                var version by remember { mutableStateOf(App.serveur.logo) }
+                if (version != null) {
+                    androidx.compose.runtime.key(version) { LogoPdfl(40.dp) }
+                    Spacer(Modifier.width(24.dp))
+                }
+                Bouton(if (version == null) "Choisir une image (GIF animé possible)…" else "Changer") {
+                    photoDuPcBrute()?.let { img -> action { version = App.bib.changerLogo(img) } }
+                }
+                if (version != null) { Spacer(Modifier.width(12.dp)); Bouton("Retirer") { action { version = App.bib.changerLogo(null) } } }
+            }
             Titre2("Appareils autorisés")
             Text("Retirer un appareil le déconnecte : il faudra l'autoriser de nouveau (nom et mot de passe d'un profil).",
                 color = Couleurs.grisFonce, fontSize = 14.sp, modifier = Modifier.padding(bottom = 10.dp))

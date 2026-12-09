@@ -19,5 +19,9 @@ object App {
         }
         serveur = Serveur(stockage, Build.MODEL ?: "Android TV")
         bib = Bibliotheque(serveur)
+        // images GIF animées (logo de l'appli, photos de profil)
+        coil.Coil.setImageLoader(coil.ImageLoader.Builder(contexte.applicationContext).components {
+            if (Build.VERSION.SDK_INT >= 28) add(coil.decode.ImageDecoderDecoder.Factory()) else add(coil.decode.GifDecoder.Factory())
+        }.build())
     }
 }

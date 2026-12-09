@@ -84,7 +84,7 @@ fun Modifier.onPreviewEnter(action: () -> Unit): Modifier = this.onPreviewKeyEve
 
 @Composable
 private fun Logo() {
-    Text("PDFL", fontSize = 64.sp, fontWeight = FontWeight.Black, color = Couleurs.rouge)
+    LogoPdfl(64.dp)
     Spacer(Modifier.height(28.dp))
 }
 

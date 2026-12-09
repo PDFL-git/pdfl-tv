@@ -22,7 +22,10 @@ import kotlinx.coroutines.delay
 
 object Couleurs {
     val fond = Color(0xFF141414)
-    val rouge = Color(0xFFE50914)
+    /** Couleur d'accent (rose des prez PDFL ; s'appelait « rouge » du temps du style Netflix). */
+    val rouge = Color(0xFFFF1493)
+    val violet = Color(0xFFC084FC)
+    val rose = Color(0xFFF472B6)
     val gris = Color(0xFFB3B3B3)
     val grisFonce = Color(0xFF808080)
     val carte = Color(0xFF2A2A2A)

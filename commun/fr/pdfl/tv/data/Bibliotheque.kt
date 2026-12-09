@@ -26,6 +26,11 @@ class Bibliotheque(val s: Serveur) {
         s.post("/api/profils/$id/avatar", buildJsonObject {
             if (generique != null) put("generique", generique); if (image != null) put("image", image)
         }.toString())
+    /** Logo de l'appli (administrateur) : image PNG / JPEG / GIF en base64, ou null pour le retirer ; renvoie sa version. */
+    suspend fun changerLogo(image: String?): String? {
+        val r: kotlinx.serialization.json.JsonObject = s.post("/api/admin/logo", buildJsonObject { if (image != null) put("image", image) }.toString())
+        return (r["logo"] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content.also { s.logo = it }
+    }
     /** Adresse de la photo envoyée d'un profil (null si image générique ou aucune). */
     fun urlAvatar(p: Profil): String? = p.avatar?.takeIf { it.startsWith("photo:") }?.let { s.url("/api/avatars/${p.id}", mapOf("c" to it.removePrefix("photo:"))).toString() }
 

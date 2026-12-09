@@ -57,10 +57,19 @@ class Serveur(private val prefs: Stockage, val nomAppareil: String) {
     suspend fun choisirAdresse() = withContext(Dispatchers.IO) {
         val maison = adresse
         val e = etatDe(maison)
-        if (e != null) { active = maison; e.exterieur?.takeIf { it.startsWith("http") }?.let { if (it.trimEnd('/') != maison) exterieur = it }; return@withContext }
+        if (e != null) { active = maison; logo = e.logo; e.exterieur?.takeIf { it.startsWith("http") }?.let { if (it.trimEnd('/') != maison) exterieur = it }; return@withContext }
         val ext = exterieur
-        active = if (ext.isNotEmpty() && ext != maison && etatDe(ext) != null) ext else maison
+        val ee = if (ext.isNotEmpty() && ext != maison) etatDe(ext) else null
+        active = if (ee != null) ext else maison
+        if (ee != null) logo = ee.logo
     }
+
+    /** Version du logo de l'appli (retenue au lancement), null s'il n'y en a pas. */
+    var logo: String?
+        get() = prefs.lire("logo")?.ifEmpty { null }
+        set(v) = prefs.ecrire("logo", v ?: "")
+    /** Adresse du logo de l'appli (anti-cache par sa version). */
+    fun urlLogo(): String? = logo?.let { url("/api/logo", mapOf("v" to it)).toString() }
 
     var jetonAppareil: String
         get() = prefs.lire("appareil") ?: ""

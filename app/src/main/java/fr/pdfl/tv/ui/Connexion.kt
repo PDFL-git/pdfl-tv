@@ -89,7 +89,7 @@ private fun Etiquette(t: String) {
 
 @Composable
 private fun Logo() {
-    Text("PDFL", fontSize = 64.sp, fontWeight = FontWeight.Black, color = Couleurs.rouge)
+    LogoPdfl(64.dp)
     Spacer(Modifier.height(24.dp))
 }
 

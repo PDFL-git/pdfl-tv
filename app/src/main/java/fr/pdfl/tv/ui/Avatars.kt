@@ -53,7 +53,7 @@ import fr.pdfl.tv.data.Profil
 object Avatars {
     class Modele(val haut: Long, val bas: Long, val dessin: ImageVector)
     val liste = listOf(
-        Modele(0xFFE50914, 0xFF7A0008, Icons.Filled.Movie),
+        Modele(0xFFFF1493, 0xFF7A0A4A, Icons.Filled.Movie),
         Modele(0xFF2F80ED, 0xFF0B3D91, Icons.Filled.RocketLaunch),
         Modele(0xFF27AE60, 0xFF0B5E2E, Icons.Filled.EmojiNature),
         Modele(0xFFF2994A, 0xFFA34A06, Icons.Filled.LocalPizza),
@@ -78,7 +78,7 @@ object Avatars {
 fun ImageProfil(p: Profil?, modifier: Modifier = Modifier, taille: Dp) {
     val g = Avatars.de(p?.avatar)
     val photo = p?.let { App.bib.urlAvatar(it) }
-    Box(modifier.background(if (g != null) Brush.verticalGradient(listOf(Color(g.haut), Color(g.bas))) else Brush.linearGradient(listOf(couleur(p?.couleur ?: "#E50914"), couleur(p?.couleur ?: "#E50914")))),
+    Box(modifier.background(if (g != null) Brush.verticalGradient(listOf(Color(g.haut), Color(g.bas))) else Brush.linearGradient(listOf(couleur(p?.couleur ?: "#FF1493"), couleur(p?.couleur ?: "#FF1493")))),
         contentAlignment = Alignment.Center) {
         when {
             photo != null -> AsyncImage(photo, p?.nom, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -127,4 +127,14 @@ fun EcranAvatar(pile: Pile, profil: Profil) {
         }
     }
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(150); runCatching { premier.requestFocus() } }
+}
+
+/** Logo de l'appli : image choisie par l'administrateur (GIF animé possible) + « PDFL » en dégradé violet / rose. */
+@Composable
+fun LogoPdfl(taille: Dp, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(taille * 0.25f)) {
+        App.serveur.urlLogo()?.let { AsyncImage(it, "logo", contentScale = ContentScale.Crop, modifier = Modifier.size(taille * 1.25f).clip(RoundedCornerShape(taille * 0.2f))) }
+        BasicText("PDFL", style = TextStyle(brush = androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFFC084FC), Color(0xFFF472B6), Color(0xFFFF1493))),
+            fontSize = taille.value.sp, fontWeight = FontWeight.Black))
+    }
 }

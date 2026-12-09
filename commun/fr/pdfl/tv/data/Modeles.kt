@@ -12,7 +12,9 @@ val JSON = Json { ignoreUnknownKeys = true; explicitNulls = false; coerceInputVa
 @Serializable
 data class EtatServeur(val nom: String = "", val version: String = "", val premierLancement: Boolean = false,
     /** Adresse du serveur depuis l'extérieur de la maison (ex. https://pdfl-tv.duckdns.org), si elle est réglée. */
-    val exterieur: String? = null)
+    val exterieur: String? = null,
+    /** Version du logo de l'appli (GET /api/logo), null s'il n'y en a pas. */
+    val logo: String? = null)
 
 /** Appareil autorisé (écran « Gérer la famille »). */
 @Serializable
@@ -23,7 +25,7 @@ data class Appareil(val id: String = "", val nom: String = "", val cree: Long = 
 data class Profil(
     val id: String = "",
     val nom: String = "",
-    val couleur: String = "#E50914",
+    val couleur: String = "#FF1493",
     val admin: Boolean = false,
     val code: Boolean = false,
     val enfant: Boolean = false,

@@ -38,7 +38,7 @@ import fr.pdfl.tv.data.Profil
 object Avatars {
     class Modele(val haut: Long, val bas: Long, val dessin: ImageVector)
     val liste = listOf(
-        Modele(0xFFE50914, 0xFF7A0008, Icons.Filled.Movie),
+        Modele(0xFFFF1493, 0xFF7A0A4A, Icons.Filled.Movie),
         Modele(0xFF2F80ED, 0xFF0B3D91, Icons.Filled.RocketLaunch),
         Modele(0xFF27AE60, 0xFF0B5E2E, Icons.Filled.EmojiNature),
         Modele(0xFFF2994A, 0xFFA34A06, Icons.Filled.LocalPizza),
@@ -63,10 +63,10 @@ object Avatars {
 fun ImageProfil(p: Profil?, modifier: Modifier = Modifier, taille: Dp) {
     val g = Avatars.de(p?.avatar)
     val photo = p?.let { App.bib.urlAvatar(it) }
-    Box(modifier.background(if (g != null) Brush.verticalGradient(listOf(Color(g.haut), Color(g.bas))) else Brush.linearGradient(listOf(couleur(p?.couleur ?: "#E50914"), couleur(p?.couleur ?: "#E50914")))),
+    Box(modifier.background(if (g != null) Brush.verticalGradient(listOf(Color(g.haut), Color(g.bas))) else Brush.linearGradient(listOf(couleur(p?.couleur ?: "#FF1493"), couleur(p?.couleur ?: "#FF1493")))),
         contentAlignment = Alignment.Center) {
         when {
-            photo != null -> AsyncImage(photo, p?.nom, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            photo != null -> ImageAnimee(photo, p?.nom, Modifier.fillMaxSize())
             g != null -> Image(g.dessin, null, colorFilter = ColorFilter.tint(Color.White), modifier = Modifier.fillMaxWidth(0.58f))
             else -> BasicText((p?.nom ?: "?").take(1).uppercase(), style = TextStyle(color = Color.White, fontWeight = FontWeight.Bold, fontSize = (taille.value * 0.43f).sp))
         }
@@ -122,13 +122,19 @@ fun EcranAvatar(pile: Pile, profil: Profil) {
 private fun Modifier.androidx_padding() = this.padding(top = 60.dp, start = 40.dp, end = 40.dp)
 
 /** Photo choisie sur le PC, recadrée au carré et réduite à 320 px, en JPEG base64 (null si annulé ou illisible). */
-private fun photoDuPc(): String? = runCatching {
+fun photoDuPc(): String? = runCatching {
     val d = java.awt.FileDialog(null as java.awt.Frame?, "Choisir une photo de profil", java.awt.FileDialog.LOAD)
     d.setFilenameFilter { _, n -> n.lowercase().matches(Regex(".*\\.(jpe?g|png|bmp|gif)$")) }
     d.file = "*.jpg;*.jpeg;*.png;*.bmp;*.gif"
     d.isVisible = true
     val f = d.file ?: return null
-    val src = javax.imageio.ImageIO.read(java.io.File(d.directory, f)) ?: return null
+    val fichier = java.io.File(d.directory, f)
+    // GIF (animé) gardé tel quel (4 Mo au plus) ; les autres photos recadrées au carré et réduites
+    if (f.lowercase().endsWith(".gif")) {
+        if (fichier.length() > 4L * 1024 * 1024) { App.message.value = "GIF trop gros (4 Mo au plus)"; return null }
+        return java.util.Base64.getEncoder().encodeToString(fichier.readBytes())
+    }
+    val src = javax.imageio.ImageIO.read(fichier) ?: return null
     val c = minOf(src.width, src.height)
     val carre = src.getSubimage((src.width - c) / 2, (src.height - c) / 2, c, c)
     val t = 320
@@ -141,4 +147,15 @@ private fun photoDuPc(): String? = runCatching {
     val o = java.io.ByteArrayOutputStream()
     javax.imageio.ImageIO.write(out, "jpg", o)
     java.util.Base64.getEncoder().encodeToString(o.toByteArray())
+}.getOrNull()
+
+/** Image choisie sur le PC, gardée telle quelle (logo : GIF animé, PNG, JPEG ; 4 Mo au plus), en base64. */
+fun photoDuPcBrute(): String? = runCatching {
+    val d = java.awt.FileDialog(null as java.awt.Frame?, "Choisir le logo de l'appli", java.awt.FileDialog.LOAD)
+    d.setFilenameFilter { _, n -> n.lowercase().matches(Regex(".*\\.(jpe?g|png|gif)$")) }
+    d.file = "*.gif;*.png;*.jpg;*.jpeg"
+    d.isVisible = true
+    val f = java.io.File(d.directory ?: return null, d.file ?: return null)
+    if (f.length() > 4L * 1024 * 1024) { App.message.value = "Image trop grosse (4 Mo au plus)"; return null }
+    java.util.Base64.getEncoder().encodeToString(f.readBytes())
 }.getOrNull()
