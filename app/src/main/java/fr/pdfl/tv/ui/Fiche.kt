@@ -255,8 +255,14 @@ fun EcranFiche(pile: Pile, id: String) {
                     }
                 }
                 item {
+                    // pas encore sorti : simple indication au-dessus du bouton (rien à sélectionner)
+                    val pasSorti = x.absent && x.telechargement?.actif != true && x.telechargeable && dispo?.versions == 0
+                    if (pasSorti) Row(Modifier.padding(start = 48.dp, top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                        androidx.tv.material3.Icon(Icons.Filled.Schedule, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                        Text("Pas encore disponible", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
+                    }
                     // boutons
-                    Row(Modifier.padding(start = 48.dp, top = 22.dp, bottom = 10.dp).enHaut()
+                    Row(Modifier.padding(start = 48.dp, top = if (pasSorti) 10.dp else 22.dp, bottom = 10.dp).enHaut()
                         .focusProperties { enter = { fLire } }.focusGroup()
                         // ↑ depuis les boutons : rien n'est sélectionnable au-dessus, on remonte la fiche tout en haut
                         .onPreviewKeyEvent { k ->
@@ -272,9 +278,9 @@ fun EcranFiche(pile: Pile, id: String) {
                             x.absent && x.telechargeable && dispo == null -> Bouton("Recherche sur C411…", Icons.Filled.Schedule, principal = true, modifier = Modifier.focusRequester(fLire)) { }
                             x.absent && x.telechargeable && dispo?.versions == 0 -> {
                                 val d = dispo!!
-                                Bouton("Pas encore disponible", Icons.Filled.Schedule, principal = true, modifier = Modifier.focusRequester(fLire)) { relireDispo++ }
                                 Bouton(if (d.surveille) "Téléchargement automatique prévu" else "Télécharger dès que disponible",
-                                    if (d.surveille) Icons.Filled.Check else Icons.Filled.NotificationsActive, actif = d.surveille) {
+                                    if (d.surveille) Icons.Filled.Check else Icons.Filled.NotificationsActive, principal = true, actif = d.surveille,
+                                    modifier = Modifier.focusRequester(fLire)) {
                                     portee.launch { runCatching { App.bib.surveiller(id, !d.surveille) }.onFailure { messageTel = it.message ?: "erreur" }; relireDispo++ }
                                 }
                             }

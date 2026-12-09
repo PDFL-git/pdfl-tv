@@ -180,9 +180,13 @@ fun EcranFiche(pile: Pile, id: String) {
                                     x.absent && x.telechargeable && dispo == null -> Bouton("Recherche sur C411…", Icons.Filled.Schedule, principal = true) { }
                                     x.absent && x.telechargeable && dispo?.versions == 0 -> {
                                         val d = dispo!!
-                                        Bouton("Pas encore disponible", Icons.Filled.Schedule, principal = true) { relireDispo++ }
+                                        // simple indication, pas un bouton
+                                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 6.dp)) {
+                                            Icon(Icons.Filled.Schedule, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                                            Text("Pas encore disponible", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
+                                        }
                                         Bouton(if (d.surveille) "Téléchargement automatique prévu" else "Télécharger dès que disponible",
-                                            if (d.surveille) Icons.Filled.Check else Icons.Filled.NotificationsActive, actif = d.surveille) {
+                                            if (d.surveille) Icons.Filled.Check else Icons.Filled.NotificationsActive, principal = true, actif = d.surveille) {
                                             portee.launch { runCatching { App.bib.surveiller(id, !d.surveille) }.onFailure { messageTel = it.message ?: "erreur" }; relireDispo++ }
                                         }
                                     }
