@@ -180,7 +180,7 @@ fun EcranFiche(pile: Pile, id: String) {
         val sousPiste: Piste? = if (sous == -1) null else pistes.firstOrNull { it.Type == "Subtitle" && it.Index == sous } ?: Pistes.sousTitreSelon(pistes, audioPiste)
         val memoriser: (Int?, Int?) -> Unit = { a, st -> portee.launch { runCatching { App.bib.memoriserChoix(id, v?.id, a, st ?: -1) } } }
 
-        DefilementNetflix(0.05f, figer = { enHautFige }) {
+        DefilementNetflix(0.05f, figer = { enHautFige }, unCran = true) {
             LazyColumn(Modifier.fillMaxSize(), state = liste, contentPadding = PaddingValues(top = 48.dp, bottom = 120.dp)) {
                 item {
                     Column(Modifier.padding(start = 48.dp).fillMaxWidth(0.5f)) {
