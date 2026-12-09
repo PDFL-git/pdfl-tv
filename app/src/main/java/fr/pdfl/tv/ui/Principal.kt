@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -133,18 +134,21 @@ fun AvecMenu(pile: Pile, contenu: @Composable () -> Unit) {
 private fun Menu(actuel: Onglet, ouvert: Boolean, ouvrirMenu: (Boolean) -> Unit, choisir: (Onglet) -> Unit, profils: () -> Unit, famille: () -> Unit, photo: (fr.pdfl.tv.data.Profil) -> Unit) {
     val largeur by animateDpAsState(if (ouvert) 320.dp else 72.dp, label = "menu")
     val nom = App.serveur.profil?.nom ?: ""
+    // en entrant dans le menu, on arrive sur l'écran en cours (Films, Séries…) et pas sur Recherche
+    val cibles = remember { Onglet.values().associateWith { FocusRequester() } }
     Box(
         Modifier.fillMaxHeight().width(largeur)
             .background(if (ouvert) Brush.horizontalGradient(listOf(Color(0xF2000000), Color(0xCC000000), Color.Transparent)) else Brush.horizontalGradient(listOf(Color(0xCC000000), Color.Transparent)))
             .onFocusChanged { ouvrirMenu(it.hasFocus) }
+            .focusProperties { enter = { cibles[actuel] ?: FocusRequester.Default } }
             .focusGroup(),
     ) {
         Column(Modifier.fillMaxHeight().padding(vertical = 28.dp), verticalArrangement = Arrangement.Center) {
-            ElementMenu(Icons.Filled.Search, "Recherche", actuel == Onglet.RECHERCHE, ouvert) { choisir(Onglet.RECHERCHE) }
-            ElementMenu(Icons.Filled.Home, "Accueil", actuel == Onglet.ACCUEIL, ouvert) { choisir(Onglet.ACCUEIL) }
-            ElementMenu(Icons.Filled.Movie, "Films", actuel == Onglet.FILMS, ouvert) { choisir(Onglet.FILMS) }
-            ElementMenu(Icons.Filled.Tv, "Séries", actuel == Onglet.SERIES, ouvert) { choisir(Onglet.SERIES) }
-            ElementMenu(Icons.Filled.Add, "Ma liste", actuel == Onglet.MA_LISTE, ouvert) { choisir(Onglet.MA_LISTE) }
+            ElementMenu(Icons.Filled.Search, "Recherche", actuel == Onglet.RECHERCHE, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.RECHERCHE))) { choisir(Onglet.RECHERCHE) }
+            ElementMenu(Icons.Filled.Home, "Accueil", actuel == Onglet.ACCUEIL, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.ACCUEIL))) { choisir(Onglet.ACCUEIL) }
+            ElementMenu(Icons.Filled.Movie, "Films", actuel == Onglet.FILMS, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.FILMS))) { choisir(Onglet.FILMS) }
+            ElementMenu(Icons.Filled.Tv, "Séries", actuel == Onglet.SERIES, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.SERIES))) { choisir(Onglet.SERIES) }
+            ElementMenu(Icons.Filled.Add, "Ma liste", actuel == Onglet.MA_LISTE, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.MA_LISTE))) { choisir(Onglet.MA_LISTE) }
             Spacer(Modifier.height(30.dp))
             ElementMenu(null, if (nom.isNotEmpty()) "$nom · changer" else "Changer de profil", false, ouvert, lettre = nom.take(1).uppercase()) { profils() }
             App.serveur.profil?.let { moi -> ElementMenu(Icons.Filled.AccountCircle, "Photo de profil", false, ouvert) { photo(moi) } }
@@ -154,11 +158,11 @@ private fun Menu(actuel: Onglet, ouvert: Boolean, ouvrirMenu: (Boolean) -> Unit,
 }
 
 @Composable
-private fun ElementMenu(icone: ImageVector?, texte: String, actif: Boolean, ouvert: Boolean, lettre: String = "", onClick: () -> Unit) {
+private fun ElementMenu(icone: ImageVector?, texte: String, actif: Boolean, ouvert: Boolean, lettre: String = "", modifier: Modifier = Modifier, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val focus by source.collectIsFocusedAsState()
     Row(
-        Modifier.padding(vertical = 4.dp, horizontal = 10.dp)
+        modifier.padding(vertical = 4.dp, horizontal = 10.dp)
             .clip(RoundedCornerShape(6.dp))
             .background(when { focus -> Color.White; actif -> Couleurs.violet.copy(alpha = 0.22f); else -> Color.Transparent })
             .clickable(interactionSource = source, indication = null) { onClick() }
