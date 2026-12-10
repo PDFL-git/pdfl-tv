@@ -227,7 +227,7 @@ data class Episode(
 )
 
 @Serializable
-data class ReponseLecture(val ok: Boolean = true, val suivant: Suivant? = null)
+data class ReponseLecture(val ok: Boolean = true, val suivant: Suivant? = null, val stop: Boolean = false, val message: String? = null)
 
 // ---------- tableau de bord (administrateur) ----------
 @Serializable
@@ -235,7 +235,7 @@ data class VersionLue(val nom: String = "", val badges: List<String> = emptyList
 
 @Serializable
 data class LectureEnCours(
-    val profil: Profil? = null, val appareil: String = "", val ip: String = "", val local: Boolean = true,
+    val cle: String = "", val profil: Profil? = null, val appareil: String = "", val ip: String = "", val local: Boolean = true,
     val titre: String = "", val episode: String? = null, val fond: String? = null, val version: VersionLue? = null,
     val position: Int = 0, val duree: Int = 0, val pause: Boolean = false, val debit: Long = 0,
 )
@@ -262,7 +262,12 @@ data class Tableau(
     val ramPdflPct: List<Double> = emptyList(), val ramSystemePct: List<Double> = emptyList(),
     val visionnage: List<TempsVisionnage> = emptyList(), val historique: List<LigneHistorique> = emptyList(),
     val telechargements: List<LigneTelechargement> = emptyList(),
+    val disques: List<Disque> = emptyList(),
 )
+
+/** Place sur un disque des bibliothèques (octets). */
+@Serializable
+data class Disque(val nom: String = "", val chemin: String = "", val total: Long = 0, val libre: Long = 0)
 
 // ---------- téléchargements (C411 → qBittorrent) ----------
 @Serializable

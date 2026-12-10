@@ -4,6 +4,9 @@ package fr.pdfl.tv.tableau
 // lectures en cours, débit envoyé (maison / extérieur), processeur, mémoire, temps de visionnage, dernières lectures.
 // Seulement Compose « foundation » (le même code compile pour Android et pour Windows) ; les images passent par l'appli.
 
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -75,7 +78,10 @@ fun TableauDeBord(
     /** marges sur les côtés et largeur des cartes « En cours de lecture » (plus petites sur téléphone) */
     marge: Dp = 48.dp,
     carte: Dp = 340.dp,
+    /** administrateur : arrêter une lecture en cours (clé de la lecture) */
+    stopper: (suspend (String) -> Unit)? = null,
 ) {
+    val portee = rememberCoroutineScope()
     var t by remember { mutableStateOf<Tableau?>(null) }
     var erreur by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
@@ -96,7 +102,7 @@ fun TableauDeBord(
                 Box(Modifier.padding(vertical = 10.dp).clip(RoundedCornerShape(6.dp)).background(CARTE).padding(horizontal = 22.dp, vertical = 14.dp)) {
                     T("Aucune lecture en cours", 15, GRIS)
                 }
-            } else LigneQuiPasse(x.lectures.map { l -> @Composable { CarteLecture(l, image, avatar, carte) } })
+            } else LigneQuiPasse(x.lectures.map { l -> @Composable { CarteLecture(l, image, avatar, carte, stopper?.let { s -> { portee.launch { runCatching { s(l.cle) } } } }) } })
         }
 
         // ---------- téléchargements (C411 → qBittorrent) ----------
@@ -115,6 +121,25 @@ fun TableauDeBord(
                         Box(Modifier.fillMaxWidth(d.progression.coerceIn(0f, 1f)).fillMaxHeight().background(ROSE))
                     }
                     T(d.release + if (d.taille > 0) " · ${fr.pdfl.tv.data.tailleLisible(d.taille)}" else "", 12, GRIS_FONCE, modifier = Modifier.padding(top = 3.dp))
+                }
+            }
+        }
+
+        // ---------- stockage ----------
+        if (x.disques.isNotEmpty()) Section("Stockage", tele) {
+            x.disques.forEach { d ->
+                val pris = if (d.total > 0) (d.total - d.libre).toFloat() / d.total else 0f
+                Column(Modifier.padding(vertical = 6.dp).fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        T(d.nom, 16, gras = true)
+                        Spacer(Modifier.weight(1f))
+                        T("${to(d.libre)} libres sur ${to(d.total)}", 14, if (d.libre < 100e9) ROSE else Color.White)
+                    }
+                    Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(TRAIT)) {
+                        Box(Modifier.fillMaxWidth(pris.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(5.dp))
+                            .background(Brush.horizontalGradient(listOf(VIOLET, ROSE))))
+                    }
+                    T("${(pris * 100).toInt()} % utilisés · ${d.chemin}", 12, GRIS_FONCE, modifier = Modifier.padding(top = 3.dp))
                 }
             }
         }
@@ -209,7 +234,8 @@ private fun LigneQuiPasse(elements: List<@Composable () -> Unit>) {
 }
 
 @Composable
-private fun CarteLecture(l0: LectureEnCours, image: @Composable (String?, Modifier) -> Unit, avatar: @Composable (Profil?, Modifier, Dp) -> Unit, largeur: Dp = 340.dp) {
+private fun CarteLecture(l0: LectureEnCours, image: @Composable (String?, Modifier) -> Unit, avatar: @Composable (Profil?, Modifier, Dp) -> Unit, largeur: Dp = 340.dp,
+                         stopper: (() -> Unit)? = null) {
     // temps qui avance seconde par seconde entre deux relevés du serveur (toutes les 2 s)
     val recu = remember(l0) { System.currentTimeMillis() }
     var maintenant by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -245,6 +271,20 @@ private fun CarteLecture(l0: LectureEnCours, image: @Composable (String?, Modifi
             val v = l.version
             if (v != null) Ligne("Qualité", (v.badges.joinToString(" · ").ifEmpty { "—" }) + if (v.debit > 0) " · ${debit(v.debit.toDouble())}" else "")
             Ligne("Envoi", "Lecture directe · ${debit(l.debit.toDouble())}")
+            if (stopper != null && l.cle.isNotEmpty()) {
+                // deux appuis : « Arrêter la lecture » puis « Confirmer l'arrêt »
+                var confirmer by remember(l.cle) { mutableStateOf(false) }
+                val src = remember { MutableInteractionSource() }
+                val sel by src.collectIsFocusedAsState()
+                val survol by src.collectIsHoveredAsState()
+                Box(Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                    .background(if (sel || survol) Color.White else if (confirmer) ROSE else Color(0x33FFFFFF))
+                    .clickable(interactionSource = src, indication = null) { if (confirmer) stopper() else confirmer = true }
+                    .padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
+                    T(if (confirmer) "Confirmer l'arrêt (la personne sera prévenue)" else "■ Arrêter la lecture", 14, if (sel || survol) Color.Black else Color.White, gras = true)
+                }
+                LaunchedEffect(confirmer) { if (confirmer) { delay(6000); confirmer = false } }
+            }
         }
     }
 }
@@ -343,6 +383,7 @@ fun debit(bits: Double): String = when {
 }
 private fun pct(v: Double) = "%.1f %%".format(Locale.FRANCE, v)
 private fun go(o: Long) = "%.1f Go".format(Locale.FRANCE, o / 1e9)
+private fun to(o: Long) = if (o >= 1e12) "%.2f To".format(Locale.FRANCE, o / 1e12) else "%.0f Go".format(Locale.FRANCE, o / 1e9)
 private fun heures(min: Int) = if (min >= 60) "${min / 60} h ${"%02d".format(min % 60)}" else "$min min"
 private fun hms(s: Int): String = if (s <= 0) "0:00" else if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
 private fun quand(t: Long): String {

@@ -351,6 +351,12 @@ class LecteurActivity : ComponentActivity() {
         if (!fini && pos < 5 && apres == null) return
         lifecycleScope.launch {
             val r = runCatching { App.bib.signaler(e.id, v.id, pos, d, fini, audio, sous) }.getOrNull()
+            // lecture arrêtée par un administrateur (tableau de bord) : le lecteur se ferme avec un message
+            if (r?.stop == true) {
+                lecteur.pause()
+                android.widget.Toast.makeText(this@LecteurActivity, r.message ?: "Un administrateur a arrêté ta lecture.", android.widget.Toast.LENGTH_LONG).show()
+                finish(); return@launch
+            }
             apres?.invoke(r)
         }
     }

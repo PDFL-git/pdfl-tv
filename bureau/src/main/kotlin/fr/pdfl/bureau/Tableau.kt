@@ -30,6 +30,7 @@ fun EcranTableau(pile: Pile) {
         image = { url, m -> AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = m) },
         avatar = { p, m, d -> ImageProfil(p, m, d) },
         tele = false,
+        stopper = { App.bib.stopperLecture(it) },
         modifier = Modifier.fillMaxSize().background(Couleurs.fond),
         entete = {
             Row(verticalAlignment = Alignment.CenterVertically) {

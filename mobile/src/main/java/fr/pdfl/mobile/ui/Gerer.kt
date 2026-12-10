@@ -117,7 +117,7 @@ fun EcranTableau(pile: Pile) {
                 charger = { App.bib.tableau() },
                 image = { url, mod -> if (url != null) AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = mod) },
                 avatar = { p, mod, taille -> ImageProfil(p, mod, taille) },
-                tele = false, marge = 14.dp, carte = 300.dp,
+                tele = false, marge = 14.dp, carte = 300.dp, stopper = { App.bib.stopperLecture(it) },
             )
         }
     }

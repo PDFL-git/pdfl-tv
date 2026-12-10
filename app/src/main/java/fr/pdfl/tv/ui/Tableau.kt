@@ -29,6 +29,7 @@ fun EcranTableau(pile: Pile) {
         image = { url, m -> AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = m) },
         avatar = { p, m, d -> ImageProfil(p, m, d) },
         tele = true,
+        stopper = { App.bib.stopperLecture(it) },
         modifier = Modifier.fillMaxSize().background(Couleurs.fond),
         entete = { Text("Tableau de bord", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold, modifier = Modifier.focusRequester(haut).focusable()) },
     )

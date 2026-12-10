@@ -345,7 +345,11 @@ object Lecteur {
                     }
                     if (System.currentTimeMillis() - dernierEnvoi > 10_000) {   // en pause aussi (tableau de bord)
                         dernierEnvoi = System.currentTimeMillis()
-                        thread(isDaemon = true) { signaler(f, v.id, false) }
+                        thread(isDaemon = true) {
+                            // lecture arrêtée par un administrateur (tableau de bord) : le lecteur se ferme avec un message
+                            val r = signaler(f, v.id, false)
+                            if (r?.stop == true) { App.message.value = r.message ?: "Un administrateur a arrêté ta lecture."; arreter() }
+                        }
                     }
                 }
             }
