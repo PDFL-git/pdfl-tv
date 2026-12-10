@@ -82,7 +82,7 @@ fun EcranFiche(pile: Pile, id: String) {
             .onSuccess { x ->
                 if (f == null) { version = x.choix.version; audio = x.choix.audio; sous = x.choix.sous }
                 f = x
-                if (x.estSerie && saison == null) saison = x.saisons.filter { it.numero > 0 }.minOfOrNull { it.numero } ?: x.saisons.firstOrNull()?.numero   // toujours la saison 1 d'abord
+                if (x.estSerie && saison == null) saison = x.suivant?.saison ?: x.saisons.firstOrNull { it.numero > 0 }?.numero ?: x.saisons.firstOrNull()?.numero
             }
             .onFailure { if (f == null) erreur = it.message ?: "erreur" }
         if (rafraichir == 0) similaires = runCatching { App.bib.similaires(id) }.getOrDefault(emptyList())
