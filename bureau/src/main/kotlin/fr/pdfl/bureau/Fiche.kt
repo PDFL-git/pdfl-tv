@@ -267,7 +267,7 @@ fun EcranFiche(pile: Pile, id: String) {
                                     portee.launch {
                                         runCatching { App.bib.supprimerFilm(x.id) }
                                             .onSuccess { b ->
-                                                CacheAccueil.vider(); CacheDecouvrir.vider()
+                                                CacheAccueil.vider(); CacheDecouvrir.vider(); CacheConcerts.vider()
                                                 Memoire.listes.replaceAll { _, l -> l.filterNot { it.id == x.id } }
                                                 if (b.erreurs.isEmpty()) pile.retour() else messageTel = "Suppression incomplète : " + b.erreurs.joinToString(" ; ")
                                             }

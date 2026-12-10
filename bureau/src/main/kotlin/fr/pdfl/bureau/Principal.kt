@@ -81,6 +81,8 @@ open class CacheRangees {
 object CacheAccueil : CacheRangees()
 /** Découvrir : tout le catalogue TMDb (même ce qui n'est pas sur le NAS). */
 object CacheDecouvrir : CacheRangees()
+/** Concerts : sur le NAS, bientôt, disponibles sur C411. */
+object CacheConcerts : CacheRangees()
 
 /** Ouvre la bonne fiche (un épisode ouvre sa série) ; lire = lancer tout de suite. */
 fun ouvrir(pile: Pile, v: Vignette) = pile.aller(Ecran.Fiche(if (v.estEpisode && v.serie != null) v.serie!! else v.id))
@@ -92,9 +94,10 @@ object Memoire {
     val recherche = mutableStateOf("")
     var defile = androidx.compose.foundation.lazy.LazyListState()
     var defileDecouvrir = androidx.compose.foundation.lazy.LazyListState()
+    var defileConcerts = androidx.compose.foundation.lazy.LazyListState()
     val grilles = mutableMapOf<Any, androidx.compose.foundation.lazy.grid.LazyGridState>()
     val listes = mutableMapOf<Any, List<Vignette>>()
-    fun vider() { onglet.value = Onglet.ACCUEIL; recherche.value = ""; defile = androidx.compose.foundation.lazy.LazyListState(); grilles.clear(); listes.clear(); defileDecouvrir = androidx.compose.foundation.lazy.LazyListState(); CacheDecouvrir.vider() }
+    fun vider() { onglet.value = Onglet.ACCUEIL; recherche.value = ""; defile = androidx.compose.foundation.lazy.LazyListState(); grilles.clear(); listes.clear(); defileDecouvrir = androidx.compose.foundation.lazy.LazyListState(); CacheDecouvrir.vider(); defileConcerts = androidx.compose.foundation.lazy.LazyListState(); CacheConcerts.vider() }
 }
 
 @Composable
@@ -112,6 +115,7 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
             recherche.trim().length >= 2 -> Recherche(pile, recherche.trim())
             onglet == Onglet.ACCUEIL -> Accueil(pile, defile)
             onglet == Onglet.DECOUVRIR -> Accueil(pile, Memoire.defileDecouvrir, CacheDecouvrir) { App.bib.decouvrir() }
+            onglet == Onglet.CONCERTS -> Accueil(pile, Memoire.defileConcerts, CacheConcerts) { App.bib.concerts() }
             onglet == Onglet.TELECHARGEMENTS -> fr.pdfl.tv.tableau.ListeTelechargements(
                 charger = { App.bib.telechargements() },
                 image = { url, m -> AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = m) },
@@ -148,7 +152,7 @@ private fun BarreHaut(actuel: Onglet, opaque: Boolean, recherche: String, cherch
         // recherche à gauche d'« Accueil » ; à droite : la cloche des notifications et le profil
         ChampRecherche(recherche, chercher)
         Spacer(Modifier.width(26.dp))
-        listOf(Onglet.ACCUEIL, Onglet.FILMS, Onglet.SERIES, Onglet.MA_LISTE, Onglet.DECOUVRIR, Onglet.TELECHARGEMENTS).forEach { o ->
+        listOf(Onglet.ACCUEIL, Onglet.FILMS, Onglet.SERIES, Onglet.MA_LISTE, Onglet.DECOUVRIR, Onglet.CONCERTS, Onglet.TELECHARGEMENTS).forEach { o ->
             LienHaut(o.nom, o == actuel && recherche.isBlank()) { choisir(o) }
             Spacer(Modifier.width(22.dp))
         }

@@ -79,6 +79,7 @@ fun EcranPrincipal(pile: Pile) {
                             Onglet.FILMS -> if (onglet == o) Icons.Filled.Movie else Icons.Outlined.Movie
                             Onglet.SERIES -> if (onglet == o) Icons.Filled.Tv else Icons.Outlined.Tv
                             Onglet.DECOUVRIR -> if (onglet == o) Icons.Filled.Explore else Icons.Outlined.Explore
+                            Onglet.CONCERTS -> if (onglet == o) Icons.Filled.MusicNote else Icons.Outlined.MusicNote
                             Onglet.TELECHARGEMENTS -> if (onglet == o) Icons.Filled.Download else Icons.Outlined.Download
                         }, o.nom) },
                         label = { Text(o.nom, fontSize = 11.sp, maxLines = 1) },
@@ -95,6 +96,7 @@ fun EcranPrincipal(pile: Pile) {
                 Onglet.FILMS -> Grille(pile, "films") { App.bib.films() }
                 Onglet.SERIES -> Grille(pile, "series") { App.bib.series() }
                 Onglet.DECOUVRIR -> PageRangees(pile, "decouvrir") { App.bib.decouvrir() }
+                Onglet.CONCERTS -> PageRangees(pile, "concerts") { App.bib.concerts() }
                 Onglet.TELECHARGEMENTS -> EcranTelechargements(pile)
             }
         }

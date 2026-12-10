@@ -455,7 +455,7 @@ fun EcranFiche(pile: Pile, id: String) {
                     runCatching { App.bib.supprimerFilm(x.id) }
                         .onSuccess { b ->
                             // la jaquette disparaît tout de suite des listes gardées en mémoire
-                            CacheAccueil.vider(); CacheDecouvrir.vider()
+                            CacheAccueil.vider(); CacheDecouvrir.vider(); CacheConcerts.vider()
                             MemoireGrille.listes.replaceAll { _, l -> l.filterNot { it.id == x.id } }
                             if (b.erreurs.isEmpty()) pile.retour() else messageTel = "Suppression incomplète : " + b.erreurs.joinToString(" ; ")
                         }
