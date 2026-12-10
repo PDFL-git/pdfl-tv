@@ -298,7 +298,9 @@ fun Carte(e: Vignette, largeur: Int = 300, modifier: Modifier = Modifier, lire: 
 fun Rangee(titre: String, elements: List<Vignette>, largeur: Int = 300, lire: ((Vignette) -> Unit)? = null,
            plus: (suspend (Int) -> List<Vignette>)? = null, onClick: (Vignette) -> Unit) {
     if (elements.isEmpty()) return
-    val etat = rememberLazyListState()
+    // pas de position gardée d'une fois sur l'autre : l'accueil est relu en revenant d'une fiche (ordre des vignettes changé),
+    // le lecteur gardait la vignette d'avant en tête → rangées décalées, à moitié défilées
+    val etat = remember(titre, elements.map { it.id }) { androidx.compose.foundation.lazy.LazyListState() }
     var ajout by remember(titre) { mutableStateOf(emptyList<Vignette>()) }
     var fini by remember(titre) { mutableStateOf(false) }
     val tous = remember(elements, ajout) { (elements + ajout).distinctBy { it.id } }
