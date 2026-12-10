@@ -94,6 +94,29 @@ data class Vignette(
 /** suite : rangée sans fin (« sorties ») — la suite se demande à /api/decouvrir/suite. */
 data class Rangee(val titre: String = "", val elements: List<Vignette> = emptyList(), val suite: String? = null)
 
+/** Rangées où l'ordre récent compte : relues telles quelles. */
+private val RANGEES_VIVANTES = setOf("Continuer à regarder", "En téléchargement", "Derniers ajouts")
+
+/**
+ * Accueil relu (retour d'une fiche, téléchargement…) : le serveur mélange les rangées (genres, Au hasard…) à chaque fois.
+ * On garde l'ordre déjà affiché tant que l'appli reste ouverte : vignettes connues à leur place, nouvelles à la fin.
+ */
+fun stabiliser(ancien: List<Rangee>, nouveau: List<Rangee>): List<Rangee> {
+    if (ancien.isEmpty()) return nouveau
+    val avant = ancien.associateBy { it.titre }
+    val rangees = nouveau.map { r ->
+        val a = avant[r.titre]
+        if (a == null || r.titre in RANGEES_VIVANTES || r.suite != null) r
+        else {
+            val parId = r.elements.associateBy { it.id }
+            r.copy(elements = a.elements.mapNotNull { parId[it.id] } + r.elements.filter { v -> a.elements.none { it.id == v.id } })
+        }
+    }
+    // rangées dans l'ordre d'avant aussi (une nouvelle rangée garde sa place dans la liste du serveur)
+    val rang = ancien.withIndex().associate { it.value.titre to it.index }
+    return rangees.withIndex().sortedWith(compareBy<IndexedValue<Rangee>>({ rang[it.value.titre]?.toDouble() ?: (it.index - 0.5) }, { it.index })).map { it.value }
+}
+
 @Serializable
 data class Accueil(val vedette: List<Vignette> = emptyList(), val rangees: List<Rangee> = emptyList())
 

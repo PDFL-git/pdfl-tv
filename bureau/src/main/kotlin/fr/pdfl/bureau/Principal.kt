@@ -253,7 +253,7 @@ private fun Accueil(pile: Pile, defile: androidx.compose.foundation.lazy.LazyLis
         // ou fini depuis apparaît sans attendre
         runCatching { charger() }
             .onSuccess { a ->
-                rangees = a.rangees.filter { it.elements.isNotEmpty() }
+                rangees = fr.pdfl.tv.data.stabiliser(rangees, a.rangees.filter { it.elements.isNotEmpty() })
                 if (vedette == null || cache.vedette == null) vedette = a.vedette.firstOrNull() ?: rangees.firstOrNull()?.elements?.firstOrNull()
                 cache.rangees = rangees; cache.vedette = vedette; cache.date = System.currentTimeMillis(); cache.lecture = lecture
             }
@@ -264,7 +264,7 @@ private fun Accueil(pile: Pile, defile: androidx.compose.foundation.lazy.LazyLis
     LaunchedEffect(telechEnCours) {
         while (telechEnCours) {
             delay(10_000)
-            runCatching { charger() }.onSuccess { a -> rangees = a.rangees.filter { it.elements.isNotEmpty() }; cache.rangees = rangees; cache.date = System.currentTimeMillis() }
+            runCatching { charger() }.onSuccess { a -> rangees = fr.pdfl.tv.data.stabiliser(rangees, a.rangees.filter { it.elements.isNotEmpty() }); cache.rangees = rangees; cache.date = System.currentTimeMillis() }
         }
     }
     if (rangees.isEmpty()) {

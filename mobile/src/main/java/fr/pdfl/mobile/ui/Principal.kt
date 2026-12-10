@@ -193,13 +193,13 @@ fun PageRangees(pile: Pile, cle: String, charger: suspend () -> Accueil) {
     LaunchedEffect(cle, tour) {
         if (tour == 0 && page != null && System.currentTimeMillis() - (Cache.dates[cle] ?: 0) < 2 * 60_000) return@LaunchedEffect
         runCatching { charger() }
-            .onSuccess { a -> val b = a.copy(rangees = a.rangees.filter { it.elements.isNotEmpty() }); Cache.pages[cle] = b; Cache.dates[cle] = System.currentTimeMillis(); page = b; erreur = "" }
+            .onSuccess { a -> val b = a.copy(vedette = page?.vedette?.takeIf { it.isNotEmpty() } ?: a.vedette, rangees = fr.pdfl.tv.data.stabiliser(page?.rangees ?: emptyList(), a.rangees.filter { it.elements.isNotEmpty() })); Cache.pages[cle] = b; Cache.dates[cle] = System.currentTimeMillis(); page = b; erreur = "" }
             .onFailure { if (page == null) erreur = it.message ?: "erreur" }
         rafraichit = false
     }
     // téléchargements en cours : avancement relu toutes les 10 s
     val enCours = page?.rangees?.any { r -> r.elements.any { it.telechargement != null } } == true
-    LaunchedEffect(enCours) { while (enCours) { delay(10_000); runCatching { charger() }.onSuccess { a -> page = a.copy(rangees = a.rangees.filter { it.elements.isNotEmpty() }); Cache.pages[cle] = page!! } } }
+    LaunchedEffect(enCours) { while (enCours) { delay(10_000); runCatching { charger() }.onSuccess { a -> page = a.copy(rangees = fr.pdfl.tv.data.stabiliser(page?.rangees ?: emptyList(), a.rangees.filter { it.elements.isNotEmpty() })); Cache.pages[cle] = page!! } } }
 
     val a = page
     if (a == null) { Chargement(erreur) { tour++ }; return }

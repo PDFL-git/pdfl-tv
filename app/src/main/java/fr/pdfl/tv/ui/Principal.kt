@@ -275,8 +275,8 @@ private fun Accueil(ouvrir: (Vignette) -> Unit, cache: CacheRangees = CacheAccue
         if (rangees.isNotEmpty() && System.currentTimeMillis() - cache.date < 2 * 60_000) return@LaunchedEffect
         runCatching { charger() }
             .onSuccess { a ->
-                val l = a.rangees.filter { it.elements.isNotEmpty() }
-                cache.rangees = l; cache.vedette = a.vedette.firstOrNull(); cache.date = System.currentTimeMillis()
+                val l = fr.pdfl.tv.data.stabiliser(rangees, a.rangees.filter { it.elements.isNotEmpty() })
+                cache.rangees = l; cache.vedette = cache.vedette ?: a.vedette.firstOrNull(); cache.date = System.currentTimeMillis()
                 rangees = l
                 if (choisi == null) choisi = cache.vedette ?: l.firstOrNull()?.elements?.firstOrNull()
             }
@@ -296,7 +296,7 @@ private fun Accueil(ouvrir: (Vignette) -> Unit, cache: CacheRangees = CacheAccue
         while (telechEnCours) {
             delay(10_000)
             runCatching { charger() }.onSuccess { a ->
-                val l = a.rangees.filter { it.elements.isNotEmpty() }
+                val l = fr.pdfl.tv.data.stabiliser(rangees, a.rangees.filter { it.elements.isNotEmpty() })
                 cache.rangees = l; cache.date = System.currentTimeMillis(); rangees = l
             }
         }
