@@ -64,6 +64,7 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -299,7 +300,12 @@ private fun Accueil(ouvrir: (Vignette) -> Unit, cache: CacheRangees = CacheAccue
     val grille = rangees.firstOrNull { it.suite != null }
     var ajout by remember(cache, grille?.titre) { mutableStateOf(emptyList<Vignette>()) }
     var fini by remember(cache, grille?.titre) { mutableStateOf(false) }
-    val colonnes = ((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 96 + 12) / (260 + 12)).coerceAtLeast(1)
+    // grille : largeur réelle de la liste (la densité de l'appli est réduite, screenWidthDp ne correspond pas) ;
+    // autant de colonnes de 260 dp au moins que la place en permet, cartes élargies pour remplir la ligne
+    var largeurListe by remember { mutableStateOf(0) }
+    val place = (with(androidx.compose.ui.platform.LocalDensity.current) { largeurListe.toDp().value }.toInt() - 96).coerceAtLeast(260)
+    val colonnes = ((place + 12) / (260 + 12)).coerceAtLeast(1)
+    val largeurCarte = (place - 12 * (colonnes - 1)) / colonnes
     val lignes = remember(grille, ajout, colonnes) { grille?.let { (it.elements + ajout).distinctBy { v -> v.id }.chunked(colonnes) } ?: emptyList() }
     val frRetourGrille = remember { FocusRequester() }
     LaunchedEffect(retourActif, lignes.size) { if (retourActif != null && rangeeRetour > normales.size) { delay(250); runCatching { frRetourGrille.requestFocus() } } }
@@ -337,7 +343,7 @@ private fun Accueil(ouvrir: (Vignette) -> Unit, cache: CacheRangees = CacheAccue
                 choisi?.let { InfosEnTete(it) }
             }
             DefilementNetflix(0.02f, decalage = 44.dp) {   // le titre de la rangée reste visible au-dessus des vignettes
-                LazyColumn(Modifier.fillMaxSize(), state = defile, contentPadding = PaddingValues(bottom = 200.dp)) {
+                LazyColumn(Modifier.fillMaxSize().onSizeChanged { largeurListe = it.width }, state = defile, contentPadding = PaddingValues(bottom = 200.dp)) {
                     itemsIndexed(normales, key = { _, r -> r.titre }) { i, r ->
                         Rangee(r.titre, r.elements, auFocus = { choisi = it; cache.element = it.id; cache.rangee = i },
                             focusPremier = if (r.titre == normales.first().titre) premier else null,
@@ -353,7 +359,7 @@ private fun Accueil(ouvrir: (Vignette) -> Unit, cache: CacheRangees = CacheAccue
                             Row(Modifier.padding(start = 48.dp, end = 48.dp, top = 6.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 ligne.forEach { f ->
                                     val fr = if (f.id == retourActif && n == rangeeRetour) frRetourGrille else null
-                                    Carte(f, modifier = if (fr != null) Modifier.focusRequester(fr) else Modifier, largeur = 260,
+                                    Carte(f, modifier = if (fr != null) Modifier.focusRequester(fr) else Modifier, largeur = largeurCarte,
                                         auFocus = { choisi = it; cache.element = it.id; cache.rangee = n }, onClick = ouvrir)
                                 }
                             }
