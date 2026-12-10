@@ -66,7 +66,7 @@ class Mesures : AnalyticsListener, TransferListener {
 
 @UnstableApi
 @Composable
-fun PanneauInfos(activite: Activity, lecteur: ExoPlayer, mesures: Mesures, version: Version?, modifier: Modifier = Modifier, converti: Boolean = false) {
+fun PanneauInfos(activite: Activity, lecteur: ExoPlayer, mesures: Mesures, version: Version?, modifier: Modifier = Modifier) {
     // relu une fois par seconde
     var tic by remember { mutableIntStateOf(0) }
     // débit reçu : moyenne glissante sur les 5 dernières secondes (le lecteur charge par à-coups)
@@ -90,7 +90,6 @@ fun PanneauInfos(activite: Activity, lecteur: ExoPlayer, mesures: Mesures, versi
         lignes += "Fichier" to version.nom
         val d = (version.duree ?: 0).toLong()
         lignes += "Taille" to "%.1f Go".format(Locale.FRANCE, version.taille / 1e9) + if (version.taille > 0 && d > 0) " · ${debit(version.taille * 8 / d)} en moyenne" else ""
-        lignes += "Lecture" to if (converti) "convertie par le NAS en 1080p (cet appareil ne lit pas le fichier)" else "directe (fichier tel quel)"
     }
     if (v != null) {
         lignes += "Vidéo" to listOfNotNull(
@@ -98,7 +97,7 @@ fun PanneauInfos(activite: Activity, lecteur: ExoPlayer, mesures: Mesures, versi
             if (v.frameRate > 0) "%.3f i/s".format(Locale.FRANCE, v.frameRate).replace(",000", "") else null,
             if (v.bitrate > 0) debit(v.bitrate.toLong()) else null,
         ).joinToString(" · ")
-        lignes += "Image" to plage(v, if (converti) "SDR" else version?.pistes?.firstOrNull { it.Type == "Video" }?.VideoRangeType, mesures.decodeurVideo)
+        lignes += "Image" to plage(v, version?.pistes?.firstOrNull { it.Type == "Video" }?.VideoRangeType, mesures.decodeurVideo)
         lignes += "Décodeur" to (mesures.decodeurVideo?.let { nomDecodeur(it) } ?: "—")
     }
     if (a != null) {

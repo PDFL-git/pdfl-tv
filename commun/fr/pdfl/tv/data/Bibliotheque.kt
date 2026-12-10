@@ -151,8 +151,4 @@ class Bibliotheque(val s: Serveur) {
 
     /** Fichier tel quel (lecture directe, jamais de conversion). */
     fun adresseFichier(version: String): String = s.url("/api/fichiers/$version").toString()
-
-    /** Dernier recours : film converti à la volée par le NAS (1080p H.264), depuis debutS, avec la piste audio voulue. */
-    fun adresseConvertie(version: String, debutS: Long, audio: Int?): String =
-        s.url("/api/fichiers/$version/converti").toString() + "?debut=$debutS" + (audio?.let { "&audio=$it" } ?: "")
 }
