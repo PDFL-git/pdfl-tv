@@ -15,14 +15,32 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.viewinterop.AndroidView
 
+/** Son des bandes-annonces de fond (accueil, fiches) : bouton 🔇/🔊 de la fiche, retenu sur l'appareil. */
+object SonBandeAnnonce {
+    val actif = androidx.compose.runtime.mutableStateOf(false)
+    private var lu = false
+    fun lire(ctx: android.content.Context) {
+        if (lu) return
+        lu = true
+        actif.value = ctx.getSharedPreferences("pdfl", android.content.Context.MODE_PRIVATE).getBoolean("son_bande_annonce", false)
+    }
+    fun basculer(ctx: android.content.Context) {
+        actif.value = !actif.value
+        ctx.getSharedPreferences("pdfl", android.content.Context.MODE_PRIVATE).edit().putBoolean("son_bande_annonce", actif.value).apply()
+    }
+}
+
 /**
- * Bande-annonce YouTube en fond, sans son, sans boutons, sans prendre le focus de la télécommande
+ * Bande-annonce YouTube en fond, muette sauf si le son est activé (bouton de la fiche), sans boutons, sans prendre le focus de la télécommande
  * (agrandie pour cacher les bandes et l'interface de YouTube).
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun BandeAnnonceFond(id: String, son: Boolean = false, local: Boolean = false) {
-    if (local) { BandeAnnonceNas(id, son); return }
+    val ctxSon = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.remember { SonBandeAnnonce.lire(ctxSon) }
+    val avecSon = son || SonBandeAnnonce.actif.value
+    if (local) { BandeAnnonceNas(id, avecSon); return }
     val origine = "https://pdfl.tv"
     // Lecteur YouTube piloté par son API : pas de mode « liste » (plus de boutons ⏮ ⏸ ⏭),
     // boucle par commande, et la vidéo n'apparaît qu'une seconde après le vrai début (pas d'écran de chargement).
@@ -37,7 +55,7 @@ fun BandeAnnonceFond(id: String, son: Boolean = false, local: Boolean = false) {
         var lecteur;
         function onYouTubeIframeAPIReady(){
           lecteur = new YT.Player('j', {videoId:'$id', host:'https://www.youtube-nocookie.com',
-            playerVars:{autoplay:1, mute:${if (son) 0 else 1}, controls:0, modestbranding:1, rel:0, iv_load_policy:3, playsinline:1,
+            playerVars:{autoplay:1, mute:${if (avecSon) 0 else 1}, controls:0, modestbranding:1, rel:0, iv_load_policy:3, playsinline:1,
               disablekb:1, fs:0, cc_load_policy:0, origin:'$origine'},
             events:{
               onReady:function(e){ e.target.playVideo(); try{ e.target.setPlaybackQuality('hd1080'); }catch(x){} },
@@ -73,6 +91,10 @@ fun BandeAnnonceFond(id: String, son: Boolean = false, local: Boolean = false) {
         modifier = Modifier.fillMaxSize(),
         onRelease = { it.stopLoading(); it.loadUrl("about:blank"); it.destroy() },
     )
+    // son activé / coupé pendant la lecture (bouton de la fiche)
+    androidx.compose.runtime.LaunchedEffect(avecSon) {
+        vue[0]?.evaluateJavascript("try{ if (lecteur) { lecteur.${if (avecSon) "unMute(); lecteur.setVolume(100)" else "mute()"}; } }catch(e){}", null)
+    }
     DisposableEffect(id) { onDispose { } }
 }
 
@@ -107,6 +129,12 @@ private fun BandeAnnonceNas(id: String, son: Boolean) {
             }
     }
     DisposableEffect(lecteur) { onDispose { lecteur.release() } }
+    // son activé / coupé pendant la lecture (bouton de la fiche)
+    androidx.compose.runtime.LaunchedEffect(son) {
+        lecteur.volume = if (son) 1f else 0f
+        lecteur.trackSelectionParameters = lecteur.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_AUDIO, !son).build()
+    }
     SuivreCycle({ lecteur.playWhenReady = false; lecteur.stop() }, { lecteur.prepare(); lecteur.playWhenReady = true })
     AndroidView(
         factory = { c ->

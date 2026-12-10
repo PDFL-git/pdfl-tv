@@ -28,6 +28,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CloudOff
@@ -337,6 +339,10 @@ fun EcranFiche(pile: Pile, id: String) {
                             }
                         }
                         if (x.bandesAnnonces.isNotEmpty()) Bouton(null, Icons.Filled.Movie) { plein = true }
+                        // bande-annonce de fond : couper / activer le son (retenu pour l'accueil et les autres fiches)
+                        if (bandeAnnonce != null && !plein) Bouton(null,
+                            if (SonBandeAnnonce.actif.value) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
+                            actif = SonBandeAnnonce.actif.value) { SonBandeAnnonce.basculer(ctx) }
                         if (!x.absent) Bouton(null, if (x.vu) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, actif = x.vu) { agir { App.bib.marquerVu(id, !x.vu) } }
                         Bouton(null, Icons.Filled.ThumbUp, actif = x.maNote == 1) { agir { App.bib.noter(id, if (x.maNote == 1) 0 else 1) } }
                         Bouton(null, Icons.Filled.ThumbDown, actif = x.maNote == -1) { agir { App.bib.noter(id, if (x.maNote == -1) 0 else -1) } }
