@@ -350,6 +350,8 @@ private fun Accueil(ouvrir: (Vignette) -> Unit, cache: CacheRangees = CacheAccue
             // infos du titre sélectionné
             Box(Modifier.fillMaxWidth().fillMaxHeight(0.46f).padding(start = 48.dp, top = 40.dp)) {
                 choisi?.let { InfosEnTete(it) }
+                if (yt != null) BoutonSon(Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = 12.dp)
+                    .focusProperties { down = premier })
             }
             DefilementNetflix(0.02f, decalage = 44.dp) {   // le titre de la rangée reste visible au-dessus des vignettes
                 LazyColumn(Modifier.fillMaxSize().onSizeChanged { largeurListe = it.width }, state = defile, contentPadding = PaddingValues(bottom = 200.dp)) {

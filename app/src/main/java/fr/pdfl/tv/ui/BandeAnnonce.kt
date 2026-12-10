@@ -14,6 +14,15 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
 
 /** Son des bandes-annonces de fond (accueil, fiches) : bouton 🔇/🔊 de la fiche, retenu sur l'appareil. */
 object SonBandeAnnonce {
@@ -27,6 +36,30 @@ object SonBandeAnnonce {
     fun basculer(ctx: android.content.Context) {
         actif.value = !actif.value
         ctx.getSharedPreferences("pdfl", android.content.Context.MODE_PRIVATE).edit().putBoolean("son_bande_annonce", actif.value).apply()
+    }
+}
+
+/** Bouton rond 🔇/🔊 de la bande-annonce de fond (à droite, comme l'appli PC) : cercle blanc fin, plein quand il est sélectionné. */
+@Composable
+fun BoutonSon(modifier: Modifier = Modifier) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.remember { SonBandeAnnonce.lire(ctx) }
+    val source = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val focus by source.collectIsFocusedAsState()
+    val actif = SonBandeAnnonce.actif.value
+    androidx.compose.foundation.layout.Box(
+        modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape)
+            .background(if (focus) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color(0x33000000))
+            .border(2.dp, androidx.compose.ui.graphics.Color.White, androidx.compose.foundation.shape.CircleShape)
+            .clickable(interactionSource = source, indication = null) { SonBandeAnnonce.basculer(ctx) },
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+    ) {
+        androidx.tv.material3.Icon(
+            if (actif) androidx.compose.material.icons.Icons.AutoMirrored.Filled.VolumeUp else androidx.compose.material.icons.Icons.AutoMirrored.Filled.VolumeOff,
+            if (actif) "Couper le son" else "Activer le son",
+            tint = if (focus) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White,
+            modifier = Modifier.size(26.dp),
+        )
     }
 }
 
