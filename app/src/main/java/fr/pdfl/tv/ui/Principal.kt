@@ -301,10 +301,10 @@ private fun Accueil(ouvrir: (Vignette) -> Unit, cache: CacheRangees = CacheAccue
     var ajout by remember(cache, grille?.titre) { mutableStateOf(emptyList<Vignette>()) }
     var fini by remember(cache, grille?.titre) { mutableStateOf(false) }
     // grille : largeur réelle de la liste (la densité de l'appli est réduite, screenWidthDp ne correspond pas) ;
-    // autant de colonnes de 260 dp au moins que la place en permet, cartes élargies pour remplir la ligne
+    // autant de colonnes de 210 dp au moins que la place en permet, cartes élargies pour remplir la ligne
     var largeurListe by remember { mutableStateOf(0) }
     val place = (with(androidx.compose.ui.platform.LocalDensity.current) { largeurListe.toDp().value }.toInt() - 96).coerceAtLeast(260)
-    val colonnes = ((place + 12) / (260 + 12)).coerceAtLeast(1)
+    val colonnes = ((place + 12) / (210 + 12)).coerceAtLeast(1)     // vignettes un peu plus petites que celles des rangées, une colonne de plus
     val largeurCarte = (place - 12 * (colonnes - 1)) / colonnes
     val lignes = remember(grille, ajout, colonnes) { grille?.let { (it.elements + ajout).distinctBy { v -> v.id }.chunked(colonnes) } ?: emptyList() }
     val frRetourGrille = remember { FocusRequester() }
