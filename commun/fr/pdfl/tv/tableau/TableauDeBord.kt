@@ -133,7 +133,7 @@ fun TableauDeBord(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         T(d.nom, 16, gras = true)
                         Spacer(Modifier.weight(1f))
-                        T("${to(d.libre)} libres sur ${to(d.total)}", 14, if (d.libre < 100e9) ROSE else Color.White)
+                        T("${taille(d.libre)} libres sur ${taille(d.total)}", 14, if (d.libre < 100e9) ROSE else Color.White)
                     }
                     Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(TRAIT)) {
                         Box(Modifier.fillMaxWidth(pris.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(5.dp))
@@ -383,7 +383,7 @@ fun debit(bits: Double): String = when {
 }
 private fun pct(v: Double) = "%.1f %%".format(Locale.FRANCE, v)
 private fun go(o: Long) = "%.1f Go".format(Locale.FRANCE, o / 1e9)
-private fun to(o: Long) = if (o >= 1e12) "%.2f To".format(Locale.FRANCE, o / 1e12) else "%.0f Go".format(Locale.FRANCE, o / 1e9)
+private fun taille(o: Long) = if (o >= 1e12) "%.2f To".format(Locale.FRANCE, o / 1e12) else "%.0f Go".format(Locale.FRANCE, o / 1e9)
 private fun heures(min: Int) = if (min >= 60) "${min / 60} h ${"%02d".format(min % 60)}" else "$min min"
 private fun hms(s: Int): String = if (s <= 0) "0:00" else if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
 private fun quand(t: Long): String {
