@@ -122,7 +122,7 @@ private fun Ligne(d: LigneTelechargement, image: @Composable (String?, Modifier)
         Row(
             modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(Color(0xFF1C1C1F))
                 .border(2.dp, if (focus || survol) Color.White else Color.Transparent, RoundedCornerShape(8.dp))
-                .clickable(interactionSource = src, indication = null) { ouvrir(d.id) }.padding(10.dp),
+                .clickable(interactionSource = src, indication = null) { ouvrir(d.fiche ?: d.id) }.padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.width(200.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(5.dp)).background(Color.Black)) { image(d.fond, Modifier.fillMaxSize()) }

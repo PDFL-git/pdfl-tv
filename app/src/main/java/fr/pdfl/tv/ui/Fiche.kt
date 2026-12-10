@@ -188,6 +188,18 @@ fun EcranFiche(pile: Pile, id: String) {
     // on remet la sélection sur le nouveau bouton (sinon elle partait dans le menu de gauche, qui s'ouvrait)
     LaunchedEffect(dispo) { if (dispo != null) { delay(120); runCatching { fLire.requestFocus() } } }
     LaunchedEffect(f?.telechargement?.actif) { while (f?.telechargement?.actif == true) { delay(3000); rafraichir++ } }
+    // série : saisons en téléchargement → fiche relue toutes les 5 s
+    val serieEnCours = f?.serieDl?.saisons?.any { it.etat == "en cours" } == true
+    LaunchedEffect(serieEnCours) { while (f?.serieDl?.saisons?.any { it.etat == "en cours" } == true) { delay(5000); rafraichir++ } }
+    // série (administrateur) : toute la série (suivie) ou une saison
+    val telechargerSerie: (Int?) -> Unit = { n ->
+        messageTel = "Recherche sur C411…"
+        portee.launch {
+            runCatching { App.bib.telechargerSerie(id, n) }
+                .onSuccess { messageTel = if (n == null) "Série suivie : ce qui manque se télécharge, puis chaque nouvel épisode dès sa sortie sur C411." else ""; rafraichir++ }
+                .onFailure { messageTel = it.message ?: "erreur" }
+        }
+    }
     LaunchedEffect(f?.absent) { if (f?.absent == false && rafraichir > 0) { delay(300); runCatching { fLire.requestFocus() } } }
     // Télécharger → Annuler le téléchargement (et l'inverse) : le bouton qui avait la sélection disparaît ;
     // sans ça Android la donne au menu de gauche, qui s'ouvre
@@ -290,10 +302,16 @@ fun EcranFiche(pile: Pile, id: String) {
                             // demande acceptée, film pas encore sorti : simple indication
                             x.absent && x.surveille && App.serveur.profil?.admin != true ->
                                 Bouton("Téléchargé dès sa sortie", Icons.Filled.Check, principal = true, actif = true, modifier = Modifier.focusRequester(fLire)) { }
+                            // série pas sur le NAS, administrateur : toute la série (suivie)
+                            x.absent && x.estSerie && x.serieDl != null -> BoutonSuivreSerie(x, Modifier.focusRequester(fLire), telechargerSerie) {
+                                portee.launch { runCatching { App.bib.surveiller(id, false) }; rafraichir++ }
+                            }
+                            x.absent && x.estSerie && x.surveille && App.serveur.profil?.admin != true ->
+                                Bouton("Téléchargée dès sa sortie", Icons.Filled.Check, principal = true, actif = true, modifier = Modifier.focusRequester(fLire)) { }
                             // profil non administrateur : il demande, un administrateur accepte
                             x.absent && x.demandable -> {
                                 val moi = x.demande?.moi == true
-                                Bouton(if (moi) "Demande envoyée" else "Demander ce film", if (moi) Icons.Filled.Check else Icons.Filled.Add, principal = true, actif = moi,
+                                Bouton(if (moi) "Demande envoyée" else if (x.estSerie) "Demander cette série" else "Demander ce film", if (moi) Icons.Filled.Check else Icons.Filled.Add, principal = true, actif = moi,
                                     modifier = Modifier.focusRequester(fLire)) {
                                     portee.launch { runCatching { App.bib.demander(id, !moi) }.onFailure { messageTel = it.message ?: "erreur" }; rafraichir++ }
                                 }
@@ -315,7 +333,7 @@ fun EcranFiche(pile: Pile, id: String) {
                                     Bouton("Avec un DL gratuit" + (cp.dl?.let { " ($it)" } ?: ""), Icons.Filled.Download) { telecharger(null, true) }
                                 // plus de choix de version : toujours la meilleure (règle de la maison, serveur)
                             }
-                            x.absent -> Bouton(if (infoAbsent) "Les séries ne se téléchargent pas encore" else "Pas encore sur le NAS", Icons.Filled.CloudOff, principal = true,
+                            x.absent -> Bouton(if (infoAbsent) "Téléchargement réservé à l'administrateur" else "Pas encore sur le NAS", Icons.Filled.CloudOff, principal = true,
                                 modifier = Modifier.focusRequester(fLire)) { infoAbsent = !infoAbsent }
                             x.estSerie -> {
                                 val ep: Suivant? = x.suivant
@@ -339,6 +357,10 @@ fun EcranFiche(pile: Pile, id: String) {
                                     lancer(ctx, listOf(x.id), v?.id, audioPiste?.Index, sousPiste?.Index ?: -1, 0L)
                                 }
                             }
+                        }
+                        // série déjà sur le NAS, administrateur : suivre (ce qui manque + nouveaux épisodes)
+                        if (x.estSerie && !x.absent && x.serieDl != null) BoutonSuivreSerie(x, Modifier, telechargerSerie) {
+                            portee.launch { runCatching { App.bib.surveiller(id, false) }; rafraichir++ }
                         }
                         if (x.bandesAnnonces.isNotEmpty()) Bouton(null, Icons.Filled.Movie) { plein = true }
 
@@ -378,6 +400,7 @@ fun EcranFiche(pile: Pile, id: String) {
                     }
                 }
                 if ((x.absent && tl != null) || messageTel.isNotEmpty()) item {
+                    // (séries : messages de téléchargement des saisons ici aussi)
                     Column(Modifier.padding(start = 48.dp, top = 4.dp, bottom = 12.dp).fillMaxWidth(0.5f)) {
                         if (x.absent && tl != null) {
                             Text(texteTelechargement(tl), color = if (tl.etat == "erreur") Couleurs.rouge else Color.White, fontSize = 15.sp)
@@ -395,6 +418,15 @@ fun EcranFiche(pile: Pile, id: String) {
                         if (versions.size > 1) Choix("Version", v.badges.joinToString(" · ") { it.t }.ifEmpty { v.nom }, Modifier.focusRequester(fPiste)) { choix = "version" }
                         Choix("Audio", audioPiste?.let { Pistes.nomAudio(it) } ?: "—", if (versions.size > 1) Modifier else Modifier.focusRequester(fPiste)) { choix = "audio" }
                         Choix("Sous-titres", sousPiste?.let { Pistes.nomSousTitre(it) } ?: "Aucun") { choix = "sous" }
+                    }
+                }
+                val sdl = x.serieDl
+                if (x.estSerie && sdl != null && sdl.saisons.isNotEmpty()) item {
+                    Column(Modifier.padding(top = 6.dp, bottom = 10.dp)) {
+                        Text("Télécharger saison par saison", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 48.dp, bottom = 8.dp))
+                        LazyRow(contentPadding = PaddingValues(horizontal = 48.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            items(sdl.saisons, key = { "dl" + it.numero }) { s -> CarteSaisonDl(s) { telechargerSerie(s.numero) } }
+                        }
                     }
                 }
                 if (x.estSerie && x.saisons.isNotEmpty()) item {
@@ -532,6 +564,32 @@ private fun FenetreChoix(titre: String, options: List<Pair<String, String>>, act
         }
     }
     LaunchedEffect(options.firstOrNull()?.first) { delay(120); runCatching { fr.requestFocus() } }
+}
+
+/** « Télécharger la série » / « Série suivie » (administrateur). */
+@Composable
+private fun BoutonSuivreSerie(x: Fiche, modifier: Modifier, telecharger: (Int?) -> Unit, arreter: () -> Unit) {
+    val suivie = x.serieDl?.suivie == true
+    Bouton(if (suivie) "Série suivie" else if (x.absent) "Télécharger la série" else "Suivre la série", if (suivie) Icons.Filled.Check else Icons.Filled.Download,
+        principal = x.absent, actif = suivie, modifier = modifier) { if (suivie) arreter() else telecharger(null) }
+}
+
+/** Une saison : état sur le NAS / en téléchargement ; OK = la télécharger (ce qui manque). */
+@Composable
+private fun CarteSaisonDl(s: fr.pdfl.tv.data.SaisonDl, onClick: () -> Unit) {
+    val src = remember { MutableInteractionSource() }
+    val sel by src.collectIsFocusedAsState()
+    Column(Modifier.width(250.dp).clip(RoundedCornerShape(8.dp)).background(if (sel) Color.White else Couleurs.carte)
+        .clickable(interactionSource = src, indication = null) { if (s.telechargeable) onClick() }.padding(12.dp)) {
+        val c = if (sel) Color.Black else Color.White
+        Text(s.nom.ifEmpty { "Saison ${s.numero}" }, color = c, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(s.texte, color = if (sel) Color.DarkGray else when (s.etat) { "complet" -> Color(0xFF4ADE80); "en cours" -> Color(0xFFC084FC); else -> Couleurs.gris },
+            fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+        if (s.etat == "en cours") Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x44888888))) {
+            Box(Modifier.fillMaxWidth(s.progression.coerceIn(0f, 1f)).height(5.dp).background(Couleurs.rouge))
+        }
+        if (s.telechargeable) Text("OK : télécharger ce qui manque", color = if (sel) Color.Black else Color(0xFFA1A1AA), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+    }
 }
 
 @Composable

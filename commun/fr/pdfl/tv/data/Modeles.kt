@@ -203,6 +203,8 @@ data class Fiche(
     val bandeAnnonceLocale: Boolean = false,
     val episode: String? = null,
     val serie: String? = null,
+    /** série, administrateur : téléchargement saison par saison (null : pas permis / pas configuré). */
+    val serieDl: SerieDl? = null,
 ) {
     val estSerie get() = type == "serie"
     val estSaga get() = type == "saga"
@@ -286,8 +288,29 @@ data class Release(
 @Serializable
 data class ListeReleases(val releases: List<Release> = emptyList(), val libre: Long? = null)
 
+/** Téléchargement d'une série : suivie (tout ce qui manque, puis chaque nouvel épisode) et état de chaque saison. */
+@Serializable
+data class SerieDl(val suivie: Boolean = false, val saisons: List<SaisonDl> = emptyList())
+
+/** etat : « complet », « partiel », « absent », « en cours », « a venir ». */
+@Serializable
+data class SaisonDl(val numero: Int = 0, val nom: String = "", val episodes: Int = 0, val surNas: Int = 0, val etat: String = "",
+                    val progression: Float = 0f, val date: String? = null) {
+    val texte: String get() = when (etat) {
+        "complet" -> "Sur le NAS ($episodes épisodes)"
+        "partiel" -> "$surNas / $episodes épisodes sur le NAS"
+        "en cours" -> "Téléchargement en cours · ${(progression * 100).toInt()} %"
+        "a venir" -> "À venir" + (date?.let { d -> " (" + d.split("-").reversed().joinToString("/") + ")" } ?: "")
+        else -> "$episodes épisodes · pas sur le NAS"
+    }
+    /** bouton « Télécharger la saison » proposé */
+    val telechargeable: Boolean get() = etat == "absent" || etat == "partiel"
+}
+
 @Serializable
 data class LigneTelechargement(
+    /** fiche à ouvrir (une série pour ses saisons / épisodes) */
+    val fiche: String? = null,
     val id: String = "", val titre: String = "", val release: String = "", val taille: Long = 0, val etat: String = "", val progression: Float = 0f,
     val vitesse: Long = 0, val reste: Long? = null, val sources: Int = 0, val debut: Long = 0, val par: Profil? = null, val erreur: String? = null,
     val fond: String? = null, val logo: String? = null,

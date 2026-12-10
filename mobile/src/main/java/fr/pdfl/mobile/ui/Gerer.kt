@@ -68,7 +68,7 @@ fun EcranTelechargements(pile: Pile) {
         parties.forEach { (nom, lignes) ->
             item(key = "t-$nom") { Text("$nom (${lignes.size})", color = Couleurs.violet, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.padding(top = 6.dp)) }
             items(lignes, key = { "$nom-${it.id}" }) { d ->
-                LigneTelech(d, { pile.aller(Ecran.Fiche(d.id)) }) {
+                LigneTelech(d, { pile.aller(Ecran.Fiche(d.fiche ?: d.id)) }) {
                     val t = d.enTelechargement
                     if (admin && t.actif) OutlinedButton({ agir { App.bib.annulerTelechargement(d.id) } }) { Text("Annuler") }
                     if (d.etat == "demande") {

@@ -100,6 +100,18 @@ fun EcranFiche(pile: Pile, id: String) {
         if (f?.telechargeable == true) runCatching { App.bib.disponibilite(id) }.onSuccess { dispo = it }.onFailure { messageTel = it.message ?: "erreur" }
     }
     LaunchedEffect(f?.telechargement?.actif) { while (f?.telechargement?.actif == true) { delay(3000); rafraichir++ } }
+    // série : saisons en téléchargement → fiche relue toutes les 5 s
+    val serieEnCours = f?.serieDl?.saisons?.any { it.etat == "en cours" } == true
+    LaunchedEffect(serieEnCours) { while (f?.serieDl?.saisons?.any { it.etat == "en cours" } == true) { delay(5000); rafraichir++ } }
+    val telechargerSerie: (Int?) -> Unit = { n ->
+        messageTel = "Recherche sur C411…"
+        portee.launch {
+            runCatching { App.bib.telechargerSerie(id, n) }
+                .onSuccess { messageTel = if (n == null) "Série suivie : ce qui manque se télécharge, puis chaque nouvel épisode dès sa sortie sur C411." else ""; rafraichir++ }
+                .onFailure { messageTel = it.message ?: "erreur" }
+        }
+    }
+    val arreterSuivi: () -> Unit = { portee.launch { runCatching { App.bib.surveiller(id, false) }; rafraichir++ } }
     LaunchedEffect(f?.demande != null) { while (f?.demande != null) { delay(10_000); rafraichir++ } }
     var compte by remember(id) { mutableStateOf<CompteC411?>(null) }
     LaunchedEffect(id, f?.telechargeable, rafraichir) { if (f?.telechargeable == true) runCatching { App.bib.compteC411() }.onSuccess { compte = it } }
@@ -153,10 +165,16 @@ fun EcranFiche(pile: Pile, id: String) {
                 when {
                     x.absent && tl?.actif == true && !admin -> GrosBouton("Téléchargement en cours", Icons.Filled.Download, false) {}
                     x.absent && tl?.actif == true -> GrosBouton("Annuler le téléchargement", Icons.Filled.Close, false) { portee.launch { runCatching { App.bib.annulerTelechargement(id) }; rafraichir++ } }
+                    x.absent && x.estSerie && x.serieDl != null -> {
+                        val suivie = x.serieDl?.suivie == true
+                        GrosBouton(if (suivie) "Série suivie (arrêter)" else "Télécharger la série", if (suivie) Icons.Filled.Check else Icons.Filled.Download, !suivie) {
+                            if (suivie) arreterSuivi() else telechargerSerie(null)
+                        }
+                    }
                     x.absent && x.surveille && !admin -> GrosBouton("Téléchargé dès sa sortie", Icons.Filled.Check, false) {}
                     x.absent && x.demandable -> {
                         val moi = x.demande?.moi == true
-                        GrosBouton(if (moi) "Demande envoyée (retirer)" else "Demander ce film", if (moi) Icons.Filled.Check else Icons.Filled.Add, !moi) {
+                        GrosBouton(if (moi) "Demande envoyée (retirer)" else if (x.estSerie) "Demander cette série" else "Demander ce film", if (moi) Icons.Filled.Check else Icons.Filled.Add, !moi) {
                             portee.launch { runCatching { App.bib.demander(id, !moi) }.onFailure { messageTel = it.message ?: "erreur" }; rafraichir++ }
                         }
                     }
@@ -175,7 +193,7 @@ fun EcranFiche(pile: Pile, id: String) {
                         if (cp != null && cp.proposer && dispo?.choix?.gratuit != true)
                             GrosBouton("Avec un DL gratuit" + (cp.dl?.let { " ($it)" } ?: ""), Icons.Filled.Download, false, Modifier.padding(top = 8.dp)) { telecharger(true) }
                     }
-                    x.absent -> GrosBouton(if (x.estSerie) "Les séries ne se téléchargent pas encore" else "Pas encore sur le NAS", Icons.Filled.CloudOff, false) {}
+                    x.absent -> GrosBouton("Pas encore sur le NAS", Icons.Filled.CloudOff, false) {}
                     x.estSerie -> {
                         val ep = x.suivant
                         GrosBouton(if (ep != null) "${if (ep.position > 0) "Reprendre" else "Lecture"} S${ep.saison} É${ep.numero}" else "Lecture", Icons.Filled.PlayArrow) {
@@ -235,6 +253,25 @@ fun EcranFiche(pile: Pile, id: String) {
                     Text(tl.release + if (tl.taille > 0) " · ${tailleLisible(tl.taille)}" else "", color = Couleurs.grisFonce, fontSize = 11.sp, maxLines = 2, modifier = Modifier.padding(top = 4.dp))
                 }
                 if (messageTel.isNotEmpty()) Text(messageTel, color = Couleurs.gris, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+
+                // ---- série : suivre / saison par saison (administrateur) ----
+                val sdl = x.serieDl
+                if (x.estSerie && sdl != null) Column(Modifier.padding(top = 12.dp)) {
+                    if (!x.absent) {
+                        val suivie = sdl.suivie
+                        GrosBouton(if (suivie) "Série suivie (arrêter)" else "Suivre la série (ce qui manque + nouveaux épisodes)", if (suivie) Icons.Filled.Check else Icons.Filled.Download, false) {
+                            if (suivie) arreterSuivi() else telechargerSerie(null)
+                        }
+                    }
+                    for (sa in sdl.saisons) Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(sa.nom.ifEmpty { "Saison ${sa.numero}" }, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text(sa.texte, color = when (sa.etat) { "complet" -> Color(0xFF4ADE80); "en cours" -> Couleurs.violet; else -> Couleurs.gris }, fontSize = 12.sp)
+                            if (sa.etat == "en cours") LinearProgressIndicator({ sa.progression.coerceIn(0f, 1f) }, Modifier.padding(top = 4.dp).fillMaxWidth(), color = Couleurs.rose, trackColor = Color(0x33FFFFFF))
+                        }
+                        if (sa.telechargeable) TextButton({ telechargerSerie(sa.numero) }) { Icon(Icons.Filled.Download, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("Télécharger") }
+                    }
+                }
 
                 // ---- version / audio / sous-titres ----
                 if (x.estFilm && v != null) FlowRow(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
