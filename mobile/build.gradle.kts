@@ -66,7 +66,7 @@ dependencies {
     implementation("androidx.media3:media3-datasource-okhttp:$media3")
     implementation("androidx.media3:media3-ui:$media3")
     // son TrueHD / DTS (Blu-ray) décodé par le téléphone : décodeur FFmpeg de Jellyfin (même branche 1.5 de Media3)
-    implementation("org.jellyfin.media3:media3-ffmpeg-decoder:[1.5.0,1.6.0)")
+    implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.5.0+1")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
