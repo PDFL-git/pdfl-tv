@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.SwitchAccount
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -178,6 +179,21 @@ private fun Menu(actuel: Onglet, ouvert: Boolean, ouvrirMenu: (Boolean) -> Unit,
     val nom = App.serveur.profil?.nom ?: ""
     // en entrant dans le menu, on arrive sur l'écran en cours (Films, Séries…) et pas sur Recherche
     val cibles = remember { Onglet.values().associateWith { FocusRequester() } }
+    var choixProfil by remember { mutableStateOf(false) }
+    if (choixProfil) {
+        val fr = remember { FocusRequester() }
+        androidx.compose.ui.window.Dialog(onDismissRequest = { choixProfil = false }) {
+            Column(Modifier.width(420.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF1F1F1F)).padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(nom, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 6.dp))
+                Bouton("Changer de profil", Icons.Filled.SwitchAccount, principal = true, modifier = Modifier.fillMaxWidth().focusRequester(fr)) { choixProfil = false; profils() }
+                Bouton("Changer la photo", Icons.Filled.AccountCircle, modifier = Modifier.fillMaxWidth()) {
+                    choixProfil = false; App.serveur.profil?.let { photo(it) }
+                }
+            }
+        }
+        LaunchedEffect(Unit) { delay(150); runCatching { fr.requestFocus() } }
+    }
     Box(
         Modifier.fillMaxHeight().width(largeur)
             .background(if (ouvert) Brush.horizontalGradient(listOf(Color(0xF2000000), Color(0xCC000000), Color.Transparent)) else Brush.horizontalGradient(listOf(Color(0xCC000000), Color.Transparent)))
@@ -196,8 +212,10 @@ private fun Menu(actuel: Onglet, ouvert: Boolean, ouvrirMenu: (Boolean) -> Unit,
             val nn = fr.pdfl.tv.data.CentreNotifications.liste.value.count { !it.lu }
             ElementMenu(Icons.Filled.Notifications, if (nn > 0) "Notifications ($nn)" else "Notifications", nn > 0, ouvert) { PanneauNotifs.ouvert.value = true }
             Spacer(Modifier.height(30.dp))
-            ElementMenu(null, if (nom.isNotEmpty()) "$nom · changer" else "Changer de profil", false, ouvert, lettre = nom.take(1).uppercase()) { profils() }
-            App.serveur.profil?.let { moi -> ElementMenu(Icons.Filled.AccountCircle, "Photo de profil", false, ouvert) { photo(moi) } }
+            // profil : une seule entrée → petite fenêtre « Changer de profil » / « Changer la photo »
+            ElementMenu(null, if (nom.isNotEmpty()) nom else "Changer de profil", false, ouvert, lettre = nom.take(1).uppercase()) {
+                if (App.serveur.profil != null) choixProfil = true else profils()
+            }
             if (App.serveur.profil?.admin == true) ElementMenu(Icons.Filled.Settings, "Gérer la famille", false, ouvert) { famille() }
             if (App.serveur.profil?.admin == true) ElementMenu(Icons.Filled.Insights, "Tableau de bord", false, ouvert) { tableau() }
         }
