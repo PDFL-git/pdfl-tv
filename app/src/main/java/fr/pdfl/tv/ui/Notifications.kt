@@ -85,7 +85,13 @@ fun NotificationsTv(pile: Pile) {
                             PanneauNotifs.ouvert.value = false
                             portee.launch { CentreNotifications.lu(App.bib, x.n) }
                             // demande d'un profil : onglet Téléchargements (Accepter / Refuser) ; sinon la fiche du titre
-                            if (x.type == "demande") { MemoireOnglet.onglet.value = Onglet.TELECHARGEMENTS; pile.remplacerTout(Ecran.Principal(Onglet.TELECHARGEMENTS)) }
+                            // à valider / en cours → Téléchargements ; attendu dès sa sortie → À venir ; sinon la fiche
+                            val onglet = when (x.cible ?: if (x.type == "demande") "telechargements" else "fiche") {
+                                "telechargements" -> Onglet.TELECHARGEMENTS
+                                "avenir" -> Onglet.MA_LISTE
+                                else -> null
+                            }
+                            if (onglet != null) { MemoireOnglet.onglet.value = onglet; pile.remplacerTout(Ecran.Principal(onglet)) }
                             else x.id?.let { pile.aller(Ecran.Fiche(it)) }
                         }
                         .padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.Top) {

@@ -62,7 +62,12 @@ fun Cloche(pile: Pile, modifier: Modifier = Modifier) {
                     ouvert = false
                     portee.launch { CentreNotifications.lu(App.bib, x.n) }
                     // demande d'un profil : onglet Téléchargements (Accepter / Refuser) ; sinon la fiche du titre
-                    if (x.type == "demande") allerTelechargements(pile) else x.id?.let { pile.aller(Ecran.Fiche(it)) }
+                    // à valider / en cours → Téléchargements ; attendu dès sa sortie → À venir ; sinon la fiche
+                    when (x.cible ?: if (x.type == "demande") "telechargements" else "fiche") {
+                        "telechargements" -> allerTelechargements(pile)
+                        "avenir" -> allerOnglet(pile, Onglet.MA_LISTE)
+                        else -> x.id?.let { pile.aller(Ecran.Fiche(it)) }
+                    }
                 }
                     .padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.Top) {
                     Box(Modifier.padding(top = 6.dp).size(8.dp).clip(CircleShape).background(if (x.lu) Color.Transparent else Couleurs.rouge))
@@ -77,8 +82,10 @@ fun Cloche(pile: Pile, modifier: Modifier = Modifier) {
 }
 
 /** Onglet Téléchargements, depuis n'importe quel écran. */
-fun allerTelechargements(pile: Pile) {
+fun allerTelechargements(pile: Pile) = allerOnglet(pile, Onglet.TELECHARGEMENTS)
+
+fun allerOnglet(pile: Pile, onglet: Onglet) {
     Memoire.recherche.value = ""
-    Memoire.onglet.value = Onglet.TELECHARGEMENTS
-    if (pile.actuel !is Ecran.Principal) pile.remplacerTout(Ecran.Principal(Onglet.TELECHARGEMENTS))
+    Memoire.onglet.value = onglet
+    if (pile.actuel !is Ecran.Principal) pile.remplacerTout(Ecran.Principal(onglet))
 }

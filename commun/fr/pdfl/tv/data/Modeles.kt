@@ -321,7 +321,9 @@ fun texteChoix(c: ChoixRelease): String = listOf(c.palier, if (c.taille > 0) tai
     .filter { it.isNotBlank() }.joinToString(" · ") + (c.refus?.let { " — $it" } ?: "")
 
 @Serializable
-data class Notification(val n: String = "", val texte: String = "", val id: String? = null, val date: Long = 0, val lu: Boolean = false, val type: String? = null)
+/** cible : où mène un clic (« telechargements », « avenir », « fiche »), calculé par le serveur selon l'état actuel du titre */
+data class Notification(val n: String = "", val texte: String = "", val id: String? = null, val date: Long = 0, val lu: Boolean = false, val type: String? = null,
+                        val cible: String? = null)
 
 /** « Sortie numérique prévue vers le 2 janvier 2027 (estimation : 45 jours après le cinéma) » */
 fun texteSortie(d: Disponibilite): String {
