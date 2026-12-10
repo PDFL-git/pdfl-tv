@@ -312,7 +312,20 @@ data class Sortie(val date: Long = 0, val type: String = "", val pays: String = 
 
 @Serializable
 data class Disponibilite(val versions: Int = 0, val trouvees: Int = 0, val refus: List<String> = emptyList(), val sortie: Sortie? = null, val surveille: Boolean = false,
-                         val choix: ChoixRelease? = null)
+                         val choix: ChoixRelease? = null, val libre: Long? = null)
+
+/** « Place libre sur le NAS : 1,2 To (assez pour cette version) » */
+fun textePlace(d: Disponibilite): String? {
+    val l = d.libre ?: return null
+    val t = if (l >= 1_000_000_000_000) "%.2f To".format(java.util.Locale.FRANCE, l / 1e12) else tailleLisible(l)
+    val c = d.choix
+    val avis = when {
+        c == null || c.taille <= 0 -> ""
+        l - c.taille < 20_000_000_000 -> " — pas assez pour cette version"
+        else -> " — il restera " + (if (l - c.taille >= 1_000_000_000_000) "%.2f To".format(java.util.Locale.FRANCE, (l - c.taille) / 1e12) else tailleLisible(l - c.taille)) + " après"
+    }
+    return "Place libre sur le NAS : $t$avis"
+}
 
 /** La version que « Télécharger » prendrait. */
 @Serializable

@@ -326,6 +326,7 @@ fun EcranFiche(pile: Pile, id: String) {
                                 Spacer(Modifier.height(14.dp))
                                 Text("Version qui sera téléchargée : " + fr.pdfl.tv.data.texteChoix(ch), color = Color.White, fontSize = 15.sp)
                                 Text(ch.titre, color = Couleurs.grisFonce, fontSize = 13.sp, maxLines = 2, modifier = Modifier.padding(top = 4.dp))
+                                fr.pdfl.tv.data.textePlace(dv)?.let { Text(it, color = if (it.contains("pas assez")) Couleurs.rouge else Color(0xFFBBBBBB), fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp)) }
                             }
                             if (x.absent && tl == null && dv != null && dv.versions == 0) {
                                 Spacer(Modifier.height(14.dp))
