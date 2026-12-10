@@ -153,6 +153,9 @@ private val styleBadge = androidx.compose.ui.text.TextStyle(
 private fun TexteBadge(t: String, plein: Boolean, petit: Boolean) =
     Text(t, style = styleBadge.copy(fontSize = if (petit) 9.sp else 12.sp), color = Color.White.takeIf { plein } ?: Color(0xFFE4E4E7), maxLines = 1, softWrap = false)
 
+/** true sur l'accueil et Découvrir : la vignette sélectionnée règle le son de la bande-annonce de fond. */
+val LocalSonSurCartes = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 /** Boîte de hauteur fixe, contenu centré (texte jamais rogné) ; pleine = violette (résolution). */
 @Composable
 fun Puce(plein: Boolean, h: androidx.compose.ui.unit.Dp, contenu: @Composable () -> Unit) {
@@ -178,8 +181,25 @@ fun Carte(
     val focus by source.collectIsFocusedAsState()
     val echelle by animateFloatAsState(if (focus) 1.1f else 1f, label = "echelle")
     val haut = remember(e.id) { e.badges.filter { it.k.isNotEmpty() } }
+    // accueil / Découvrir : son de la bande-annonce de fond réglé depuis la vignette
+    // (appui long sur OK, ou Lecture / Pause de la télécommande)
+    val sonIci = LocalSonSurCartes.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var appuiLong by remember { mutableStateOf(false) }
     Box(
         modifier
+            .then(if (!sonIci) Modifier else Modifier.onPreviewKeyEvent { k ->
+                val n = k.nativeKeyEvent
+                when {
+                    n.keyCode == android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { if (n.action == android.view.KeyEvent.ACTION_DOWN && n.repeatCount == 0) SonBandeAnnonce.basculer(ctx); true }
+                    n.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER || n.keyCode == android.view.KeyEvent.KEYCODE_ENTER || n.keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER -> when {
+                        n.action == android.view.KeyEvent.ACTION_DOWN && n.repeatCount > 0 -> { if (!appuiLong) { appuiLong = true; SonBandeAnnonce.basculer(ctx) }; true }
+                        n.action == android.view.KeyEvent.ACTION_UP && appuiLong -> { appuiLong = false; true }   // pas d'ouverture de la fiche
+                        else -> false
+                    }
+                    else -> false
+                }
+            })
             .width(largeur.dp)
             .aspectRatio(16f / 9f)
             .zIndex(if (focus) 1f else 0f)
@@ -205,6 +225,11 @@ fun Carte(
         if (e.estEpisode && e.episode != null) Text(e.episode, color = Color.White, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = if (haut.isEmpty()) 6.dp else 24.dp))
         if (haut.isNotEmpty()) LigneBadges(haut, Modifier.align(Alignment.TopStart).padding(6.dp), petit = true)
+        if (sonIci && focus) Box(Modifier.align(Alignment.BottomEnd).padding(8.dp).size(30.dp).clip(androidx.compose.foundation.shape.CircleShape)
+            .background(Color(0x66000000)).border(1.5.dp, Color.White, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+            androidx.tv.material3.Icon(if (SonBandeAnnonce.actif.value) androidx.compose.material.icons.Icons.AutoMirrored.Filled.VolumeUp
+                else androidx.compose.material.icons.Icons.AutoMirrored.Filled.VolumeOff, null, tint = Color.White, modifier = Modifier.size(18.dp))
+        }
         val tl = e.telechargement
         if (tl != null) {
             Text("⬇ ${(tl * 100).toInt()} %", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
