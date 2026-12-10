@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
@@ -88,4 +89,21 @@ fun allerOnglet(pile: Pile, onglet: Onglet) {
     Memoire.recherche.value = ""
     Memoire.onglet.value = onglet
     if (pile.actuel !is Ecran.Principal) pile.remplacerTout(Ecran.Principal(onglet))
+}
+
+/** Nombre de lectures en cours, relu toutes les 5 s (administrateur seulement). */
+object LecturesEnCours { val nombre = androidx.compose.runtime.mutableIntStateOf(0) }
+
+/** Icône du tableau de bord (administrateur), entre la cloche et le profil, comme Plex :
+ *  pastille avec le nombre de lectures en cours quand il y en a. */
+@Composable
+fun BoutonTableau(pile: Pile, modifier: Modifier = Modifier) {
+    if (App.serveur.profil?.admin != true) return
+    LaunchedEffect(Unit) { while (true) { LecturesEnCours.nombre.intValue = App.bib.nombreLectures(); delay(5000) } }
+    val n = LecturesEnCours.nombre.intValue
+    Box(modifier.size(34.dp).main().clickable { pile.aller(Ecran.Tableau) }, contentAlignment = Alignment.Center) {
+        Icon(Icons.Filled.MonitorHeart, "Tableau de bord", tint = Color.White, modifier = Modifier.size(28.dp))
+        if (n > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-2).dp).size(18.dp).clip(CircleShape).background(Color(0xFFC084FC)),
+            contentAlignment = Alignment.Center) { Text(if (n > 9) "9+" else "$n", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+    }
 }

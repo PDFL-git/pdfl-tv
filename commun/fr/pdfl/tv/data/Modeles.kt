@@ -239,6 +239,9 @@ data class LectureEnCours(
 )
 
 @Serializable
+data class NombreLectures(val lectures: Int = 0)
+
+@Serializable
 data class TempsVisionnage(val profil: Profil? = null, val minutes7: Int = 0, val minutes30: Int = 0)
 
 @Serializable

@@ -121,6 +121,8 @@ class Bibliotheque(val s: Serveur) {
     suspend fun appareils(): List<Appareil> = s.get("/api/admin/appareils")
     /** Tableau de bord (administrateur) : lectures en cours, débit, processeur, mémoire, visionnage. */
     suspend fun tableau(): Tableau = s.get("/api/admin/tableau")
+    /** Nombre de lectures en cours (pastille de l'icône du tableau de bord) ; 0 si le serveur ne le sait pas encore. */
+    suspend fun nombreLectures(): Int = runCatching { s.get<NombreLectures>("/api/admin/lectures").lectures }.getOrDefault(0)
     /** Création ou modification d'un profil ; champs null = inchangés (code "" = retirer le code, ageMax -1 = tout). */
     suspend fun enregistrerProfil(id: String?, nom: String?, motDePasse: String?, code: String?, admin: Boolean?, ageMax: Int?): Profil {
         val corps = buildJsonObject {

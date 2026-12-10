@@ -154,7 +154,9 @@ private fun BarreHaut(actuel: Onglet, opaque: Boolean, recherche: String, cherch
         }
         Spacer(Modifier.weight(1f))
         Cloche(App.pile)
-        Spacer(Modifier.width(22.dp))
+        Spacer(Modifier.width(18.dp))
+        BoutonTableau(App.pile)
+        if (App.serveur.profil?.admin == true) Spacer(Modifier.width(18.dp)) else Spacer(Modifier.width(4.dp))
         MenuProfil(changerProfil, famille, photo, tableau)
     }
 }
@@ -194,7 +196,9 @@ private fun ChampRecherche(texte: String, change: (String) -> Unit) {
 fun ClocheEtProfil(pile: Pile, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Cloche(pile)
-        Spacer(Modifier.width(22.dp))
+        Spacer(Modifier.width(18.dp))
+        BoutonTableau(pile)
+        if (App.serveur.profil?.admin == true) Spacer(Modifier.width(18.dp)) else Spacer(Modifier.width(4.dp))
         MenuProfil({ CacheAccueil.vider(); Memoire.vider(); App.serveur.jetonProfil = ""; pile.remplacerTout(Ecran.Profils) },
             { pile.aller(Ecran.Famille) }, { pile.aller(Ecran.Avatar(it)) }, { pile.aller(Ecran.Tableau) })
     }
