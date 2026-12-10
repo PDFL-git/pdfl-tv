@@ -175,6 +175,7 @@ class LecteurActivity : ComponentActivity() {
                     .setEnableFloatOutput(enableFloatOutput).setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams).build()
         }.setEnableDecoderFallback(true)
         lecteur = ExoPlayer.Builder(this, rendus)
+            .setLoadControl(Tampon.controle())
             .setMediaSourceFactory(DefaultMediaSourceFactory(donnees))
             .setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000)
             .build()

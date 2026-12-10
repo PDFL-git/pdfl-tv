@@ -13,6 +13,7 @@
         android:banner="@drawable/banniere"
         android:theme="@style/Theme.Pdfl"
         android:usesCleartextTraffic="true"
+        android:largeHeap="true"
         android:supportsRtl="false">
 
         <activity

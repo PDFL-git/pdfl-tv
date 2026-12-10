@@ -166,6 +166,7 @@ class LecteurActivity : ComponentActivity() {
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
             .setEnableDecoderFallback(true)
         lecteur = ExoPlayer.Builder(this, rendus)
+            .setLoadControl(Tampon.controle())
             .setMediaSourceFactory(DefaultMediaSourceFactory(donnees))
             .setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000)
             .build()
