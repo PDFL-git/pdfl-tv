@@ -103,7 +103,10 @@ fun BoutonTableau(pile: Pile, modifier: Modifier = Modifier) {
     val n = LecturesEnCours.nombre.intValue
     Box(modifier.size(34.dp).main().clickable { pile.aller(Ecran.Tableau) }, contentAlignment = Alignment.Center) {
         Icon(Icons.Filled.MonitorHeart, "Tableau de bord", tint = Color.White, modifier = Modifier.size(28.dp))
-        if (n > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-2).dp).size(18.dp).clip(CircleShape).background(Color(0xFFC084FC)),
-            contentAlignment = Alignment.Center) { Text(if (n > 9) "9+" else "$n", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+        // pastille lisible : rose foncé de la charte, chiffre blanc plus grand, liseré sombre qui la détache de l'icône
+        if (n > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-6).dp).size(22.dp).clip(CircleShape).background(Color(0xFF141414)).padding(2.dp)
+            .clip(CircleShape).background(Color(0xFFDB2777)), contentAlignment = Alignment.Center) {
+            Text(if (n > 9) "9+" else "$n", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 12.sp)
+        }
     }
 }
