@@ -7,3 +7,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "pdfl-tv"
 include(":app")
+include(":mobile")

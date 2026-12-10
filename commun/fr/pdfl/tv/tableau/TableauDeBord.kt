@@ -72,6 +72,9 @@ fun TableauDeBord(
     tele: Boolean,
     modifier: Modifier = Modifier,
     entete: @Composable () -> Unit = {},
+    /** marges sur les côtés et largeur des cartes « En cours de lecture » (plus petites sur téléphone) */
+    marge: Dp = 48.dp,
+    carte: Dp = 340.dp,
 ) {
     var t by remember { mutableStateOf<Tableau?>(null) }
     var erreur by remember { mutableStateOf("") }
@@ -81,7 +84,7 @@ fun TableauDeBord(
             delay(2000)
         }
     }
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 48.dp, vertical = 32.dp)) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = marge, vertical = 32.dp)) {
         entete()
         if (erreur.isNotEmpty()) T("Impossible de lire le tableau de bord : $erreur" + if (erreur.contains("404") || erreur.contains("introuvable")) " (serveur PDFL à mettre à jour)" else "",
             15, ROSE, lignes = 3, modifier = Modifier.padding(top = 12.dp))
@@ -93,7 +96,7 @@ fun TableauDeBord(
                 Box(Modifier.padding(vertical = 10.dp).clip(RoundedCornerShape(6.dp)).background(CARTE).padding(horizontal = 22.dp, vertical = 14.dp)) {
                     T("Aucune lecture en cours", 15, GRIS)
                 }
-            } else LigneQuiPasse(x.lectures.map { l -> @Composable { CarteLecture(l, image, avatar) } })
+            } else LigneQuiPasse(x.lectures.map { l -> @Composable { CarteLecture(l, image, avatar, carte) } })
         }
 
         // ---------- téléchargements (C411 → qBittorrent) ----------
@@ -206,8 +209,8 @@ private fun LigneQuiPasse(elements: List<@Composable () -> Unit>) {
 }
 
 @Composable
-private fun CarteLecture(l: LectureEnCours, image: @Composable (String?, Modifier) -> Unit, avatar: @Composable (Profil?, Modifier, Dp) -> Unit) {
-    Column(Modifier.width(340.dp).clip(RoundedCornerShape(8.dp)).background(CARTE)) {
+private fun CarteLecture(l: LectureEnCours, image: @Composable (String?, Modifier) -> Unit, avatar: @Composable (Profil?, Modifier, Dp) -> Unit, largeur: Dp = 340.dp) {
+    Column(Modifier.width(largeur).clip(RoundedCornerShape(8.dp)).background(CARTE)) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
             image(l.fond, Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xDD000000))))
