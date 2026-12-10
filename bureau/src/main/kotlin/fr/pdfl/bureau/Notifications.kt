@@ -47,8 +47,7 @@ fun Cloche(pile: Pile, modifier: Modifier = Modifier) {
     Box(modifier) {
         Box(Modifier.size(34.dp).main().clickable { ouvert = !ouvert }, contentAlignment = Alignment.Center) {
             Icon(Icons.Filled.Notifications, "Notifications", tint = Color.White, modifier = Modifier.size(28.dp))
-            if (n > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-2).dp).size(18.dp).clip(CircleShape).background(Couleurs.rouge),
-                contentAlignment = Alignment.Center) { Text(if (n > 9) "9+" else "$n", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+            if (n > 0) Pastille(n, Modifier.align(Alignment.TopEnd))
         }
         DropdownMenu(ouvert, { ouvert = false }, modifier = Modifier.background(Color(0xF2141414)).width(420.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -103,10 +102,15 @@ fun BoutonTableau(pile: Pile, modifier: Modifier = Modifier) {
     val n = LecturesEnCours.nombre.intValue
     Box(modifier.size(34.dp).main().clickable { pile.aller(Ecran.Tableau) }, contentAlignment = Alignment.Center) {
         Icon(Icons.Filled.MonitorHeart, "Tableau de bord", tint = Color.White, modifier = Modifier.size(28.dp))
-        // pastille lisible : rose foncé de la charte, chiffre blanc plus grand, liseré sombre qui la détache de l'icône
-        if (n > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-6).dp).size(22.dp).clip(CircleShape).background(Color(0xFF141414)).padding(2.dp)
-            .clip(CircleShape).background(Color(0xFFDB2777)), contentAlignment = Alignment.Center) {
-            Text(if (n > 9) "9+" else "$n", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 12.sp)
-        }
+        if (n > 0) Pastille(n, Modifier.align(Alignment.TopEnd))
+    }
+}
+
+/** Pastille lisible (cloche, tableau de bord) : rose foncé de la charte, chiffre blanc gras, liseré sombre qui la détache de l'icône. */
+@Composable
+private fun Pastille(n: Int, modifier: Modifier = Modifier) {
+    Box(modifier.offset(x = 8.dp, y = (-6).dp).size(22.dp).clip(CircleShape).background(Color(0xFF141414)).padding(2.dp)
+        .clip(CircleShape).background(Color(0xFFDB2777)), contentAlignment = Alignment.Center) {
+        Text(if (n > 9) "9+" else "$n", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 12.sp)
     }
 }

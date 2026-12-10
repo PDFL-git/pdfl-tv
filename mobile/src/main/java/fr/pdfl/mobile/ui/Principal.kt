@@ -139,7 +139,7 @@ private fun BarreHaut(pile: Pile, ouvrirNotifs: () -> Unit) {
 private fun Cloche(ouvrir: () -> Unit) {
     val n = CentreNotifications.liste.value.count { !it.lu }
     IconButton(ouvrir) {
-        BadgedBox(badge = { if (n > 0) Badge(containerColor = Couleurs.rose) { Text(if (n > 9) "9+" else "$n") } }) {
+        BadgedBox(badge = { if (n > 0) Badge(containerColor = Color(0xFFDB2777), contentColor = Color.White) { Text(if (n > 9) "9+" else "$n", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold) } }) {
             Icon(if (n > 0) Icons.Filled.Notifications else Icons.Outlined.Notifications, "Notifications", tint = Color.White)
         }
     }
