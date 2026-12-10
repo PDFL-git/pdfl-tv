@@ -146,6 +146,8 @@ fun EcranFiche(pile: Pile, id: String) {
     // en arrivant sur une rangée par ↑ / ↓ : toujours son 1er élément (Lecture, 1re piste, 1re personne…)
     val fPiste = remember { FocusRequester() }
     val fActeur = remember { FocusRequester() }
+    val fSaison = remember { FocusRequester() }
+    val fEpisode = remember { FocusRequester() }
     val etatActeurs = androidx.compose.foundation.lazy.rememberLazyListState()
     // boutons et pistes : la fiche reste tout en haut (titre, notes, bande-annonce derrière) ; plus bas (distribution…) elle défile
     var enHautFige by remember { mutableStateOf(false) }
@@ -430,15 +432,30 @@ fun EcranFiche(pile: Pile, id: String) {
                     }
                 }
                 if (x.estSerie && x.saisons.isNotEmpty()) item {
+                    // en arrivant sur les saisons : toujours le 1er bouton (Saison 1) ;
+                    // en arrivant sur les épisodes : l'épisode en cours / le dernier regardé de la saison
+                    val etatSaisons = androidx.compose.foundation.lazy.rememberLazyListState()
+                    val etatEps = androidx.compose.foundation.lazy.rememberLazyListState()
+                    val kEp = remember(episodes, x.suivant) {
+                        val s = x.suivant
+                        episodes.indexOfFirst { s != null && it.id == s.id }.takeIf { it >= 0 }
+                            ?: episodes.indexOfLast { it.vu || it.progression > 0.01f }.takeIf { it >= 0 } ?: 0
+                    }
+                    LaunchedEffect(episodes, kEp) { if (episodes.isNotEmpty()) runCatching { etatEps.scrollToItem(kEp) } }
                     Column(Modifier.padding(top = 10.dp)) {
-                        LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            items(x.saisons, key = { it.numero }) { s ->
-                                Bouton(s.nom.ifEmpty { if (s.numero == 0) "Bonus" else "Saison ${s.numero}" }, actif = s.numero == saison) { saison = s.numero }
+                        LazyRow(state = etatSaisons, contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.focusProperties { enter = { portee.launch { etatSaisons.scrollToItem(0) }; if (etatSaisons.firstVisibleItemIndex == 0) fSaison else FocusRequester.Default } }) {
+                            itemsIndexed(x.saisons, key = { _, s -> s.numero }) { i, s ->
+                                Bouton(s.nom.ifEmpty { if (s.numero == 0) "Bonus" else "Saison ${s.numero}" }, actif = s.numero == saison,
+                                    modifier = if (i == 0) Modifier.focusRequester(fSaison) else Modifier) { saison = s.numero }
                             }
                         }
                         Spacer(Modifier.height(14.dp))
-                        LazyRow(contentPadding = PaddingValues(horizontal = 48.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            items(episodes, key = { it.id }) { ep -> CarteEpisode(ep) { if (!x.absent) lancer(ctx, listOf(ep.id), debut = if (ep.vu) 0L else reprise(ep.position)) } }
+                        LazyRow(state = etatEps, contentPadding = PaddingValues(horizontal = 48.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            modifier = Modifier.focusProperties { enter = { if (etatEps.layoutInfo.visibleItemsInfo.any { it.index == kEp }) fEpisode else FocusRequester.Default } }) {
+                            itemsIndexed(episodes, key = { _, e -> e.id }) { i, ep ->
+                                CarteEpisode(ep, if (i == kEp) Modifier.focusRequester(fEpisode) else Modifier) { if (!x.absent) lancer(ctx, listOf(ep.id), debut = if (ep.vu) 0L else reprise(ep.position)) }
+                            }
                         }
                     }
                 }
@@ -593,10 +610,10 @@ private fun CarteSaisonDl(s: fr.pdfl.tv.data.SaisonDl, onClick: () -> Unit) {
 }
 
 @Composable
-private fun CarteEpisode(ep: Episode, onClick: () -> Unit) {
+private fun CarteEpisode(ep: Episode, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val focus by source.collectIsFocusedAsState()
-    Column(Modifier.width(300.dp).scale(if (focus) 1.06f else 1f).clickable(interactionSource = source, indication = null) { onClick() }) {
+    Column(modifier.width(300.dp).scale(if (focus) 1.06f else 1f).clickable(interactionSource = source, indication = null) { onClick() }) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(6.dp))
             .border(if (focus) BorderStroke(3.dp, Color.White) else BorderStroke(0.dp, Color.Transparent), RoundedCornerShape(6.dp))
             .background(Couleurs.carte)) {
