@@ -237,6 +237,9 @@ fun EcranFiche(pile: Pile, id: String) {
         DefilementNetflix(0.05f, figer = { enHautFige }, unCran = true) {
             LazyColumn(Modifier.fillMaxSize(), state = liste, contentPadding = PaddingValues(top = 48.dp, bottom = 120.dp)) {
                 item {
+                  Box(Modifier.fillMaxWidth()) {
+                    // son de la bande-annonce de fond : à droite, au-dessus de la ligne de Lecture (↑ depuis Lecture, ↓ pour y revenir), comme l'accueil
+                    if (bandeAnnonce != null && !plein) BoutonSon(Modifier.align(Alignment.BottomEnd).padding(end = 48.dp).focusProperties { down = fLire })
                     Column(Modifier.padding(start = 48.dp).fillMaxWidth(0.5f)) {
                         if (x.logo != null) AsyncImage(x.logo, x.titre, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
                             modifier = Modifier.height(120.dp).fillMaxWidth(0.85f))
@@ -260,6 +263,7 @@ fun EcranFiche(pile: Pile, id: String) {
                         if (par != null) Text((if (x.estSerie) "Créée par : " else "Réalisé par : ") + par, color = Couleurs.grisFonce, fontSize = 14.sp, maxLines = 1)
                     }
                 }
+                }
                 item {
                     // pas encore sorti : simple indication au-dessus du bouton (rien à sélectionner)
                     val pasSorti = x.absent && x.telechargement?.actif != true && x.telechargeable && dispo?.versions == 0
@@ -268,7 +272,7 @@ fun EcranFiche(pile: Pile, id: String) {
                         Text("Pas encore disponible", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
                     }
                     // boutons
-                    Row(Modifier.fillMaxWidth().padding(start = 48.dp, end = 48.dp, top = if (pasSorti) 10.dp else 22.dp, bottom = 10.dp).enHaut()
+                    Row(Modifier.padding(start = 48.dp, top = if (pasSorti) 10.dp else 22.dp, bottom = 10.dp).enHaut()
                         .focusProperties { enter = { fLire } }.focusGroup()
                         // ↑ depuis les boutons : rien n'est sélectionnable au-dessus, on remonte la fiche tout en haut
                         .onPreviewKeyEvent { k ->
@@ -344,8 +348,6 @@ fun EcranFiche(pile: Pile, id: String) {
                         // administrateur : film mal reconnu → choisir le bon sur TMDb
                         if (x.estFilm && !x.absent && App.serveur.profil?.admin == true) Bouton(null, Icons.Filled.Edit) { choix = "identifier" }
                         if (x.estFilm && !x.absent && App.serveur.profil?.admin == true) Bouton(null, Icons.Filled.Delete) { choix = "supprimer" }
-                        // son de la bande-annonce de fond, tout à droite (comme l'appli PC) ; → depuis le dernier bouton
-                        if (bandeAnnonce != null && !plein) { Spacer(Modifier.weight(1f)); BoutonSon() }
                     }
                 }
                 // demande en attente : qui l'a demandé (administrateur) / où en est ma demande
