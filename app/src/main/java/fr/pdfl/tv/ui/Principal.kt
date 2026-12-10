@@ -318,7 +318,7 @@ private fun Accueil(ouvrir: (Vignette) -> Unit, cache: CacheRangees = CacheAccue
             Box(Modifier.fillMaxWidth().fillMaxHeight(0.46f).padding(start = 48.dp, top = 40.dp)) {
                 choisi?.let { InfosEnTete(it) }
             }
-            DefilementNetflix(0.02f) {
+            DefilementNetflix(0.02f, decalage = 44.dp) {   // le titre de la rangée reste visible au-dessus des vignettes
                 LazyColumn(Modifier.fillMaxSize(), state = defile, contentPadding = PaddingValues(bottom = 200.dp)) {
                     itemsIndexed(normales, key = { _, r -> r.titre }) { i, r ->
                         Rangee(r.titre, r.elements, auFocus = { choisi = it; cache.element = it.id; cache.rangee = i },

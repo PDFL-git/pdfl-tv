@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package fr.pdfl.tv.ui
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -57,27 +59,33 @@ import coil.compose.AsyncImage
 import fr.pdfl.tv.data.Badge
 import fr.pdfl.tv.data.Vignette
 
-/** Garde l'élément sélectionné à gauche / en haut (comme Netflix) au lieu de le laisser au bord. */
+/** Garde l'élément sélectionné à gauche / en haut (comme Netflix) au lieu de le laisser au bord.
+ *  decalage : place gardée en plus au-dessus de l'élément (titre de la rangée de l'accueil), seulement pour le défilement vertical
+ *  (les rangées remettent un défilement sans décalage pour leurs vignettes, voir Rangee). */
 @OptIn(ExperimentalFoundationApi::class)
-@Composable
-fun DefilementNetflix(fraction: Float = 0.08f, figer: () -> Boolean = { false }, unCran: Boolean = false, contenu: @Composable () -> Unit) {
-    val spec = remember(fraction, unCran) {
-        object : BringIntoViewSpec {
-            // figer() : l'élément sélectionné est déjà entièrement visible → on ne bouge pas (fiche gardée en haut)
-            // unCran : on ne défile que de ce qu'il faut pour voir l'élément en entier (fiche : descendre d'un cran)
-            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
-                val marge = containerSize * fraction
-                val visible = offset >= 0f && offset + size <= containerSize
-                return when {
-                    figer() && visible -> 0f
-                    !unCran -> offset - marge
-                    offset >= marge && offset + size <= containerSize - marge -> 0f
-                    offset + size > containerSize - marge && size + 2 * marge <= containerSize -> offset + size - containerSize + marge
-                    else -> offset - marge
-                }
-            }
+class SpecNetflix(val fraction: Float, val figer: () -> Boolean, val unCran: Boolean, val decalagePx: Float) : BringIntoViewSpec {
+    // figer() : l'élément sélectionné est déjà entièrement visible → on ne bouge pas (fiche gardée en haut)
+    // unCran : on ne défile que de ce qu'il faut pour voir l'élément en entier (fiche : descendre d'un cran)
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        val marge = containerSize * fraction
+        val visible = offset >= 0f && offset + size <= containerSize
+        return when {
+            figer() && visible -> 0f
+            !unCran -> offset - marge - decalagePx
+            offset >= marge && offset + size <= containerSize - marge -> 0f
+            offset + size > containerSize - marge && size + 2 * marge <= containerSize -> offset + size - containerSize + marge
+            else -> offset - marge
         }
     }
+    fun sansDecalage() = SpecNetflix(fraction, figer, unCran, 0f)
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun DefilementNetflix(fraction: Float = 0.08f, figer: () -> Boolean = { false }, unCran: Boolean = false,
+                      decalage: androidx.compose.ui.unit.Dp = 0.dp, contenu: @Composable () -> Unit) {
+    val px = with(androidx.compose.ui.platform.LocalDensity.current) { decalage.toPx() }
+    val spec = remember(fraction, unCran, px) { SpecNetflix(fraction, figer, unCran, px) }
     CompositionLocalProvider(LocalBringIntoViewSpec provides spec) { contenu() }
 }
 
@@ -249,6 +257,9 @@ fun Rangee(
     }
     Column(Modifier.padding(bottom = 18.dp)) {
         Text(titre, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 48.dp, bottom = 10.dp))
+        // vignettes : défilement horizontal sans le décalage vertical de l'accueil (titre de la rangée)
+        val ext = LocalBringIntoViewSpec.current
+        CompositionLocalProvider(LocalBringIntoViewSpec provides (if (ext is SpecNetflix && ext.decalagePx != 0f) remember(ext) { ext.sansDecalage() } else ext)) {
         LazyRow(
             // en arrivant d'une autre rangée (↑ / ↓) : on entre sur la 1re vignette (comme Netflix), pas sur celle d'en dessous
             modifier = Modifier.focusProperties {
@@ -262,6 +273,7 @@ fun Rangee(
                 Carte(e, modifier = (if (i == 0) Modifier.focusRequester(premier) else Modifier).then(if (i == iRetour) Modifier.focusRequester(frRetour) else Modifier),
                     largeur = largeur, auFocus = auFocus, onClick = onClick)
             }
+        }
         }
     }
 }
