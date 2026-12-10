@@ -209,7 +209,12 @@ private fun LigneQuiPasse(elements: List<@Composable () -> Unit>) {
 }
 
 @Composable
-private fun CarteLecture(l: LectureEnCours, image: @Composable (String?, Modifier) -> Unit, avatar: @Composable (Profil?, Modifier, Dp) -> Unit, largeur: Dp = 340.dp) {
+private fun CarteLecture(l0: LectureEnCours, image: @Composable (String?, Modifier) -> Unit, avatar: @Composable (Profil?, Modifier, Dp) -> Unit, largeur: Dp = 340.dp) {
+    // temps qui avance seconde par seconde entre deux relevés du serveur (toutes les 2 s)
+    val recu = remember(l0) { System.currentTimeMillis() }
+    var maintenant by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(l0) { while (true) { maintenant = System.currentTimeMillis(); delay(250) } }
+    val l = if (l0.pause) l0 else l0.copy(position = (l0.position + ((maintenant - recu) / 1000).toInt()).let { if (l0.duree > 0) it.coerceAtMost(l0.duree) else it })
     Column(Modifier.width(largeur).clip(RoundedCornerShape(8.dp)).background(CARTE)) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
             image(l.fond, Modifier.fillMaxSize())
