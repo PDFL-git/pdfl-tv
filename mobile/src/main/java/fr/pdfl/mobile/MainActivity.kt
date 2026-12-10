@@ -14,6 +14,13 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.parseColor("#141414")))
         super.onCreate(savedInstanceState)
         App.preparer(this)
+        fr.pdfl.mobile.data.Alertes.programmer(this)
+        fr.pdfl.mobile.ui.OuvertureNotif.lire(intent)
         setContent { ThemePdfl { AppPdfl() } }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        fr.pdfl.mobile.ui.OuvertureNotif.lire(intent)
     }
 }

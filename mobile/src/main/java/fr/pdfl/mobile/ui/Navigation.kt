@@ -32,6 +32,17 @@ sealed class Ecran {
     data class Avatar(val profil: Profil) : Ecran()
 }
 
+/** Notification du téléphone touchée : où aller (lue par AppPdfl). */
+object OuvertureNotif {
+    data class Demande(val n: String, val id: String?, val cible: String?)
+    val demande = androidx.compose.runtime.mutableStateOf<Demande?>(null)
+    fun lire(i: android.content.Intent?) {
+        val n = i?.getStringExtra("notif_n") ?: return
+        demande.value = Demande(n, i.getStringExtra("notif_id"), i.getStringExtra("notif_cible"))
+        i.removeExtra("notif_n")
+    }
+}
+
 enum class Onglet(val nom: String) { ACCUEIL("Accueil"), FILMS("Films"), SERIES("Séries"), DECOUVRIR("Découvrir"), TELECHARGEMENTS("Téléch.") }
 
 /** Onglet affiché (gardé quand on ouvre une fiche puis qu'on revient). */
@@ -61,9 +72,37 @@ fun AppPdfl() {
     // chaque écran de la pile garde son défilement quand on revient dessus
     val etats = rememberSaveableStateHolder()
     val connecte = pile.ecrans.any { it is Ecran.Principal }
-    // notifications relues toutes les 15 s (cloche)
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    // notifications relues toutes les 15 s (cloche) ; les nouvelles s'affichent aussi dans la barre du téléphone
     if (connecte) LaunchedEffect(s.profil?.id) {
-        while (true) { CentreNotifications.relire(App.bib, s.profil?.id); delay(15_000) }
+        while (true) {
+            CentreNotifications.relire(App.bib, s.profil?.id)
+            if (CentreNotifications.liste.value.isNotEmpty()) fr.pdfl.mobile.data.Alertes.afficher(ctx, CentreNotifications.liste.value)
+            delay(15_000)
+        }
+    }
+    // Android 13 et plus : autorisation d'afficher des notifications (demandée une fois, après l'ouverture d'un profil)
+    val autorisation = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
+    if (connecte) LaunchedEffect(Unit) {
+        if (android.os.Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS)
+            != android.content.pm.PackageManager.PERMISSION_GRANTED) autorisation.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+    }
+    // clic sur une notification du téléphone : profil déjà ouvert sur ce téléphone → directement au bon endroit
+    val clic = OuvertureNotif.demande.value
+    LaunchedEffect(clic) {
+        val c = clic ?: return@LaunchedEffect
+        OuvertureNotif.demande.value = null
+        if (s.jetonProfil.isEmpty()) return@LaunchedEffect
+        if (s.profil == null) {
+            runCatching { s.choisirAdresse(); App.bib.moi() }.onSuccess { s.profil = it }.onFailure { return@LaunchedEffect }
+        }
+        if (pile.ecrans.none { it is Ecran.Principal }) pile.remplacerTout(Ecran.Principal)
+        runCatching { CentreNotifications.lu(App.bib, c.n) }
+        when (c.cible) {
+            "telechargements" -> { MemoireOnglet.onglet.value = Onglet.TELECHARGEMENTS; while (pile.actuel != Ecran.Principal && pile.retour()) Unit }
+            "avenir" -> pile.aller(Ecran.AVenir)
+            else -> c.id?.let { pile.aller(Ecran.Fiche(it)) }
+        }
     }
     Box(Modifier.fillMaxSize().background(Couleurs.fond)) {
         val i = pile.ecrans.size - 1
