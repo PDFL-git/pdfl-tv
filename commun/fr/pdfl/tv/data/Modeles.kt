@@ -177,6 +177,8 @@ data class Fiche(
     val telechargeable: Boolean = false,
     /** profil non administrateur : peut demander ce film (un administrateur accepte ou refuse). */
     val demandable: Boolean = false,
+    /** attendu « dès sa sortie » (demande acceptée ou lancé par un administrateur) */
+    val surveille: Boolean = false,
     /** demande en attente pour ce titre (moi : je l'ai demandé ; noms : qui l'a demandé). */
     val demande: DemandeInfo? = null,
     val telechargement: Telechargement? = null,

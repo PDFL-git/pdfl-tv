@@ -102,3 +102,7 @@ fun AppPdfl() {
 
 /** le menu de gauche n'accepte le focus que lorsque l'écran est installé */
 object GardeMenu { val pret = androidx.compose.runtime.mutableStateOf(true) }
+
+/** Menu de gauche : ← sur la 1re vignette d'une rangée y va directement (sinon il fallait parfois appuyer deux fois :
+ *  la rangée, un peu décalée, défilait d'abord jusqu'à son bord). */
+object MenuGauche { var aller: (() -> Boolean)? = null }

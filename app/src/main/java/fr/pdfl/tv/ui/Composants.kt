@@ -38,6 +38,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
@@ -260,17 +265,20 @@ fun Rangee(
         // vignettes : défilement horizontal sans le décalage vertical de l'accueil (titre de la rangée)
         val ext = LocalBringIntoViewSpec.current
         CompositionLocalProvider(LocalBringIntoViewSpec provides (if (ext is SpecNetflix && ext.decalagePx != 0f) remember(ext) { ext.sansDecalage() } else ext)) {
+        var indexFocus by remember { mutableStateOf(-1) }
         LazyRow(
             // en arrivant d'une autre rangée (↑ / ↓) : on entre sur la 1re vignette (comme Netflix), pas sur celle d'en dessous
             modifier = Modifier.focusProperties {
                 enter = { if (etat.firstVisibleItemIndex == 0) premier else FocusRequester.Default }
-            },
+            }
+                // ← sur la 1re vignette : directement le menu de gauche
+                .onPreviewKeyEvent { k -> k.type == KeyEventType.KeyDown && k.key == Key.DirectionLeft && indexFocus == 0 && fr.pdfl.tv.ui.MenuGauche.aller?.invoke() == true },
             state = etat,
             contentPadding = PaddingValues(horizontal = 48.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             itemsIndexed(tous, key = { _, e -> e.id }) { i, e ->
-                Carte(e, modifier = (if (i == 0) Modifier.focusRequester(premier) else Modifier).then(if (i == iRetour) Modifier.focusRequester(frRetour) else Modifier),
+                Carte(e, modifier = Modifier.onFocusChanged { if (it.hasFocus) indexFocus = i }.then(if (i == 0) Modifier.focusRequester(premier) else Modifier).then(if (i == iRetour) Modifier.focusRequester(frRetour) else Modifier),
                     largeur = largeur, auFocus = auFocus, onClick = onClick)
             }
         }

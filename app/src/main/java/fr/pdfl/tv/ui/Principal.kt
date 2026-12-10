@@ -181,6 +181,9 @@ private fun Menu(actuel: Onglet, ouvert: Boolean, ouvrirMenu: (Boolean) -> Unit,
     // en entrant dans le menu, on arrive sur l'écran en cours (Films, Séries…) et pas sur Recherche
     val cibles = remember { Onglet.values().associateWith { FocusRequester() } }
     var choixProfil by remember { mutableStateOf(false) }
+    androidx.compose.runtime.SideEffect {
+        MenuGauche.aller = { GardeMenu.pret.value && runCatching { cibles.getValue(actuel).requestFocus() }.isSuccess }
+    }
     if (choixProfil) {
         val fr = remember { FocusRequester() }
         androidx.compose.ui.window.Dialog(onDismissRequest = { choixProfil = false }) {
@@ -356,10 +359,13 @@ private fun Accueil(ouvrir: (Vignette) -> Unit, cache: CacheRangees = CacheAccue
                         }
                         itemsIndexed(lignes, key = { j, _ -> "ligne-" + r.titre + "-" + j }) { j, ligne ->
                             val n = normales.size + 1 + j        // place de la ligne dans la liste (retour d'une fiche)
-                            Row(Modifier.padding(start = 48.dp, end = 48.dp, top = 6.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                ligne.forEach { f ->
+                            var col by remember { mutableStateOf(-1) }
+                            Row(Modifier.padding(start = 48.dp, end = 48.dp, top = 6.dp, bottom = 12.dp)
+                                .onPreviewKeyEvent { k -> k.type == KeyEventType.KeyDown && k.key == Key.DirectionLeft && col == 0 && MenuGauche.aller?.invoke() == true },
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                ligne.forEachIndexed { c, f ->
                                     val fr = if (f.id == retourActif && n == rangeeRetour) frRetourGrille else null
-                                    Carte(f, modifier = if (fr != null) Modifier.focusRequester(fr) else Modifier, largeur = largeurCarte,
+                                    Carte(f, modifier = Modifier.onFocusChanged { if (it.hasFocus) col = c }.then(if (fr != null) Modifier.focusRequester(fr) else Modifier), largeur = largeurCarte,
                                         auFocus = { choisi = it; cache.element = it.id; cache.rangee = n }, onClick = ouvrir)
                                 }
                             }

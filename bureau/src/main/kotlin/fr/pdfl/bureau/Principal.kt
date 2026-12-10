@@ -187,6 +187,17 @@ private fun ChampRecherche(texte: String, change: (String) -> Unit) {
     LaunchedEffect(Unit) { delay(50); runCatching { fr.requestFocus() } }
 }
 
+/** Cloche + photo du profil (menu), en haut à droite des fiches et des sagas, comme dans la barre du haut. */
+@Composable
+fun ClocheEtProfil(pile: Pile, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Cloche(pile)
+        Spacer(Modifier.width(22.dp))
+        MenuProfil({ CacheAccueil.vider(); Memoire.vider(); App.serveur.jetonProfil = ""; pile.remplacerTout(Ecran.Profils) },
+            { pile.aller(Ecran.Famille) }, { pile.aller(Ecran.Avatar(it)) }, { pile.aller(Ecran.Tableau) })
+    }
+}
+
 @Composable
 private fun MenuProfil(changerProfil: () -> Unit, famille: () -> Unit, photo: (fr.pdfl.tv.data.Profil) -> Unit, tableau: () -> Unit) {
     var ouvert by remember { mutableStateOf(false) }

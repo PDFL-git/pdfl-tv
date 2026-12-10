@@ -280,6 +280,9 @@ fun EcranFiche(pile: Pile, id: String) {
                                 Bouton("Téléchargement en cours", Icons.Filled.Download, principal = true, modifier = Modifier.focusRequester(fLire)) { }
                             x.absent && x.telechargement?.actif == true -> Bouton("Annuler le téléchargement", Icons.Filled.Close, principal = true,
                                 modifier = Modifier.focusRequester(fLire)) { portee.launch { runCatching { App.bib.annulerTelechargement(id) }; rafraichir++ } }
+                            // demande acceptée, film pas encore sorti : simple indication
+                            x.absent && x.surveille && App.serveur.profil?.admin != true ->
+                                Bouton("Téléchargé dès sa sortie", Icons.Filled.Check, principal = true, actif = true, modifier = Modifier.focusRequester(fLire)) { }
                             // profil non administrateur : il demande, un administrateur accepte
                             x.absent && x.demandable -> {
                                 val moi = x.demande?.moi == true

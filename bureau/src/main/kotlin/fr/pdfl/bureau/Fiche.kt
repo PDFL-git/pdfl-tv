@@ -185,6 +185,13 @@ fun EcranFiche(pile: Pile, id: String) {
                                             Icon(Icons.Filled.Download, null, tint = Color.White, modifier = Modifier.size(22.dp))
                                             Text("Téléchargement en cours", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
                                         }
+                                    // demande acceptée, film pas encore sorti : simple indication
+                                    x.absent && x.surveille && App.serveur.profil?.admin != true ->
+                                        Row(Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0x33FFFFFF)).padding(horizontal = 18.dp, vertical = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                                            Text("Téléchargé dès sa sortie", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
+                                        }
                                     x.absent && x.demandable -> {
                                         val moi = x.demande?.moi == true
                                         Bouton(if (moi) "Demande envoyée" else "Demander ce film", if (moi) Icons.Filled.Check else Icons.Filled.Add, principal = true, actif = moi) {
@@ -411,7 +418,7 @@ fun EcranFiche(pile: Pile, id: String) {
             }
         }
         Retour(pile)
-        Cloche(pile, Modifier.align(Alignment.TopEnd).padding(top = 26.dp, end = 30.dp))
+        ClocheEtProfil(pile, Modifier.align(Alignment.TopEnd).padding(top = 18.dp, end = 30.dp))
     }
 }
 
