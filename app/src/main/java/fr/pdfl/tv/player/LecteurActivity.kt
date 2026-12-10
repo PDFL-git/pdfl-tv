@@ -224,8 +224,8 @@ class LecteurActivity : ComponentActivity() {
         if (e == null) { erreur.value = "Titre introuvable sur le serveur"; barre.value = true; return }
         element = e
         val c = e.choix
-        var v = e.versions.firstOrNull { it.id == (versionDemandee ?: c.version) } ?: e.versions.firstOrNull()
-        if (v == null) { erreur.value = "Aucun fichier pour ce titre"; barre.value = true; return }
+        var v: fr.pdfl.tv.data.Version = e.versions.firstOrNull { it.id == (versionDemandee ?: c.version) } ?: e.versions.firstOrNull()
+            ?: run { erreur.value = "Aucun fichier pour ce titre"; barre.value = true; return }
         // image que cet appareil ne sait pas décoder (4K sur une Fire TV Stick 1080p, VC-1…) : une autre version qui passe, sinon un message clair
         if (Compatibilite.raison(v) != null) e.versions.firstOrNull { Compatibilite.raison(it) == null }?.let { v = it }
         Compatibilite.raison(v)?.let { r ->
