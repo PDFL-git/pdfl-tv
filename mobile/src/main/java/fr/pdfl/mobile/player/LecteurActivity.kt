@@ -307,7 +307,7 @@ class LecteurActivity : ComponentActivity() {
                 position.longValue = lecteur.currentPosition
                 if (lecteur.duration > 0) dureeMs.longValue = lecteur.duration
                 delay(500)
-                if (++n % 20 == 0 && lecteur.isPlaying) signaler()
+                if (++n % 20 == 0) signaler()   // toutes les 10 s, en pause aussi
             }
         }
     }
@@ -371,8 +371,8 @@ class LecteurActivity : ComponentActivity() {
     private fun signalerDernier() {
         val e = element ?: return; val v = source ?: return
         val pos = secondes(); val d = dureeS(); val a = audio; val st = sous
-        if (pos < 5) return
-        Thread { runCatching { kotlinx.coroutines.runBlocking { App.bib.signaler(e.id, v.id, pos, d, false, a, st) } } }.start()
+        // lecteur fermé : position gardée seulement après 5 s ; dans tous les cas, fin de la lecture pour le tableau de bord
+        Thread { runCatching { kotlinx.coroutines.runBlocking { App.bib.signaler(e.id, v.id, pos, d, false, a, st, arret = true) } } }.start()
     }
 
     override fun onStop() {

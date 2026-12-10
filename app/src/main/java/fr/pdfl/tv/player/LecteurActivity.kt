@@ -164,6 +164,7 @@ class LecteurActivity : ComponentActivity() {
 
         val s = App.serveur
         val donnees = OkHttpDataSource.Factory(s.http).setDefaultRequestProperties(mapOf("Authorization" to (s.entete() ?: "")))
+            .setTransferListener(mesures)   // octets reçus, pour le débit en direct du panneau d'infos
         // le son n'a pas pu être envoyé tel quel à l'ampli (AUDIO_TRACK_WRITE_FAILED : ampli éteint, mauvaise entrée…) :
         // son décodé par l'appareil jusqu'à ce que l'appli soit fermée (pas retenu : l'ampli peut revenir)
         compat = sonDecode
@@ -333,7 +334,7 @@ class LecteurActivity : ComponentActivity() {
                 position.longValue = lecteur.currentPosition
                 if (lecteur.duration > 0) dureeMs.longValue = lecteur.duration
                 delay(500)
-                if (++n % 20 == 0 && lecteur.isPlaying) signaler()   // toutes les 10 s
+                if (++n % 20 == 0) signaler()   // toutes les 10 s, en pause aussi (le tableau de bord la montre « en pause »)
             }
         }
     }
@@ -414,8 +415,8 @@ class LecteurActivity : ComponentActivity() {
     private fun signalerDernier() {
         val e = element ?: return; val v = source ?: return
         val pos = secondes(); val d = dureeS(); val a = audio; val st = sous
-        if (pos < 5) return
-        Thread { runCatching { kotlinx.coroutines.runBlocking { App.bib.signaler(e.id, v.id, pos, d, false, a, st) } } }.start()
+        // lecteur fermé : position gardée seulement après 5 s ; dans tous les cas, fin de la lecture pour le tableau de bord
+        Thread { runCatching { kotlinx.coroutines.runBlocking { App.bib.signaler(e.id, v.id, pos, d, false, a, st, arret = true) } } }.start()
     }
 
     override fun onStop() {

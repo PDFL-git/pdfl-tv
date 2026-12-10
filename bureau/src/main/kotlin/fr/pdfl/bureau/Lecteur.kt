@@ -280,7 +280,7 @@ object Lecteur {
                 while (true) {
                     val ev = l.mpv_wait_event(h, 0.25)
                     when (ev.getInt(0)) {
-                        EV_SHUTDOWN -> { signaler(f, v.id, false); return }
+                        EV_SHUTDOWN -> { signaler(f, v.id, false, arret = true); return }
                         EV_LOG -> runCatching {
                             val m = ev.getPointer(16)
                             Journal.ecrire("mpv [${m.getPointer(0).getString(0)}] ${m.getPointer(16).getString(0).trim()}")
@@ -308,7 +308,7 @@ object Lecteur {
                                     return
                                 }
                                 FIN_ERREUR -> throw Exception("mpv ne peut pas lire ce fichier")
-                                else -> { signaler(f, v.id, false); return }
+                                else -> { signaler(f, v.id, false, arret = true); return }
                             }
                         }
                     }
@@ -343,7 +343,7 @@ object Lecteur {
                         suivantCherche = true
                         thread(isDaemon = true) { prochain(f)?.let { s -> EtatLecture.suivant.value = "S${s.saison} É${s.numero} · ${s.titre}" } }
                     }
-                    if (System.currentTimeMillis() - dernierEnvoi > 10_000 && !EtatLecture.pause.value) {
+                    if (System.currentTimeMillis() - dernierEnvoi > 10_000) {   // en pause aussi (tableau de bord)
                         dernierEnvoi = System.currentTimeMillis()
                         thread(isDaemon = true) { signaler(f, v.id, false) }
                     }
@@ -367,11 +367,11 @@ object Lecteur {
         return Suivant(e.id, e.saison, e.numero, e.titre, 0)
     }
 
-    private fun signaler(f: Fiche, version: String, fini: Boolean): fr.pdfl.tv.data.ReponseLecture? {
+    private fun signaler(f: Fiche, version: String, fini: Boolean, arret: Boolean = false): fr.pdfl.tv.data.ReponseLecture? {
         val pos = if (fini) EtatLecture.duree.longValue else EtatLecture.position.longValue
-        if (pos < 5 && !fini) return null
+        if (pos < 5 && !fini && !arret) return null
         return runCatching {
-            runBlocking { App.bib.signaler(f.id, version, pos, EtatLecture.duree.longValue, fini, EtatLecture.audio.value, EtatLecture.sous.value) }
+            runBlocking { App.bib.signaler(f.id, version, pos, EtatLecture.duree.longValue, fini, EtatLecture.audio.value, EtatLecture.sous.value, arret) }
         }.getOrNull()
     }
 }

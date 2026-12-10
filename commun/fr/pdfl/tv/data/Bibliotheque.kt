@@ -137,9 +137,11 @@ class Bibliotheque(val s: Serveur) {
     suspend fun retirerAppareil(id: String) { s.texte("DELETE", "/api/admin/appareils/$id") }
 
     // ---------- lecture ----------
-    suspend fun signaler(id: String, version: String, positionS: Long, dureeS: Long, fini: Boolean, audio: Int?, sous: Int?): ReponseLecture =
+    /** [arret] : le lecteur est fermé (la lecture disparaît tout de suite du tableau de bord). */
+    suspend fun signaler(id: String, version: String, positionS: Long, dureeS: Long, fini: Boolean, audio: Int?, sous: Int?, arret: Boolean = false): ReponseLecture =
         s.post("/api/lecture", buildJsonObject {
             put("id", id); put("version", version); put("position", positionS); put("duree", dureeS); put("fini", fini)
+            if (arret) put("arret", true)
             if (audio != null) put("audio", audio); put("sous", sous ?: -1)
         }.toString())
 

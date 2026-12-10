@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -27,6 +28,10 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.TransferListener
+import java.util.concurrent.atomic.AtomicLong
 import androidx.tv.material3.Text
 import fr.pdfl.tv.data.Version
 import kotlinx.coroutines.delay
@@ -38,19 +43,25 @@ object InfosLecture {
     var affiche = false
 }
 
-/** Ce que le lecteur nous dit pendant la lecture : décodeurs, images perdues, débit du réseau. */
+/** Ce que le lecteur nous dit pendant la lecture : décodeurs, images perdues, octets reçus du serveur. */
 @UnstableApi
-class Mesures : AnalyticsListener {
+class Mesures : AnalyticsListener, TransferListener {
     var decodeurVideo: String? = null
     var decodeurAudio: String? = null
     var imagesPerdues = 0
-    var debitReseau = 0L
+    /** Octets reçus du serveur depuis le début (compteur en direct ; l'estimation d'ExoPlayer ne bouge
+     *  qu'à la fin d'un chargement, soit presque jamais pour un fichier lu d'une traite). */
+    val octetsRecus = AtomicLong(0)
+
+    override fun onTransferInitializing(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) {}
+    override fun onTransferStart(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) {}
+    override fun onBytesTransferred(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean, bytesTransferred: Int) { octetsRecus.addAndGet(bytesTransferred.toLong()) }
+    override fun onTransferEnd(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) {}
 
     override fun onVideoDecoderInitialized(t: AnalyticsListener.EventTime, nom: String, initialise: Long, duree: Long) { decodeurVideo = nom }
     override fun onAudioDecoderInitialized(t: AnalyticsListener.EventTime, nom: String, initialise: Long, duree: Long) { decodeurAudio = nom }
     override fun onAudioInputFormatChanged(t: AnalyticsListener.EventTime, f: Format, e: DecoderReuseEvaluation?) { decodeurAudio = null }
     override fun onDroppedVideoFrames(t: AnalyticsListener.EventTime, n: Int, ms: Long) { imagesPerdues += n }
-    override fun onBandwidthEstimate(t: AnalyticsListener.EventTime, ms: Int, octets: Long, debit: Long) { debitReseau = debit }
 }
 
 @UnstableApi
@@ -58,7 +69,18 @@ class Mesures : AnalyticsListener {
 fun PanneauInfos(activite: Activity, lecteur: ExoPlayer, mesures: Mesures, version: Version?, modifier: Modifier = Modifier) {
     // relu une fois par seconde
     var tic by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) { while (true) { delay(1000); tic++ } }
+    // débit reçu : moyenne glissante sur les 5 dernières secondes (le lecteur charge par à-coups)
+    val releves = remember { ArrayDeque<Pair<Long, Long>>() }
+    var debitRecu by remember { mutableStateOf(-1L) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val t = System.currentTimeMillis(); releves.addLast(t to mesures.octetsRecus.get())
+            while (releves.size > 6) releves.removeFirst()
+            val (t0, o0) = releves.first()
+            if (t > t0) debitRecu = (releves.last().second - o0) * 8000 / (t - t0)
+            delay(1000); tic++
+        }
+    }
     tic.let { }
 
     val v = lecteur.videoFormat
@@ -75,7 +97,7 @@ fun PanneauInfos(activite: Activity, lecteur: ExoPlayer, mesures: Mesures, versi
             if (v.frameRate > 0) "%.3f i/s".format(Locale.FRANCE, v.frameRate).replace(",000", "") else null,
             if (v.bitrate > 0) debit(v.bitrate.toLong()) else null,
         ).joinToString(" · ")
-        lignes += "Image" to plage(v)
+        lignes += "Image" to plage(v, version?.pistes?.firstOrNull { it.Type == "Video" }?.VideoRangeType, mesures.decodeurVideo)
         lignes += "Décodeur" to (mesures.decodeurVideo?.let { nomDecodeur(it) } ?: "—")
     }
     if (a != null) {
@@ -100,8 +122,8 @@ fun PanneauInfos(activite: Activity, lecteur: ExoPlayer, mesures: Mesures, versi
     }.getOrNull()
     if (ecran != null) lignes += "Écran" to ecran
     lignes += "Réseau" to listOfNotNull(
-        if (mesures.debitReseau > 0) debit(mesures.debitReseau) else null,
-        "réserve ${"%.0f".format(Locale.FRANCE, lecteur.totalBufferedDuration / 1000.0)} s",
+        if (debitRecu >= 0) "reçu ${debit(debitRecu)}" + if (debitRecu == 0L && lecteur.totalBufferedDuration > 20_000) " (réserve pleine)" else "" else null,
+        "réserve ${"%.0f".format(Locale.FRANCE, lecteur.totalBufferedDuration / 1000.0)} s d'avance",
     ).joinToString(" · ")
     lignes += "Images perdues" to mesures.imagesPerdues.toString()
 
@@ -134,12 +156,25 @@ private fun codecVideo(f: Format): String {
     }
 }
 
-private fun plage(f: Format): String {
-    val c = f.colorInfo ?: return "SDR"
-    val hdr = when (c.colorTransfer) { C.COLOR_TRANSFER_ST2084 -> "HDR (PQ / HDR10)"; C.COLOR_TRANSFER_HLG -> "HDR (HLG)"; else -> "SDR" }
-    val esp = when (c.colorSpace) { C.COLOR_SPACE_BT2020 -> "BT.2020"; C.COLOR_SPACE_BT709 -> "BT.709"; C.COLOR_SPACE_BT601 -> "BT.601"; else -> null }
-    val bits = if (c.lumaBitdepth > 0) "${c.lumaBitdepth} bits" else null
-    return listOfNotNull(if (f.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION) "Dolby Vision" else hdr, esp, bits).joinToString(" · ")
+/** Plage dynamique : celle du fichier (lue par le serveur avec ffprobe, fiable) et ce que la Shield en fait.
+ *  ExoPlayer ne donne souvent aucune info de couleur pour un MKV : on ne s'y fie qu'en complément. */
+private fun plage(f: Format, rangeServeur: String?, decodeur: String?): String {
+    val fichier = when (rangeServeur) {
+        "HDR10" -> "HDR10"; "HDR10Plus" -> "HDR10+"; "HLG" -> "HLG"; "SDR" -> "SDR"
+        "DOVIWithHDR10" -> "Dolby Vision + HDR10"; "DOVIWithHDR10Plus" -> "Dolby Vision + HDR10+"
+        "DOVIWithEL" -> "Dolby Vision profil 7 (couche EL)"; "DOVI" -> "Dolby Vision"
+        null -> null; else -> rangeServeur
+    }
+    val c = f.colorInfo
+    val hdrLecteur = when (c?.colorTransfer) { C.COLOR_TRANSFER_ST2084 -> "HDR (PQ)"; C.COLOR_TRANSFER_HLG -> "HDR (HLG)"; else -> null }
+    val dvLu = f.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION || decodeur?.contains("dolby", true) == true || decodeur?.contains("dvhe", true) == true
+    val lu = when {
+        rangeServeur?.startsWith("DOVI") == true -> if (dvLu) "lu en Dolby Vision" else "lu en HDR10 (couche de base, sans Dolby Vision)"
+        else -> null
+    }
+    val esp = when (c?.colorSpace) { C.COLOR_SPACE_BT2020 -> "BT.2020"; C.COLOR_SPACE_BT709 -> "BT.709"; C.COLOR_SPACE_BT601 -> "BT.601"; else -> null }
+    val bits = c?.lumaBitdepth?.takeIf { it > 0 }?.let { "$it bits" }
+    return listOfNotNull(fichier ?: hdrLecteur ?: "inconnue", lu, esp, bits).joinToString(" · ")
 }
 
 private fun codecAudio(f: Format): String = when (f.sampleMimeType) {
