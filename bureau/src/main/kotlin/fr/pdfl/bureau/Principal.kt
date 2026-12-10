@@ -120,6 +120,8 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
                 tele = false,
                 decider = { id, oui -> if (App.serveur.profil?.admin == true) App.bib.deciderDemande(id, oui) else App.bib.demander(id, false) },
                 admin = App.serveur.profil?.admin == true,
+                compte = if (App.serveur.profil?.admin == true) ({ App.bib.compteC411() }) else null,
+                accepterGratuit = { id -> App.bib.deciderDemande(id, true, gratuit = true) },
                 modifier = Modifier.padding(top = 70.dp),
                 entete = { Text("Téléchargements", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White) },
             )

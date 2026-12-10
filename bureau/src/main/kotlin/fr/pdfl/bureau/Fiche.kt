@@ -125,10 +125,13 @@ fun EcranFiche(pile: Pile, id: String) {
         if (f?.telechargeable == true) runCatching { App.bib.disponibilite(id) }.onSuccess { dispo = it }.onFailure { messageTel = it.message ?: "erreur" }
     }
     LaunchedEffect(f?.telechargement?.actif) { while (f?.telechargement?.actif == true) { kotlinx.coroutines.delay(3000); rafraichir++ } }
-    val telecharger: (String?) -> Unit = { guid ->
+    // administrateur : DL gratuits restants sur C411 (proposer « avec un DL gratuit »)
+    var compte by remember(id) { mutableStateOf<fr.pdfl.tv.data.CompteC411?>(null) }
+    LaunchedEffect(id, f?.telechargeable, rafraichir) { if (f?.telechargeable == true) runCatching { App.bib.compteC411() }.onSuccess { compte = it } }
+    val telecharger: (String?, Boolean) -> Unit = { guid, gratuit ->
         messageTel = "Recherche sur C411…"; voirReleases = false
         portee.launch {
-            runCatching { App.bib.telecharger(id, guid) }
+            runCatching { App.bib.telecharger(id, guid, gratuit) }
                 .onSuccess { messageTel = ""; rafraichir++ }
                 .onFailure { messageTel = it.message ?: "erreur" }
         }
@@ -215,7 +218,11 @@ fun EcranFiche(pile: Pile, id: String) {
                                         }
                                     }
                                     x.absent && x.telechargeable -> {
-                                        Bouton("Télécharger", Icons.Filled.Download, principal = true) { telecharger(null) }
+                                        Bouton("Télécharger", Icons.Filled.Download, principal = true) { telecharger(null, false) }
+                                        // avec un DL gratuit C411 (pas pour une version déjà gratuite ni pendant un freeleech)
+                                        val cp = compte
+                                        if (cp != null && cp.proposer && dispo?.choix?.gratuit != true)
+                                            Bouton("Avec un DL gratuit" + (cp.dl?.let { " ($it)" } ?: ""), Icons.Filled.Download) { telecharger(null, true) }
                                 // plus de choix de version : toujours la meilleure (règle de la maison, serveur)
                                     }
                                     x.absent -> Bouton("Pas encore sur le NAS", Icons.Filled.CloudOff, principal = true) { App.message.value = "Les séries ne se téléchargent pas encore." }
@@ -334,7 +341,7 @@ fun EcranFiche(pile: Pile, id: String) {
                                     l == null -> Text("Recherche sur C411…", color = Couleurs.gris, fontSize = 14.sp, modifier = Modifier.padding(8.dp))
                                     l.isEmpty() -> Text("Aucune release trouvée sur C411.", color = Couleurs.gris, fontSize = 14.sp, modifier = Modifier.padding(8.dp))
                                     else -> l.take(15).forEach { r ->
-                                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).main().clickable { telecharger(r.guid) }.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).main().clickable { telecharger(r.guid, false) }.padding(horizontal = 10.dp, vertical = 6.dp)) {
                                             Text((if (r.conseille) "★ " else "") + r.resume + " · " + fr.pdfl.tv.data.tailleLisible(r.taille) + " · ${r.sources} sources" + (r.refus?.let { " — $it" } ?: ""),
                                                 color = if (r.refus != null) Couleurs.grisFonce else Color.White, fontSize = 14.sp, fontWeight = if (r.conseille) FontWeight.Bold else FontWeight.Normal)
                                             Text(r.titre, color = Couleurs.grisFonce, fontSize = 11.sp, maxLines = 1)

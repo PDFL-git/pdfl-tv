@@ -56,11 +56,19 @@ fun ListeTelechargements(
     /** demandes de la famille : (id, true = accepter / false = refuser ou retirer sa demande) */
     decider: (suspend (String, Boolean) -> Unit)? = null,
     admin: Boolean = false,
+    /** administrateur : compte C411 (DL gratuits restants) et « Accepter avec un DL gratuit » */
+    compte: (suspend () -> fr.pdfl.tv.data.CompteC411)? = null,
+    accepterGratuit: (suspend (String) -> Unit)? = null,
 ) {
+    var cpt by remember { mutableStateOf<fr.pdfl.tv.data.CompteC411?>(null) }
     var l by remember { mutableStateOf<List<LigneTelechargement>?>(null) }
     var erreur by remember { mutableStateOf("") }
     var tour by remember { mutableIntStateOf(0) }
     val portee = rememberCoroutineScope()
+    // DL gratuits restants : relus toutes les minutes et après chaque décision
+    if (compte != null) LaunchedEffect(tour) {
+        while (true) { runCatching { compte() }.onSuccess { cpt = it }; delay(60_000) }
+    }
     LaunchedEffect(tour) {
         while (true) {
             runCatching { charger() }.onSuccess { l = it; erreur = "" }.onFailure { erreur = it.message ?: "erreur" }
@@ -71,6 +79,7 @@ fun ListeTelechargements(
     var refocus by remember { mutableIntStateOf(0) }    // après Accepter / Refuser : la ligne disparaît, la sélection revient en tête
     Column(modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 28.dp)) {
         entete()
+        cpt?.texte?.takeIf { it.isNotEmpty() }?.let { Tx(it, 16, Color(0xFFFBBF24), gras = true, modifier = Modifier.padding(top = 6.dp)) }
         val x = l
         when {
             erreur.isNotEmpty() && x == null -> Tx("Impossible de lire les téléchargements : $erreur", 15, ROSE_T, modifier = Modifier.padding(top = 16.dp))
@@ -90,7 +99,9 @@ fun ListeTelechargements(
                     items(lignes, key = { it.id }) { d ->
                     Ligne(d, image, Modifier.then(if (tete == d.id) Modifier.focusRequester(premier) else Modifier), ouvrir,
                         annuler?.let { a -> { portee.launch { runCatching { a(d.id) }; tour++ } } },
-                        decider?.let { dc -> { oui: Boolean -> portee.launch { runCatching { dc(d.id, oui) }.onFailure { erreur = it.message ?: "erreur" }; refocus++; tour++ } } }, admin)
+                        decider?.let { dc -> { oui: Boolean -> portee.launch { runCatching { dc(d.id, oui) }.onFailure { erreur = it.message ?: "erreur" }; refocus++; tour++ } } }, admin,
+                        accepterGratuit?.takeIf { cpt?.proposer == true }?.let { ag -> { portee.launch { runCatching { ag(d.id) }.onFailure { erreur = it.message ?: "erreur" }; refocus++; tour++ } } },
+                        cpt?.dl)
                     }
                 }
             }
@@ -102,7 +113,7 @@ fun ListeTelechargements(
 
 @Composable
 private fun Ligne(d: LigneTelechargement, image: @Composable (String?, Modifier) -> Unit, modifier: Modifier, ouvrir: (String) -> Unit, annuler: (() -> Unit)?,
-                  decider: ((Boolean) -> Unit)? = null, admin: Boolean = false) {
+                  decider: ((Boolean) -> Unit)? = null, admin: Boolean = false, gratuit: (() -> Unit)? = null, restants: Int? = null) {
     val src = remember { MutableInteractionSource() }
     val focus by src.collectIsFocusedAsState()
     val survol by src.collectIsHoveredAsState()
@@ -133,6 +144,10 @@ private fun Ligne(d: LigneTelechargement, image: @Composable (String?, Modifier)
             if (admin) {
                 PetitBouton("Accepter", fort = true) { decider(true) }
                 Spacer(Modifier.width(8.dp))
+                if (gratuit != null) {
+                    PetitBouton("Accepter avec un DL gratuit" + (restants?.let { " ($it)" } ?: "")) { gratuit() }
+                    Spacer(Modifier.width(8.dp))
+                }
                 PetitBouton("Refuser") { decider(false) }
             } else PetitBouton("Retirer ma demande") { decider(false) }
         }

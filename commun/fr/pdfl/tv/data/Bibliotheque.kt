@@ -49,8 +49,10 @@ class Bibliotheque(val s: Serveur) {
     /** Profil non administrateur : demande (ou retire sa demande de) ce film. */
     suspend fun demander(id: String, oui: Boolean) { s.texte(if (oui) "POST" else "DELETE", "/api/titres/$id/demander", corps = if (oui) "{}" else null) }
     /** Administrateur : accepte (téléchargement lancé, ou dès sa sortie) ou refuse une demande. */
-    suspend fun deciderDemande(id: String, accepter: Boolean): String =
-        s.texte("POST", "/api/demandes/$id/" + (if (accepter) "accepter" else "refuser"), corps = "{}")
+    suspend fun deciderDemande(id: String, accepter: Boolean, gratuit: Boolean = false): String =
+        s.texte("POST", "/api/demandes/$id/" + (if (accepter) "accepter" else "refuser"), corps = if (gratuit) "{\"gratuit\":true}" else "{}")
+    /** Administrateur : DL gratuits restants sur C411. */
+    suspend fun compteC411(): CompteC411 = s.get("/api/c411/compte")
     /** Administrateur : supprime le film du NAS (torrent qBittorrent + fichiers + dossier). */
     suspend fun supprimerFilm(id: String): BilanSuppression = JSON.decodeFromString(s.texte("DELETE", "/api/admin/titres/$id"))
     /** Titres en attente de sortie (« Télécharger dès que disponible »). */
@@ -71,8 +73,8 @@ class Bibliotheque(val s: Serveur) {
         }
         return n
     }
-    suspend fun telecharger(id: String, guid: String? = null): Telechargement =
-        s.post("/api/titres/$id/telecharger", buildJsonObject { if (guid != null) put("guid", guid) }.toString())
+    suspend fun telecharger(id: String, guid: String? = null, gratuit: Boolean = false): Telechargement =
+        s.post("/api/titres/$id/telecharger", buildJsonObject { if (guid != null) put("guid", guid); if (gratuit) put("gratuit", true) }.toString())
     suspend fun annulerTelechargement(id: String) { s.texte("DELETE", "/api/titres/$id/telecharger") }
     /** Onglet Téléchargements : en cours, puis terminés (7 jours). */
     suspend fun telechargements(): List<LigneTelechargement> = s.get("/api/telechargements")

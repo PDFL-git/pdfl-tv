@@ -195,10 +195,13 @@ fun EcranFiche(pile: Pile, id: String) {
     LaunchedEffect(f?.demande != null) { while (f?.demande != null) { delay(10_000); rafraichir++ } }
     val telActif = f?.telechargement?.actif
     LaunchedEffect(telActif) { if (f != null && rafraichir > 0) { delay(150); runCatching { fLire.requestFocus() } } }
-    val telecharger: (String?) -> Unit = { guid ->
+    // administrateur : DL gratuits restants sur C411 (proposer « avec un DL gratuit »)
+    var compte by remember(id) { mutableStateOf<fr.pdfl.tv.data.CompteC411?>(null) }
+    LaunchedEffect(id, f?.telechargeable, rafraichir) { if (f?.telechargeable == true) runCatching { App.bib.compteC411() }.onSuccess { compte = it } }
+    val telecharger: (String?, Boolean) -> Unit = { guid, gratuit ->
         messageTel = "Recherche sur C411…"
         portee.launch {
-            runCatching { App.bib.telecharger(id, guid) }
+            runCatching { App.bib.telecharger(id, guid, gratuit) }
                 .onSuccess { messageTel = ""; rafraichir++ }
                 .onFailure { messageTel = it.message ?: "erreur" }
         }
@@ -301,7 +304,11 @@ fun EcranFiche(pile: Pile, id: String) {
                                 }
                             }
                             x.absent && x.telechargeable -> {
-                                Bouton("Télécharger", Icons.Filled.Download, principal = true, modifier = Modifier.focusRequester(fLire)) { telecharger(null) }
+                                Bouton("Télécharger", Icons.Filled.Download, principal = true, modifier = Modifier.focusRequester(fLire)) { telecharger(null, false) }
+                                // avec un DL gratuit C411 (pas pour une version déjà gratuite ni pendant un freeleech)
+                                val cp = compte
+                                if (cp != null && cp.proposer && dispo?.choix?.gratuit != true)
+                                    Bouton("Avec un DL gratuit" + (cp.dl?.let { " ($it)" } ?: ""), Icons.Filled.Download) { telecharger(null, true) }
                                 // plus de choix de version : toujours la meilleure (règle de la maison, serveur)
                             }
                             x.absent -> Bouton(if (infoAbsent) "Les séries ne se téléchargent pas encore" else "Pas encore sur le NAS", Icons.Filled.CloudOff, principal = true,
@@ -458,7 +465,7 @@ fun EcranFiche(pile: Pile, id: String) {
             }
             "releases" -> FenetreChoix("Choisir la version (C411)",
                 releases?.map { r -> r.guid to ((if (r.conseille) "★ " else "") + r.resume + " · " + tailleLisible(r.taille) + " · ${r.sources} sources" + (r.refus?.let { " — $it" } ?: "")) }
-                    ?.ifEmpty { listOf("" to "Aucune release trouvée sur C411") } ?: listOf("" to "Recherche sur C411…"), releases?.firstOrNull()?.guid ?: "", { choix = null }) { c -> if (c.isNotEmpty()) telecharger(c) }
+                    ?.ifEmpty { listOf("" to "Aucune release trouvée sur C411") } ?: listOf("" to "Recherche sur C411…"), releases?.firstOrNull()?.guid ?: "", { choix = null }) { c -> if (c.isNotEmpty()) telecharger(c, false) }
             "version" -> FenetreChoix("Version", versions.map { it.id to (it.badges.joinToString(" · ") { b -> b.t }.ifEmpty { it.nom }) }, v?.id, { choix = null }) { c ->
                 version = c; audio = null; sous = null
                 portee.launch { runCatching { App.bib.memoriserChoix(id, c, null, null) } }

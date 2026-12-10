@@ -316,10 +316,20 @@ data class Disponibilite(val versions: Int = 0, val trouvees: Int = 0, val refus
 
 /** La version que « Télécharger » prendrait. */
 @Serializable
-data class ChoixRelease(val titre: String = "", val palier: String = "", val taille: Long = 0, val langue: String = "", val sources: Int = 0, val refus: String? = null)
+data class ChoixRelease(val titre: String = "", val palier: String = "", val taille: Long = 0, val langue: String = "", val sources: Int = 0, val refus: String? = null,
+                        val gratuit: Boolean = false)
+
+/** Compte C411 de l'administrateur : DL gratuits restants (null si inconnu), freeleech en cours pour lui. */
+@Serializable
+data class CompteC411(val dlConfigure: Boolean = false, val profilConfigure: Boolean = false, val dl: Int? = null, val freeleech: Boolean = false,
+                      val erreur: String? = null) {
+    /** proposer « avec un DL gratuit » : clé configurée, pas de freeleech, il en reste (ou nombre inconnu) */
+    val proposer: Boolean get() = dlConfigure && !freeleech && (dl == null || dl > 0)
+    val texte: String get() = when { freeleech -> "Freeleech en cours sur C411"; dl != null -> "🎟 $dl DL gratuit" + (if (dl > 1) "s" else ""); else -> "" }
+}
 
 /** « REMUX 4K · 58,2 Go · MULTI · 34 sources » */
-fun texteChoix(c: ChoixRelease): String = listOf(c.palier, if (c.taille > 0) tailleLisible(c.taille) else "", c.langue, if (c.sources > 0) "${c.sources} sources" else "")
+fun texteChoix(c: ChoixRelease): String = (if (c.gratuit) "GRATUIT · " else "") + listOf(c.palier, if (c.taille > 0) tailleLisible(c.taille) else "", c.langue, if (c.sources > 0) "${c.sources} sources" else "")
     .filter { it.isNotBlank() }.joinToString(" · ") + (c.refus?.let { " — $it" } ?: "")
 
 @Serializable
