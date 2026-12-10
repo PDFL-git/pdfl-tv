@@ -13,3 +13,6 @@ bureau/build/
 bureau/.gradle/
 bureau/sortie/
 bureau/ressources/common/yt-dlp.exe
+
+# config Firebase : secret GitHub, jamais dans le dépôt
+google-services.json

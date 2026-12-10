@@ -81,6 +81,8 @@ fun AppPdfl() {
             delay(15_000)
         }
     }
+    // notifications instantanées (Firebase) : le téléphone donne son adresse au serveur pour ce profil
+    if (connecte) LaunchedEffect(s.profil?.id) { fr.pdfl.mobile.data.Alertes.inscrire(ctx) }
     // Android 13 et plus : autorisation d'afficher des notifications (demandée une fois, après l'ouverture d'un profil)
     val autorisation = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
     if (connecte) LaunchedEffect(Unit) {

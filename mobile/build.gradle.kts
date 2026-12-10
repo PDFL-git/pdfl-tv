@@ -4,6 +4,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
+// notifications instantanées (Firebase) : seulement si la config Firebase est là
+// (google-services.json écrit par la fabrication GitHub depuis le secret GOOGLE_SERVICES_JSON ; jamais dans le dépôt)
+if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
 
 // Appli PDFL pour téléphone (Android) : même serveur, même code commun que la TV et le PC.
 // numéro de version = numéro de la fabrication GitHub « Appli mobile » (étiquette mob-0.N)
@@ -61,6 +64,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
+    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
+    implementation("com.google.firebase:firebase-messaging")
 
     val media3 = "1.5.1"
     implementation("androidx.media3:media3-exoplayer:$media3")

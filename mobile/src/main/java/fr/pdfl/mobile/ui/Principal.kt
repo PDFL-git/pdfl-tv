@@ -106,6 +106,8 @@ fun EcranPrincipal(pile: Pile) {
 private fun BarreHaut(pile: Pile, ouvrirNotifs: () -> Unit) {
     val p = App.serveur.profil
     var menu by remember { mutableStateOf(false) }
+    val portee = rememberCoroutineScope()
+    val ctx = LocalContext.current
     TopAppBar(
         title = { LogoPdfl(24.dp) },
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Couleurs.fond),
@@ -121,7 +123,11 @@ private fun BarreHaut(pile: Pile, ouvrirNotifs: () -> Unit) {
                     if (p?.admin == true) DropdownMenuItem({ Text("Tableau de bord") }, { menu = false; pile.aller(Ecran.Tableau) }, leadingIcon = { Icon(Icons.Filled.Insights, null) })
                     if (p != null) DropdownMenuItem({ Text("Photo de profil") }, { menu = false; pile.aller(Ecran.Avatar(p)) }, leadingIcon = { Icon(Icons.Filled.Face, null) })
                     DropdownMenuItem({ Text("Changer de profil") }, {
-                        menu = false; App.serveur.jetonProfil = ""; App.serveur.profil = null; Cache.vider(); pile.remplacerTout(Ecran.Profils)
+                        menu = false
+                        portee.launch {
+                            fr.pdfl.mobile.data.Alertes.desinscrire(ctx)      // plus de notifications de ce profil sur ce téléphone
+                            App.serveur.jetonProfil = ""; App.serveur.profil = null; Cache.vider(); pile.remplacerTout(Ecran.Profils)
+                        }
                     }, leadingIcon = { Icon(Icons.Filled.SwitchAccount, null) })
                 }
             }

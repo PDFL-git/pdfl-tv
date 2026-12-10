@@ -27,12 +27,17 @@ jobs:
           CLE: ${{ secrets.ANDROID_KEYSTORE_B64 }}
         run: |
           if [ -n "$CLE" ]; then echo "$CLE" | base64 -d > pdfl.jks; echo "clé PDFL utilisée"; else echo "pas de clé : clé de débogage"; fi
+      - name: Config Firebase (secret du dépôt, notifications instantanées)
+        env:
+          FIREBASE: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$FIREBASE" ]; then printf '%s' "$FIREBASE" > mobile/google-services.json; echo "Firebase : oui"; else echo "Firebase : non (notifications toutes les 15 min)"; fi
       - name: Fabriquer
         env:
           ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
         run: gradle --no-daemon :mobile:assembleRelease
       - name: Renommer
-        run: cp mobile/build/outputs/apk/release/mobile-release.apk pdfl-mobile.apk && rm -f pdfl.jks
+        run: cp mobile/build/outputs/apk/release/mobile-release.apk pdfl-mobile.apk && rm -f pdfl.jks mobile/google-services.json
       - name: Publier
         uses: softprops/action-gh-release@v2
         with:
