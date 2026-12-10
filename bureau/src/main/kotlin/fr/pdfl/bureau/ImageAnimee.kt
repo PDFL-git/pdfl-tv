@@ -94,8 +94,10 @@ fun LogoPdfl(taille: Dp, modifier: Modifier = Modifier) {
         val version by androidx.compose.runtime.produceState(App.serveur.logo) { value = runCatching { App.serveur.rafraichirLogo() }.getOrDefault(App.serveur.logo) }
         if (version != null) App.serveur.urlLogo()?.let { ImageAnimee(it, "logo", Modifier.size(taille * 1.25f).clip(RoundedCornerShape(taille * 0.2f))) }
         BasicText(androidx.compose.ui.text.buildAnnotatedString {
+            // « PDFL TV » : même taille, espace resserrée
             append("PDFL")
-            withStyle(androidx.compose.ui.text.SpanStyle(fontSize = (taille.value * 0.62f).sp)) { append(" TV") }
+            withStyle(androidx.compose.ui.text.SpanStyle(fontSize = (taille.value * 0.5f).sp)) { append(" ") }
+            append("TV")
         }, style = TextStyle(brush = DegradePdfl, fontSize = (taille.value).sp, fontWeight = FontWeight.Black), softWrap = false, maxLines = 1)
     }
 }

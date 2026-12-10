@@ -38,6 +38,8 @@ fun ThemePdfl(contenu: @Composable () -> Unit) {
             secondaryContainer = Color(0xFF3B1F4F),
             onSecondaryContainer = Color.White,
         ),
-        content = contenu,
-    )
+    ) {
+        // texte blanc par défaut (sinon noir, illisible sur le fond sombre : écrans de connexion…)
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Couleurs.texte, content = contenu)
+    }
 }

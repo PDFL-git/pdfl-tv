@@ -62,9 +62,12 @@ object MiseAJourPc {
                 val liste = http.newCall(req).execute().use { r ->
                     if (!r.isSuccessful) null else JSON.decodeFromString<List<VersionGithubPc>>(r.body?.string() ?: "[]")
                 } ?: break
-                v = liste.filter { it.tag_name.startsWith("pc-") && it.assets.any { a -> a.name.endsWith(".exe") } }
+                // GitHub ne range pas les versions dans un ordre fiable : on regarde toutes les pages et on garde la plus haute
+                val m = liste.filter { it.tag_name.startsWith("pc-") && it.assets.any { a -> a.name.endsWith(".exe") } }
                     .maxByOrNull { Regex("(\\d+)$").find(it.tag_name)?.groupValues?.get(1)?.toIntOrNull() ?: 0 }
-                if (v != null || liste.size < 100) break
+                fun num(x: VersionGithubPc?) = x?.let { Regex("(\\d+)$").find(it.tag_name)?.groupValues?.get(1)?.toIntOrNull() } ?: 0
+                if (num(m) > num(v)) v = m
+                if (liste.size < 100) break
             }
             val w = v ?: return@runCatching null
             val n = Regex("(\\d+)$").find(w.tag_name)?.groupValues?.get(1)?.toIntOrNull() ?: return@runCatching null

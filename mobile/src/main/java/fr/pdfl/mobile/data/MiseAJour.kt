@@ -32,20 +32,22 @@ data class Nouveaute(val numero: Int, val url: String, val taille: Long, val not
  * « latest » est l'APK de la TV). L'appli s'installe par-dessus elle-même (même clé de signature).
  */
 object MiseAJour {
-    private const val LISTE = "https://api.github.com/repos/PDFL-git/pdfl-tv/releases?per_page=40"
+    private const val LISTE = "https://api.github.com/repos/PDFL-git/pdfl-tv/releases?per_page=100"
     private val http = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
 
     val versionActuelle: Int get() = BuildConfig.VERSION_CODE
 
     suspend fun verifier(): Nouveaute? = withContext(Dispatchers.IO) {
         runCatching {
-            val req = Request.Builder().url(LISTE).header("Accept", "application/vnd.github+json").header("User-Agent", "pdfl-mobile").build()
-            http.newCall(req).execute().use { r ->
-                if (!r.isSuccessful) return@use null
-                val l = JSON.decodeFromString<List<VersionGithub>>(r.body?.string() ?: "")
-                val v = l.filter { it.tag_name.startsWith("mob-") }.maxByOrNull { Regex("(\\d+)$").find(it.tag_name)?.groupValues?.get(1)?.toIntOrNull() ?: 0 } ?: return@use null
-                val n = Regex("(\\d+)$").find(v.tag_name)?.groupValues?.get(1)?.toIntOrNull() ?: return@use null
-                val apk = v.assets.firstOrNull { it.name.endsWith(".apk") } ?: return@use null
+            // GitHub ne range pas les versions dans un ordre fiable (TV, PC et téléphone mélangés) : on lit tout (3 pages de 100)
+            val l = (1..3).flatMap { page ->
+                val req = Request.Builder().url("$LISTE&page=$page").header("Accept", "application/vnd.github+json").header("User-Agent", "pdfl-mobile").build()
+                http.newCall(req).execute().use { r -> if (!r.isSuccessful) emptyList() else JSON.decodeFromString<List<VersionGithub>>(r.body?.string() ?: "[]") }
+            }
+            run {
+                val v = l.filter { it.tag_name.startsWith("mob-") }.maxByOrNull { Regex("(\\d+)$").find(it.tag_name)?.groupValues?.get(1)?.toIntOrNull() ?: 0 } ?: return@run null
+                val n = Regex("(\\d+)$").find(v.tag_name)?.groupValues?.get(1)?.toIntOrNull() ?: return@run null
+                val apk = v.assets.firstOrNull { it.name.endsWith(".apk") } ?: return@run null
                 if (n > versionActuelle) Nouveaute(n, apk.browser_download_url, apk.size, v.body.lines().firstOrNull() ?: "") else null
             }
         }.getOrNull()
