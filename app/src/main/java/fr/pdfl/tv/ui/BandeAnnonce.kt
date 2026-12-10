@@ -11,6 +11,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.viewinterop.AndroidView
@@ -169,16 +171,73 @@ private fun BandeAnnonceNas(id: String, son: Boolean) {
             .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_AUDIO, !son).build()
     }
     SuivreCycle({ lecteur.playWhenReady = false; lecteur.stop() }, { lecteur.prepare(); lecteur.playWhenReady = true })
-    AndroidView(
-        factory = { c ->
-            (android.view.LayoutInflater.from(c).inflate(fr.pdfl.tv.R.layout.bande_annonce, null) as androidx.media3.ui.PlayerView).apply {
-                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                player = lecteur
-            }
-        },
-        modifier = Modifier.fillMaxSize().alpha(opacite),
-        onRelease = { it.player = null },
-    )
+    // bandes noires incrustées dans la vidéo (film en 2.39 dans une bande-annonce 16/9) : mesurées sur l'image,
+    // puis la vidéo est agrandie pour les sortir du cadre (comme l'appli PC)
+    var vue by androidx.compose.runtime.remember(id) { androidx.compose.runtime.mutableStateOf<androidx.media3.ui.PlayerView?>(null) }
+    var cadrage by androidx.compose.runtime.remember(id) { androidx.compose.runtime.mutableStateOf(Cadrage()) }
+    androidx.compose.runtime.LaunchedEffect(visible, vue) {
+        val v = vue ?: return@LaunchedEffect
+        if (!visible) return@LaunchedEffect
+        val mesures = mutableListOf<Pair<Float, Float>>()
+        repeat(12) { n ->
+            kotlinx.coroutines.delay(if (n == 0) 1200L else 2500L)
+            val m = mesurerBandes(v) ?: return@repeat
+            mesures += m
+            // bandes : la plus petite mesure (une scène sombre en ajoute, jamais une vraie bande n'en retire)
+            if (mesures.size >= 2) cadrage = calculerCadrage(v, mesures.minOf { it.first }, mesures.minOf { it.second })
+        }
+    }
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().clipToBounds()) {
+        AndroidView(
+            factory = { c ->
+                (android.view.LayoutInflater.from(c).inflate(fr.pdfl.tv.R.layout.bande_annonce, null) as androidx.media3.ui.PlayerView).apply {
+                    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                    player = lecteur
+                    vue = this
+                }
+            },
+            modifier = Modifier.fillMaxSize().alpha(opacite).graphicsLayer { scaleX = cadrage.echelle; scaleY = cadrage.echelle; translationY = cadrage.decalage },
+            onRelease = { it.player = null },
+        )
+    }
+}
+
+/** Agrandissement et décalage vertical de la vidéo pour faire sortir les bandes noires du cadre. */
+private data class Cadrage(val echelle: Float = 1f, val decalage: Float = 0f)
+
+/** Part de la hauteur de la vidéo occupée par des bandes noires (haut, bas), lue sur l'image affichée ; null si l'image est trop sombre pour juger. */
+private fun mesurerBandes(v: androidx.media3.ui.PlayerView): Pair<Float, Float>? {
+    val tv = v.videoSurfaceView as? android.view.TextureView ?: return null
+    if (!tv.isAvailable) return null
+    val b = runCatching { tv.getBitmap(96, 216) }.getOrNull() ?: return null
+    try {
+        val h = b.height; val w = b.width
+        val px = IntArray(w)
+        fun noire(y: Int): Boolean {
+            b.getPixels(px, 0, w, 0, y, w, 1)
+            var claires = 0
+            for (c in px) { val l = (299 * ((c shr 16) and 255) + 587 * ((c shr 8) and 255) + 114 * (c and 255)) / 1000; if (l > 40) claires++ }
+            return claires * 50 < w          // moins de 2 % de points clairs
+        }
+        var haut = 0; while (haut < h && noire(haut)) haut++
+        var bas = 0; while (bas < h - haut && noire(h - 1 - bas)) bas++
+        val reste = h - haut - bas
+        if (reste < h / 2) return null                   // image presque toute noire : scène sombre, on ne juge pas
+        return haut.toFloat() / h to bas.toFloat() / h
+    } finally { b.recycle() }
+}
+
+private fun calculerCadrage(v: androidx.media3.ui.PlayerView, haut: Float, bas: Float): Cadrage {
+    if (haut + bas < 0.03f) return Cadrage()
+    val cadre = (v.videoSurfaceView?.parent as? android.view.View) ?: return Cadrage()
+    val hv = v.height.toFloat(); if (hv <= 0f || cadre.height <= 0) return Cadrage()
+    // image utile, en coordonnées de la vue (la vidéo est déjà agrandie pour remplir : « zoom »)
+    val debut = maxOf(0f, cadre.top + haut * cadre.height)
+    val fin = minOf(hv, cadre.top + (1f - bas) * cadre.height)
+    if (fin - debut < hv * 0.3f) return Cadrage()
+    val e = (hv / (fin - debut)).coerceIn(1f, 1.6f)
+    // le centre de l'image utile vient au centre de la vue
+    return Cadrage(e, (hv / 2f - (debut + fin) / 2f) * e)
 }
 
 

@@ -348,7 +348,8 @@ private fun Accueil(ouvrir: (Vignette) -> Unit, cache: CacheRangees = CacheAccue
 
         Column(Modifier.fillMaxSize()) {
             // infos du titre sélectionné
-            Box(Modifier.fillMaxWidth().fillMaxHeight(0.46f).padding(start = 48.dp, top = 40.dp)) {
+            // un peu plus haut qu'avant, avec de l'air sous le résumé avant la première rangée
+            Box(Modifier.fillMaxWidth().fillMaxHeight(0.49f).padding(start = 48.dp, top = 36.dp, bottom = 22.dp)) {
                 choisi?.let { InfosEnTete(it) }
             }
             androidx.compose.runtime.CompositionLocalProvider(LocalSonSurCartes provides true) {
