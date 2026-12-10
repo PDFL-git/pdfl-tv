@@ -108,6 +108,19 @@ class LecteurActivity : ComponentActivity() {
     private var audio: Int? = null
     private var sous: Int? = null
     private var pistesAppliquees = false
+    // ---- dernier recours : film converti par le NAS (l'appareil ne sait décoder aucune version) ----
+    /** Le flux converti ne se déplace pas : un saut = nouvelle demande au NAS qui commence à baseMs. */
+    private var converti = false
+    private var baseMs = 0L
+    private var cibleMs: Long? = null
+    private var sautConverti: Job? = null
+    private var relances = 0
+    /** Lecture directe : première image affichée ? (4K sur un appareil 1080p : le son part, l'écran reste noir, sans erreur) */
+    private var imageVue = false
+    private var departMs = 0L
+    /** Position dans le film (ms), en lecture directe comme en conversion. */
+    private fun posMs(): Long = if (converti) baseMs + lecteur.currentPosition.coerceAtLeast(0) else lecteur.currentPosition
+    private fun dureeFilmMs(): Long = if (converti) ((source?.duree ?: element?.duree ?: 0).toLong() * 1000) else lecteur.duration
     private var suivi: Job? = null
 
     // état de l'écran
@@ -138,7 +151,7 @@ class LecteurActivity : ComponentActivity() {
     private val tic = object : Runnable {
         override fun run() {
             if (decalageMs > 0 && ::lecteur.isInitialized) {
-                val t = lecteur.currentPosition
+                val t = posMs()
                 while (filCues.isNotEmpty() && filCues.first().first <= t) vueDecalee?.setCues(filCues.removeFirst().second)
             }
             horloge.postDelayed(this, 40)
@@ -187,19 +200,26 @@ class LecteurActivity : ComponentActivity() {
         lecteur.addListener(object : Player.Listener {
             override fun onTracksChanged(tracks: Tracks) { if (!pistesAppliquees && !tracks.isEmpty) { pistesAppliquees = true; appliquerPistes() } }
             override fun onPlaybackStateChanged(state: Int) {
-                if (state == Player.STATE_READY) dureeMs.longValue = lecteur.duration.coerceAtLeast(0)
-                if (state == Player.STATE_ENDED) finDuFilm()
+                if (state == Player.STATE_READY) dureeMs.longValue = dureeFilmMs().coerceAtLeast(0)
+                if (state == Player.STATE_ENDED) {
+                    // flux converti coupé avant la fin (NAS redémarré…) : on reprend au même endroit au lieu de marquer « vu »
+                    if (converti && dureeFilmMs() - posMs() > 60_000 && relances++ < 3) relancerConversion(posMs()) else finDuFilm()
+                }
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) { enPause.value = !isPlaying }
+            override fun onRenderedFirstFrame() { imageVue = true }
             override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
-                if (decalageMs > 0) filCues.addLast(lecteur.currentPosition + decalageMs to cueGroup.cues)
+                if (decalageMs > 0) filCues.addLast(posMs() + decalageMs to cueGroup.cues)
             }
             override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
                 if (reason == Player.DISCONTINUITY_REASON_SEEK) { filCues.clear(); vueDecalee?.setCues(emptyList()) }
             }
             override fun onPlayerError(error: PlaybackException) {
                 if (repliAudio(error)) return
-                erreur.value = explication(error)
+                // l'image ne se décode pas sur cet appareil : dernier recours, le NAS la convertit
+                if (!converti && imageKo(error)) { passerEnConversion(posMs()); return }
+                erreur.value = if (converti) "Le NAS n'a pas pu convertir ce film pour cet appareil (${error.errorCodeName}). Réessaie dans un moment."
+                    else explication(error)
                 barre.value = true
             }
         })
@@ -226,12 +246,10 @@ class LecteurActivity : ComponentActivity() {
         val c = e.choix
         var v: fr.pdfl.tv.data.Version = e.versions.firstOrNull { it.id == (versionDemandee ?: c.version) } ?: e.versions.firstOrNull()
             ?: run { erreur.value = "Aucun fichier pour ce titre"; barre.value = true; return }
-        // image que cet appareil ne sait pas décoder (4K sur une Fire TV Stick 1080p, VC-1…) : une autre version qui passe, sinon un message clair
+        // image que cet appareil ne sait pas décoder (4K sur une Fire TV Stick 1080p, VC-1…) : d'abord une autre version
+        // lisible telle quelle (lecture directe), et seulement s'il n'y en a aucune : conversion par le NAS (dernier recours)
         if (Compatibilite.raison(v) != null) e.versions.firstOrNull { Compatibilite.raison(it) == null }?.let { v = it }
-        Compatibilite.raison(v)?.let { r ->
-            erreur.value = "Cet appareil ne peut pas lire ce film : $r. " + if (e.versions.size > 1) "Aucune des versions sur le NAS ne passe." else "Il faudrait une autre version du film (1080p H.264 / HEVC)."
-            barre.value = true; return
-        }
+        converti = Compatibilite.raison(v) != null
         source = v
         pistes = v.pistes
         val memeVersion = versionDemandee != null || c.version == null || c.version == v.id
@@ -255,8 +273,12 @@ class LecteurActivity : ComponentActivity() {
         val debut = if (debutS < 0) (e.position - 5L).coerceAtLeast(0L) else debutS
         val video = pistes.firstOrNull { it.Type == "Video" }
         val fps = video?.RealFrameRate ?: 0f
+        baseMs = if (converti) debut * 1000 else 0L
+        if (converti) dureeMs.longValue = dureeFilmMs()
         Frequence.appliquer(this, Frequence.modePour(this, fps)) {
-            lecteur.setMediaItem(MediaItem.fromUri(App.bib.adresseFichier(v.id)), debut * 1000)
+            imageVue = false; departMs = debut * 1000
+            if (converti) lecteur.setMediaItem(MediaItem.fromUri(App.bib.adresseConvertie(v.id, debut, audio)), 0L)
+            else lecteur.setMediaItem(MediaItem.fromUri(App.bib.adresseFichier(v.id)), debut * 1000)
             lecteur.prepare()
             lecteur.play()
             demarrerSuivi()
@@ -287,6 +309,34 @@ class LecteurActivity : ComponentActivity() {
         }
     }
 
+    /** Erreur de l'image (décodeur absent, refus d'initialiser, format non pris en charge). */
+    private fun imageKo(error: PlaybackException): Boolean {
+        val r = (error as? androidx.media3.exoplayer.ExoPlaybackException)?.takeIf { it.type == androidx.media3.exoplayer.ExoPlaybackException.TYPE_RENDERER }
+        return r?.rendererFormat?.sampleMimeType?.startsWith("video/") == true
+    }
+
+    /** Dernier recours : même version, même piste audio, même endroit, mais convertie par le NAS. */
+    private fun passerEnConversion(depuisMs: Long) {
+        converti = true
+        relancerConversion(depuisMs)
+    }
+
+    /** Nouvelle demande au NAS à partir de depuisMs (saut, changement de piste audio). */
+    private fun relancerConversion(depuisMs: Long) {
+        val v = source ?: return
+        val d = dureeFilmMs()
+        val cible = if (d > 0) depuisMs.coerceIn(0, (d - 1000).coerceAtLeast(0)) else depuisMs.coerceAtLeast(0)
+        baseMs = cible / 1000 * 1000
+        dureeMs.longValue = d.coerceAtLeast(0)
+        position.longValue = baseMs
+        erreur.value = ""
+        pistesAppliquees = false
+        filCues.clear(); vueDecalee?.setCues(emptyList())
+        lecteur.setMediaItem(MediaItem.fromUri(App.bib.adresseConvertie(v.id, baseMs / 1000, audio)), 0L)
+        lecteur.prepare()
+        lecteur.play()
+    }
+
     private fun repliAudio(error: PlaybackException): Boolean {
         val rendu = (error as? androidx.media3.exoplayer.ExoPlaybackException)?.takeIf { it.type == androidx.media3.exoplayer.ExoPlaybackException.TYPE_RENDERER }
         val audioKo = (rendu?.rendererFormat?.sampleMimeType?.startsWith("audio/") == true) ||
@@ -299,7 +349,7 @@ class LecteurActivity : ComponentActivity() {
         val actuelle = pistes.firstOrNull { it.Type == "Audio" && it.Index == audio }
         val a = Pistes.audioCompatible(pistes, actuelle) ?: actuelle
         val st = if (a != null && a.Index != actuelle?.Index) Pistes.sousTitreSelon(pistes, a)?.Index else sous
-        val pos = (lecteur.currentPosition / 1000).coerceAtLeast(0)
+        val pos = (posMs() / 1000).coerceAtLeast(0)
         startActivity(Intent(this, LecteurActivity::class.java).apply {
             putStringArrayListExtra("ids", ArrayList(file.drop(rang)))
             putExtra("version", v.id); a?.let { putExtra("audio", it.Index) }; putExtra("sous", st ?: -1)
@@ -314,7 +364,8 @@ class LecteurActivity : ComponentActivity() {
         val groupes = lecteur.currentTracks.groups
         val ga = groupes.filter { it.type == C.TRACK_TYPE_AUDIO }
         val gt = groupes.filter { it.type == C.TRACK_TYPE_TEXT }
-        val audios = pistes.filter { it.Type == "Audio" && !it.IsExternal }.sortedBy { it.Index }
+        // converti : le NAS n'envoie que la piste audio choisie
+        val audios = pistes.filter { it.Type == "Audio" && !it.IsExternal && (!converti || it.Index == audio) }.sortedBy { it.Index }
         val textes = pistes.filter { it.Type == "Subtitle" && !it.IsExternal }.sortedBy { it.Index }
         val p = lecteur.trackSelectionParameters.buildUpon()
         // nos pistes → groupes du lecteur, par le nom de la piste (sinon par l'ordre)
@@ -333,6 +384,7 @@ class LecteurActivity : ComponentActivity() {
         // règle de la maison : les sous-titres suivent la langue de l'audio
         sous = Pistes.sousTitreSelon(pistes, pistes.firstOrNull { it.Type == "Audio" && it.Index == index })?.Index
         choixAudio.value = audio; choixSous.value = sous
+        if (converti) { relancerConversion(posMs()); signaler(); return }
         appliquerPistes(); signaler()
     }
 
@@ -341,8 +393,8 @@ class LecteurActivity : ComponentActivity() {
         appliquerPistes(); signaler()
     }
 
-    private fun secondes() = lecteur.currentPosition / 1000
-    private fun dureeS() = (lecteur.duration.takeIf { it > 0 } ?: dureeMs.longValue) / 1000
+    private fun secondes() = (cibleMs ?: posMs()) / 1000
+    private fun dureeS() = (dureeFilmMs().takeIf { it > 0 } ?: dureeMs.longValue) / 1000
 
     /** Envoie la position au serveur (« Continuer à regarder », vu à plus de 92 %). */
     private fun signaler(fini: Boolean = false, apres: (suspend (fr.pdfl.tv.data.ReponseLecture?) -> Unit)? = null) {
@@ -360,8 +412,11 @@ class LecteurActivity : ComponentActivity() {
         suivi = lifecycleScope.launch {
             var n = 0
             while (true) {
-                position.longValue = lecteur.currentPosition
-                if (lecteur.duration > 0) dureeMs.longValue = lecteur.duration
+                position.longValue = cibleMs ?: posMs()
+                // écran noir en lecture directe : 8 s de lecture sans aucune image → dernier recours, conversion par le NAS
+                if (!converti && !imageVue && lecteur.isPlaying && posMs() - departMs > 8_000 &&
+                    lecteur.currentTracks.groups.any { it.type == C.TRACK_TYPE_VIDEO }) passerEnConversion(posMs())
+                if (dureeFilmMs() > 0) dureeMs.longValue = dureeFilmMs()
                 delay(500)
                 if (++n % 20 == 0) signaler()   // toutes les 10 s, en pause aussi (le tableau de bord la montre « en pause »)
             }
@@ -394,6 +449,15 @@ class LecteurActivity : ComponentActivity() {
     }
 
     private fun avancer(ms: Long) {
+        if (converti) {
+            // flux converti : on cumule les appuis, puis une seule nouvelle demande au NAS 0,8 s après le dernier
+            val d = dureeFilmMs().takeIf { it > 0 } ?: Long.MAX_VALUE
+            val c = ((cibleMs ?: posMs()) + ms).coerceIn(0, d)
+            cibleMs = c; position.longValue = c
+            sautConverti?.cancel()
+            sautConverti = lifecycleScope.launch { delay(800); cibleMs = null; relancerConversion(c) }
+            return
+        }
         lecteur.seekTo((lecteur.currentPosition + ms).coerceIn(0, lecteur.duration.takeIf { it > 0 } ?: Long.MAX_VALUE))
         position.longValue = lecteur.currentPosition
     }
@@ -487,7 +551,7 @@ class LecteurActivity : ComponentActivity() {
                 }
             }, modifier = Modifier.fillMaxSize())
 
-            if (infos.value) PanneauInfos(this@LecteurActivity, lecteur, mesures, source, Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 28.dp))
+            if (infos.value) PanneauInfos(this@LecteurActivity, lecteur, mesures, source, Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 28.dp), converti)
             AnimatedVisibility(barre.value || erreur.value.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) { Commandes() }
             if (panneau.value) PanneauPistes()
         }
