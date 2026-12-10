@@ -123,7 +123,7 @@ object FenetreLecture {
         val principale = App.fenetre
         pleinEcran.value = Reglages.pleinEcran.value
         // fenêtre rattachée à la fenêtre principale : pas de 2e bouton « PDFL » dans la barre des tâches
-        val v = javax.swing.JDialog(principale, "PDFL", false).apply {
+        val v = javax.swing.JDialog(principale, "PDFL TV", false).apply {
             isUndecorated = true
             background = java.awt.Color.BLACK
             contentPane.background = java.awt.Color.BLACK

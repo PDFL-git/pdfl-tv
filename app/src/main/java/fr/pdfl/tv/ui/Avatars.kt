@@ -1,5 +1,6 @@
 package fr.pdfl.tv.ui
 
+import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -136,7 +137,10 @@ fun LogoPdfl(taille: Dp, modifier: Modifier = Modifier) {
         // version du logo relue sur le serveur à l'affichage (un logo changé ailleurs apparaît sans relancer l'appli)
         val version by androidx.compose.runtime.produceState(App.serveur.logo) { value = runCatching { App.serveur.rafraichirLogo() }.getOrDefault(App.serveur.logo) }
         if (version != null) App.serveur.urlLogo()?.let { AsyncImage(it, "logo", contentScale = ContentScale.Crop, modifier = Modifier.size(taille * 1.25f).clip(RoundedCornerShape(taille * 0.2f))) }
-        BasicText("PDFL", style = TextStyle(brush = androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFFC084FC), Color(0xFFF472B6), Color(0xFFFF1493))),
-            fontSize = taille.value.sp, fontWeight = FontWeight.Black))
+        BasicText(androidx.compose.ui.text.buildAnnotatedString {
+            append("PDFL")
+            withStyle(androidx.compose.ui.text.SpanStyle(fontSize = (taille.value * 0.62f).sp)) { append(" TV") }
+        }, style = TextStyle(brush = androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFFC084FC), Color(0xFFF472B6), Color(0xFFFF1493))),
+            fontSize = taille.value.sp, fontWeight = FontWeight.Black), softWrap = false, maxLines = 1)
     }
 }

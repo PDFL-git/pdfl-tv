@@ -33,7 +33,7 @@ compose.desktop {
             targetFormats(TargetFormat.Msi)
             packageName = "PDFL"
             packageVersion = "1.0.$numero"
-            description = "PDFL"
+            description = "PDFL TV"
             vendor = "PDFL"
             includeAllModules = true
             // libmpv-2.dll (lecteur) copiée ici par la fabrication

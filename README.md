@@ -46,6 +46,6 @@ Clé de signature : secrets du dépôt `ANDROID_KEYSTORE_B64` et `ANDROID_KEYSTO
 
 ## Appli PC (Windows)
 
-Installateur : https://github.com/PDFL-git/pdfl-tv/releases (fichier `pdfl-pc-setup.exe` de la dernière version « pc-0.N »).
+Installateur : https://github.com/PDFL-git/pdfl-tv/releases (fichier `pdfl-tv-pc-setup.exe` de la dernière version « pc-0.N »).
 Même style Netflix, lecteur mpv intégré (lecture directe, HDR / Dolby Vision, même règle des pistes), mises à jour depuis l'appli.
 Code dans `bureau/`, partagé avec l'appli TV dans `commun/`.

@@ -1,4 +1,4 @@
-# Fabrique l'appli PC (Windows) et publie son installateur pdfl-pc-setup.exe (étiquette pc-0.N, jamais « latest » : réservé à l'APK)
+# Fabrique l'appli PC (Windows) et publie son installateur pdfl-tv-pc-setup.exe (étiquette pc-0.N, jamais « latest » : réservé à l'APK)
 name: Appli PC
 on:
   push:
@@ -70,12 +70,12 @@ jobs:
           $source = (Resolve-Path bureau/build/compose/binaries/main/app/PDFL).Path
           & $iscc "/DVersion=0.${{ github.run_number }}" "/DJVersion=1.0.${{ github.run_number }}" "/DSource=$source" bureau/installateur.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup en échec" }
-          Copy-Item bureau/sortie/pdfl-pc-setup.exe pdfl-pc-setup.exe
+          Copy-Item bureau/sortie/pdfl-tv-pc-setup.exe pdfl-tv-pc-setup.exe
       - name: Publier
         uses: softprops/action-gh-release@v2
         with:
           tag_name: pc-0.${{ github.run_number }}
-          name: PDFL pour PC 0.${{ github.run_number }}
+          name: PDFL TV pour PC 0.${{ github.run_number }}
           body: ${{ github.event.head_commit.message }}
-          files: pdfl-pc-setup.exe
+          files: pdfl-tv-pc-setup.exe
           make_latest: false

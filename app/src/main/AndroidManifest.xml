@@ -8,7 +8,7 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
     <application
-        android:label="PDFL"
+        android:label="PDFL TV"
         android:icon="@mipmap/ic_launcher"
         android:banner="@drawable/banniere"
         android:theme="@style/Theme.Pdfl"

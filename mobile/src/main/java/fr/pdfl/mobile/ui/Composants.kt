@@ -2,6 +2,7 @@
 
 package fr.pdfl.mobile.ui
 
+import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -86,8 +87,11 @@ fun LogoPdfl(taille: Dp, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(taille * 0.25f)) {
         val version by produceState(App.serveur.logo) { value = runCatching { App.serveur.rafraichirLogo() }.getOrDefault(App.serveur.logo) }
         if (version != null) App.serveur.urlLogo()?.let { AsyncImage(it, "logo", contentScale = ContentScale.Crop, modifier = Modifier.size(taille * 1.2f).clip(RoundedCornerShape(taille * 0.2f))) }
-        BasicText("PDFL", style = TextStyle(brush = Brush.horizontalGradient(listOf(Color(0xFFC084FC), Color(0xFFF472B6), Color(0xFFFF1493))),
-            fontSize = taille.value.sp, fontWeight = FontWeight.Black))
+        BasicText(androidx.compose.ui.text.buildAnnotatedString {
+            append("PDFL")
+            withStyle(androidx.compose.ui.text.SpanStyle(fontSize = (taille.value * 0.62f).sp)) { append(" TV") }
+        }, style = TextStyle(brush = Brush.horizontalGradient(listOf(Color(0xFFC084FC), Color(0xFFF472B6), Color(0xFFFF1493))),
+            fontSize = taille.value.sp, fontWeight = FontWeight.Black), softWrap = false, maxLines = 1)
     }
 }
 

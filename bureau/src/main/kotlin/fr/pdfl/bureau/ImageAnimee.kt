@@ -1,5 +1,6 @@
 package fr.pdfl.bureau
 
+import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Arrangement
@@ -92,6 +93,9 @@ fun LogoPdfl(taille: Dp, modifier: Modifier = Modifier) {
         // version du logo relue sur le serveur à l'affichage (un logo changé ailleurs apparaît sans relancer l'appli)
         val version by androidx.compose.runtime.produceState(App.serveur.logo) { value = runCatching { App.serveur.rafraichirLogo() }.getOrDefault(App.serveur.logo) }
         if (version != null) App.serveur.urlLogo()?.let { ImageAnimee(it, "logo", Modifier.size(taille * 1.25f).clip(RoundedCornerShape(taille * 0.2f))) }
-        BasicText("PDFL", style = TextStyle(brush = DegradePdfl, fontSize = (taille.value).sp, fontWeight = FontWeight.Black))
+        BasicText(androidx.compose.ui.text.buildAnnotatedString {
+            append("PDFL")
+            withStyle(androidx.compose.ui.text.SpanStyle(fontSize = (taille.value * 0.62f).sp)) { append(" TV") }
+        }, style = TextStyle(brush = DegradePdfl, fontSize = (taille.value).sp, fontWeight = FontWeight.Black), softWrap = false, maxLines = 1)
     }
 }

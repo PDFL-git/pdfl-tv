@@ -1,4 +1,4 @@
-# Fabrique l'appli du téléphone (Android) et la publie : étiquette mob-0.N, fichier pdfl-mobile.apk (jamais « latest » : réservé à l'APK de la TV)
+# Fabrique l'appli du téléphone (Android) et la publie : étiquette mob-0.N, fichier pdfl-tv-mobile.apk (jamais « latest » : réservé à l'APK de la TV)
 name: Appli mobile
 on:
   push:
@@ -37,12 +37,12 @@ jobs:
           ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
         run: gradle --no-daemon :mobile:assembleRelease
       - name: Renommer
-        run: cp mobile/build/outputs/apk/release/mobile-release.apk pdfl-mobile.apk && rm -f pdfl.jks mobile/google-services.json
+        run: cp mobile/build/outputs/apk/release/mobile-release.apk pdfl-tv-mobile.apk && rm -f pdfl.jks mobile/google-services.json
       - name: Publier
         uses: softprops/action-gh-release@v2
         with:
           tag_name: mob-0.${{ github.run_number }}
-          name: PDFL mobile 0.${{ github.run_number }}
+          name: PDFL TV mobile 0.${{ github.run_number }}
           body: ${{ github.event.head_commit.message }}
-          files: pdfl-mobile.apk
+          files: pdfl-tv-mobile.apk
           make_latest: false

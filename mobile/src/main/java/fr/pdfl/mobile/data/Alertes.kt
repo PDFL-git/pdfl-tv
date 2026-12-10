@@ -47,7 +47,7 @@ object Alertes {
         if (Build.VERSION.SDK_INT >= 26) {
             val m = ctx.getSystemService(NotificationManager::class.java)
             if (m.getNotificationChannel(CANAL) == null)
-                m.createNotificationChannel(NotificationChannel(CANAL, "PDFL", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                m.createNotificationChannel(NotificationChannel(CANAL, "PDFL TV", NotificationManager.IMPORTANCE_DEFAULT).apply {
                     description = "Demandes, téléchargements, films disponibles"
                 })
         }
@@ -99,7 +99,7 @@ object Alertes {
         val n = NotificationCompat.Builder(ctx, CANAL)
             .setSmallIcon(R.drawable.notif)
             .setColor(0xFFFF1493.toInt())
-            .setContentTitle(if (x.type == "demande") "Demande de film" else "PDFL")
+            .setContentTitle(if (x.type == "demande") "Demande de film" else "PDFL TV")
             .setContentText(x.texte)
             .setStyle(NotificationCompat.BigTextStyle().bigText(x.texte))
             .setWhen(if (x.date > 0) x.date else System.currentTimeMillis()).setShowWhen(true)

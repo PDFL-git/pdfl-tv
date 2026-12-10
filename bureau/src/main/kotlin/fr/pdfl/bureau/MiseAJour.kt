@@ -47,7 +47,7 @@ data class VersionGithubPc(val tag_name: String = "", val body: String = "", val
 /** Nouvelle version de l'appli PC : numéro, adresse de l'installateur, taille, notes. */
 data class NouveautePc(val numero: Int, val url: String, val taille: Long, val notes: String)
 
-/** Mise à jour depuis les Releases GitHub (étiquettes « pc-0.N », installateur pdfl-pc-setup.exe). */
+/** Mise à jour depuis les Releases GitHub (étiquettes « pc-0.N », installateur pdfl-tv-pc-setup.exe). */
 object MiseAJourPc {
     private val http = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(120, TimeUnit.SECONDS).build()
 
@@ -75,7 +75,7 @@ object MiseAJourPc {
 
     /** Télécharge l'installateur, le lance (installation par-dessus, sans droits administrateur) et ferme l'appli. */
     suspend fun installer(n: NouveautePc, progression: (Float) -> Unit): Nothing = withContext(Dispatchers.IO) {
-        val fichier = File(System.getProperty("java.io.tmpdir"), "pdfl-pc-setup-${n.numero}.exe")
+        val fichier = File(System.getProperty("java.io.tmpdir"), "pdfl-tv-pc-setup-${n.numero}.exe")
         http.newCall(Request.Builder().url(n.url).header("User-Agent", "pdfl-pc").build()).execute().use { r ->
             if (!r.isSuccessful) throw Exception("téléchargement impossible (HTTP ${r.code})")
             val corps = r.body ?: throw Exception("téléchargement vide")

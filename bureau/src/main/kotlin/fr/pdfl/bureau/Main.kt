@@ -96,7 +96,7 @@ fun main() {
     Thread.setDefaultUncaughtExceptionHandler { t, e -> Journal.erreur("plantage (${t.name})", e) }
     try { lancerFenetre() } catch (e: Throwable) {
         Journal.erreur("plantage au démarrage", e)
-        runCatching { javax.swing.JOptionPane.showMessageDialog(null, "PDFL n'a pas pu démarrer :\n${e.message}\n\nDétails dans %LOCALAPPDATA%\\PDFL\\journal-pdfl.txt", "PDFL", javax.swing.JOptionPane.ERROR_MESSAGE) }
+        runCatching { javax.swing.JOptionPane.showMessageDialog(null, "PDFL TV n'a pas pu démarrer :\n${e.message}\n\nDétails dans %LOCALAPPDATA%\\PDFL\\journal-pdfl.txt", "PDFL TV", javax.swing.JOptionPane.ERROR_MESSAGE) }
     }
 }
 
@@ -108,7 +108,7 @@ private fun lancerFenetre() {
         App.etatFenetre = etat
         Window(
             onCloseRequest = { Lecteur.arreter(); exitApplication() },
-            title = "PDFL",
+            title = "PDFL TV",
             state = etat,
             icon = icone,
             onPreviewKeyEvent = { e ->

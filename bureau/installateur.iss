@@ -16,9 +16,9 @@
 
 [Setup]
 AppId={{7C1F2D0E-5A4B-4E8C-9D3A-2B6F0C8E1A55}
-AppName=PDFL
+AppName=PDFL TV
 AppVersion={#Version}
-AppVerName=PDFL {#Version}
+AppVerName=PDFL TV {#Version}
 AppPublisher=PDFL
 DefaultDirName={localappdata}\Programs\PDFL
 DisableDirPage=yes
@@ -27,10 +27,10 @@ DisableReadyPage=yes
 DisableFinishedPage=yes
 PrivilegesRequired=lowest
 OutputDir=sortie
-OutputBaseFilename=pdfl-pc-setup
+OutputBaseFilename=pdfl-tv-pc-setup
 SetupIconFile=icone.ico
 UninstallDisplayIcon={app}\PDFL.ico
-UninstallDisplayName=PDFL
+UninstallDisplayName=PDFL TV
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -44,6 +44,9 @@ Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
 ; anciens fichiers de l'appli (une mise à jour repart d'un dossier propre)
 Type: filesandordirs; Name: "{app}\app"
 Type: filesandordirs; Name: "{app}\runtime"
+; anciens raccourcis « PDFL » (l'appli s'appelle maintenant PDFL TV)
+Type: files; Name: "{userprograms}\PDFL.lnk"
+Type: files; Name: "{userdesktop}\PDFL.lnk"
 
 [Files]
 Source: "icone.ico"; DestDir: "{app}"; DestName: "PDFL.ico"; Flags: ignoreversion
@@ -55,8 +58,8 @@ Source: "{#Source}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs cre
 Filename: "{app}\version.ini"; Section: "PDFL"; Key: "version"; String: "{#JVersion}"
 
 [Icons]
-Name: "{userprograms}\PDFL"; Filename: "{#Lanceur}"; Parameters: "{#Options}"; WorkingDir: "{app}"; IconFilename: "{app}\PDFL.ico"
-Name: "{userdesktop}\PDFL"; Filename: "{#Lanceur}"; Parameters: "{#Options}"; WorkingDir: "{app}"; IconFilename: "{app}\PDFL.ico"
+Name: "{userprograms}\PDFL TV"; Filename: "{#Lanceur}"; Parameters: "{#Options}"; WorkingDir: "{app}"; IconFilename: "{app}\PDFL.ico"
+Name: "{userdesktop}\PDFL TV"; Filename: "{#Lanceur}"; Parameters: "{#Options}"; WorkingDir: "{app}"; IconFilename: "{app}\PDFL.ico"
 
 [Run]
 ; PDFL s'ouvre à la fin de l'installation (fenêtre normale ou installation silencieuse de la mise à jour)
