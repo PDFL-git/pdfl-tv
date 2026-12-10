@@ -175,6 +175,8 @@ class LecteurActivity : ComponentActivity() {
                     .setAudioCapabilities(androidx.media3.exoplayer.audio.AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES)
                     .setEnableFloatOutput(enableFloatOutput).setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams).build()
         }.setEnableDecoderFallback(true)
+            // décodeurs de l'appareil d'abord ; FFmpeg (dans l'appli) pour le son qu'il ne sait pas lire (DTS, TrueHD…)
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         lecteur = ExoPlayer.Builder(this, rendus)
             .setLoadControl(Tampon.controle())
             .setMediaSourceFactory(DefaultMediaSourceFactory(donnees))
@@ -197,7 +199,7 @@ class LecteurActivity : ComponentActivity() {
             }
             override fun onPlayerError(error: PlaybackException) {
                 if (repliAudio(error)) return
-                erreur.value = "Lecture impossible : ${error.errorCodeName}"
+                erreur.value = explication(error)
                 barre.value = true
             }
         })
@@ -222,8 +224,14 @@ class LecteurActivity : ComponentActivity() {
         if (e == null) { erreur.value = "Titre introuvable sur le serveur"; barre.value = true; return }
         element = e
         val c = e.choix
-        val v = e.versions.firstOrNull { it.id == (versionDemandee ?: c.version) } ?: e.versions.firstOrNull()
+        var v = e.versions.firstOrNull { it.id == (versionDemandee ?: c.version) } ?: e.versions.firstOrNull()
         if (v == null) { erreur.value = "Aucun fichier pour ce titre"; barre.value = true; return }
+        // image que cet appareil ne sait pas décoder (4K sur une Fire TV Stick 1080p, VC-1…) : une autre version qui passe, sinon un message clair
+        if (Compatibilite.raison(v) != null) e.versions.firstOrNull { Compatibilite.raison(it) == null }?.let { v = it }
+        Compatibilite.raison(v)?.let { r ->
+            erreur.value = "Cet appareil ne peut pas lire ce film : $r. " + if (e.versions.size > 1) "Aucune des versions sur le NAS ne passe." else "Il faudrait une autre version du film (1080p H.264 / HEVC)."
+            barre.value = true; return
+        }
         source = v
         pistes = v.pistes
         val memeVersion = versionDemandee != null || c.version == null || c.version == v.id
@@ -260,8 +268,29 @@ class LecteurActivity : ComponentActivity() {
      * Le son ne passe pas (l'appareil ou l'ampli refuse TrueHD / DTS-HD…) : on retient « son décodé par l'appareil »
      * et on relance au même endroit avec une piste de la même langue que l'appareil sait décoder (E-AC-3, AC-3…).
      */
+    /** Message d'erreur compréhensible : quelle piste (image ou son) et quel format l'appareil ne sait pas lire. */
+    private fun explication(error: PlaybackException): String {
+        val r = (error as? androidx.media3.exoplayer.ExoPlaybackException)?.takeIf { it.type == androidx.media3.exoplayer.ExoPlaybackException.TYPE_RENDERER }
+        val f = r?.rendererFormat
+        val mime = f?.sampleMimeType ?: ""
+        val nom = when (mime) {
+            "video/wvc1", "video/vc1" -> "VC-1"; androidx.media3.common.MimeTypes.VIDEO_H264 -> "H.264"; androidx.media3.common.MimeTypes.VIDEO_H265 -> "HEVC"
+            androidx.media3.common.MimeTypes.VIDEO_DOLBY_VISION -> "Dolby Vision"; androidx.media3.common.MimeTypes.VIDEO_AV1 -> "AV1"
+            androidx.media3.common.MimeTypes.VIDEO_MPEG2 -> "MPEG-2"; androidx.media3.common.MimeTypes.AUDIO_TRUEHD -> "TrueHD"
+            androidx.media3.common.MimeTypes.AUDIO_DTS_HD, androidx.media3.common.MimeTypes.AUDIO_DTS -> "DTS"; else -> mime.substringAfter('/')
+        }
+        val taille = if (f != null && f.width > 0) " ${f.width}×${f.height}" else ""
+        return when {
+            mime.startsWith("video/") -> "Cet appareil ne sait pas lire l'image de ce fichier ($nom$taille). Essaie une autre version du film, ou un autre appareil."
+            mime.startsWith("audio/") -> "Cet appareil ne sait pas lire le son de cette piste ($nom). Choisis une autre piste audio."
+            else -> "Lecture impossible : ${error.errorCodeName}"
+        }
+    }
+
     private fun repliAudio(error: PlaybackException): Boolean {
-        val audioKo = error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED ||
+        val rendu = (error as? androidx.media3.exoplayer.ExoPlaybackException)?.takeIf { it.type == androidx.media3.exoplayer.ExoPlaybackException.TYPE_RENDERER }
+        val audioKo = (rendu?.rendererFormat?.sampleMimeType?.startsWith("audio/") == true) ||
+            error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED ||
             error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED ||
             (compat && error.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED)
         if (!audioKo || intent.getBooleanExtra("repli", false)) return false
