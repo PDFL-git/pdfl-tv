@@ -306,6 +306,13 @@ fun EcranFiche(pile: Pile, id: String) {
                                     modifier = Modifier.padding(top = 4.dp))
                             }
                             val dv = dispo
+                            // la version que « Télécharger » prendra
+                            val ch = dv?.choix
+                            if (x.absent && tl == null && x.telechargeable && ch != null && dv!!.versions > 0) {
+                                Spacer(Modifier.height(14.dp))
+                                Text("Version qui sera téléchargée : " + fr.pdfl.tv.data.texteChoix(ch), color = Color.White, fontSize = 15.sp)
+                                Text(ch.titre, color = Couleurs.grisFonce, fontSize = 13.sp, maxLines = 2, modifier = Modifier.padding(top = 4.dp))
+                            }
                             if (x.absent && tl == null && dv != null && dv.versions == 0) {
                                 Spacer(Modifier.height(14.dp))
                                 Text(fr.pdfl.tv.data.texteSortie(dv), color = Color.White, fontSize = 16.sp)

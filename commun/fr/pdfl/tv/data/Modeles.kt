@@ -309,7 +309,16 @@ fun texteTelechargement(t: Telechargement): String = when (t.etat) {
 data class Sortie(val date: Long = 0, val type: String = "", val pays: String = "", val estimee: Boolean = false, val cinema: Long? = null)
 
 @Serializable
-data class Disponibilite(val versions: Int = 0, val trouvees: Int = 0, val refus: List<String> = emptyList(), val sortie: Sortie? = null, val surveille: Boolean = false)
+data class Disponibilite(val versions: Int = 0, val trouvees: Int = 0, val refus: List<String> = emptyList(), val sortie: Sortie? = null, val surveille: Boolean = false,
+                         val choix: ChoixRelease? = null)
+
+/** La version que « Télécharger » prendrait. */
+@Serializable
+data class ChoixRelease(val titre: String = "", val palier: String = "", val taille: Long = 0, val langue: String = "", val sources: Int = 0, val refus: String? = null)
+
+/** « REMUX 4K · 58,2 Go · MULTI · 34 sources » */
+fun texteChoix(c: ChoixRelease): String = listOf(c.palier, if (c.taille > 0) tailleLisible(c.taille) else "", c.langue, if (c.sources > 0) "${c.sources} sources" else "")
+    .filter { it.isNotBlank() }.joinToString(" · ") + (c.refus?.let { " — $it" } ?: "")
 
 @Serializable
 data class Notification(val n: String = "", val texte: String = "", val id: String? = null, val date: Long = 0, val lu: Boolean = false, val type: String? = null)

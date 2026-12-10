@@ -345,6 +345,14 @@ fun EcranFiche(pile: Pile, id: String) {
                 // téléchargement en cours : avancement en direct
                 val tl = x.telechargement
                 val dv = dispo
+                // la version que « Télécharger » prendra
+                val ch = dv?.choix
+                if (x.absent && tl == null && x.telechargeable && ch != null && dv!!.versions > 0) item {
+                    Column(Modifier.padding(start = 48.dp, top = 4.dp, bottom = 12.dp).fillMaxWidth(0.55f)) {
+                        Text("Version qui sera téléchargée : " + fr.pdfl.tv.data.texteChoix(ch), color = Color.White, fontSize = 15.sp)
+                        Text(ch.titre, color = Couleurs.grisFonce, fontSize = 12.sp, maxLines = 2, modifier = Modifier.padding(top = 4.dp))
+                    }
+                }
                 if (x.absent && tl == null && dv != null && dv.versions == 0) item {
                     Column(Modifier.padding(start = 48.dp, top = 4.dp, bottom = 12.dp).fillMaxWidth(0.55f)) {
                         Text(fr.pdfl.tv.data.texteSortie(dv), color = Color.White, fontSize = 15.sp)
