@@ -328,7 +328,8 @@ fun Carte(e: Vignette, modifier: Modifier = Modifier, onClick: () -> Unit) {
         if (e.logo != null) AsyncImage(e.logo, e.titre, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
             modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).fillMaxWidth(0.6f).height(l * 0.16f))
         else Text(e.titre, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            lineHeight = 15.sp, modifier = Modifier.align(Alignment.BottomStart).padding(8.dp))
+            lineHeight = 15.sp, modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = if (e.nature != null) 52.dp else 8.dp))
+        fr.pdfl.tv.badge.BadgeNature(e.nature, Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = 7.dp), 8.sp)
         val tl = e.telechargement
         when {
             tl != null -> Pastille("⬇ ${(tl * 100).toInt()} %", Couleurs.rose, Modifier.align(Alignment.TopStart))

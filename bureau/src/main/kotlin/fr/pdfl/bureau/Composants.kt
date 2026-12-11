@@ -267,8 +267,11 @@ fun Carte(e: Vignette, largeur: Int = 300, modifier: Modifier = Modifier, lire: 
         if (e.logo != null) AsyncImage(e.logo, e.titre, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
             modifier = Modifier.align(Alignment.BottomStart).padding(10.dp).fillMaxWidth(0.6f).height((largeur * 0.16f).dp))
         else Text(e.titre, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.align(Alignment.BottomStart).padding(10.dp))
+            modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = if (e.nature != null) 70.dp else 10.dp))
         if (haut.isNotEmpty()) LigneBadges(haut, Modifier.align(Alignment.TopStart).padding(6.dp), petit = true)
+        // Film / Série / Saga / Sport / Concert (caché au survol quand le bouton ▶ prend sa place)
+        if (!(survol && lire != null && !e.absent && (e.type == "film" || e.estEpisode)))
+            fr.pdfl.tv.badge.BadgeNature(e.nature, Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 10.dp), 10.sp)
         val tl = e.telechargement
         if (tl != null) {
             Text("⬇ ${(tl * 100).toInt()} %", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,

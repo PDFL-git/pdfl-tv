@@ -86,6 +86,8 @@ data class Vignette(
     val fondGrand: String? = null,
     /** Événement sportif (onglet Sports) : l'appli dessine la jaquette de la ligue. */
     val sport: Sport? = null,
+    /** « Film », « Série », « Saga », « Sport » ou « Concert » : petit badge en bas à droite de la jaquette. */
+    val nature: String? = null,
 ) {
     val estSerie get() = type == "serie"
     val estSaga get() = type == "saga"

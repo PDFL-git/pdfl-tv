@@ -224,11 +224,12 @@ fun Carte(
             )
         } else {
             Text(e.titre, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.align(Alignment.BottomStart).padding(10.dp))
+                modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = if (e.nature != null) 64.dp else 10.dp))
         }
         if (e.estEpisode && e.episode != null) Text(e.episode, color = Color.White, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = if (haut.isEmpty()) 6.dp else 24.dp))
         if (haut.isNotEmpty()) LigneBadges(haut, Modifier.align(Alignment.TopStart).padding(6.dp), petit = true)
+        if (!(sonIci && focus)) fr.pdfl.tv.badge.BadgeNature(e.nature, Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 10.dp), 9.sp)
         if (sonIci && focus) Box(Modifier.align(Alignment.BottomEnd).padding(8.dp).size(30.dp).clip(androidx.compose.foundation.shape.CircleShape)
             .background(Color(0x66000000)).border(1.5.dp, Color.White, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
             androidx.tv.material3.Icon(if (SonBandeAnnonce.actif.value) androidx.compose.material.icons.Icons.AutoMirrored.Filled.VolumeUp
