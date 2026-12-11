@@ -431,7 +431,7 @@ fun InfosEnTete(e: Vignette) {
         Spacer(Modifier.height(8.dp))
         if (e.badges.isNotEmpty()) LigneBadges(e.badges)
         Spacer(Modifier.height(10.dp))
-        Text(e.resume, color = Color(0xFFE5E5E5), fontSize = 15.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 21.sp)
+        Text(e.resume, color = Color(0xFFE5E5E5), fontSize = 15.sp, maxLines = if (e.type == "ligue") 7 else 3, overflow = TextOverflow.Ellipsis, lineHeight = 21.sp)
     }
 }
 

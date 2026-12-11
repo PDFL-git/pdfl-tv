@@ -378,7 +378,7 @@ private fun Vedette(pile: Pile, v: Vignette, bas: androidx.compose.ui.unit.Dp, m
             Spacer(Modifier.height(10.dp))
             if (v.badges.isNotEmpty()) LigneBadges(v.badges)
             Spacer(Modifier.height(14.dp))
-            Text(v.resume, color = Color.White, fontSize = 18.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 26.sp)
+            Text(v.resume, color = Color.White, fontSize = 18.sp, maxLines = if (v.type == "ligue") 8 else 3, overflow = TextOverflow.Ellipsis, lineHeight = 26.sp)     // ligue : résumé de la saison en entier
             Spacer(Modifier.height(22.dp))
             // page d'une ligue / course / journée : en haut, la ligue ou la course elle-même (rien d'autre à ouvrir)
             if (v.type != "ligue") Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
