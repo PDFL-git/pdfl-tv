@@ -193,7 +193,9 @@ fun PageRangees(pile: Pile, cle: String, charger: suspend () -> Accueil) {
     LaunchedEffect(cle, tour) {
         if (tour == 0 && page != null && System.currentTimeMillis() - (Cache.dates[cle] ?: 0) < 2 * 60_000) return@LaunchedEffect
         runCatching { charger() }
-            .onSuccess { a -> val b = a.copy(vedette = page?.vedette?.takeIf { it.isNotEmpty() } ?: a.vedette, rangees = fr.pdfl.tv.data.stabiliser(page?.rangees ?: emptyList(), a.rangees.filter { it.elements.isNotEmpty() })); Cache.pages[cle] = b; Cache.dates[cle] = System.currentTimeMillis(); page = b; erreur = "" }
+            .onSuccess { a -> val neuf = rafraichit && cle == "accueil"      // tiré vers le bas : d'autres films
+                val b = if (neuf) a.copy(rangees = a.rangees.filter { it.elements.isNotEmpty() })
+                    else a.copy(vedette = page?.vedette?.takeIf { it.isNotEmpty() } ?: a.vedette, rangees = fr.pdfl.tv.data.stabiliser(page?.rangees ?: emptyList(), a.rangees.filter { it.elements.isNotEmpty() })); Cache.pages[cle] = b; Cache.dates[cle] = System.currentTimeMillis(); page = b; erreur = "" }
             .onFailure { if (page == null) erreur = it.message ?: "erreur" }
         rafraichit = false
     }
@@ -212,7 +214,7 @@ fun PageRangees(pile: Pile, cle: String, charger: suspend () -> Accueil) {
     var charge by remember(cle) { mutableStateOf(false) }
     val etat = rememberLazyGridState()
     val ouvrir: (Vignette) -> Unit = { pile.fiche(it) }
-    PullToRefreshBox(rafraichit, { rafraichit = true; tour++ }) {
+    PullToRefreshBox(rafraichit, { rafraichit = true; if (cle == "accueil") fr.pdfl.tv.data.Graine.nouvelle(); tour++ }) {
         LazyVerticalGrid(GridCells.Adaptive(160.dp), Modifier.fillMaxSize(), etat, contentPadding = PaddingValues(bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (a.vedette.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }, key = "vedette") { Vedettes(a.vedette, ouvrir) }

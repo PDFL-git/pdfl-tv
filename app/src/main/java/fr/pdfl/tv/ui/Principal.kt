@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.SwitchAccount
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.runtime.Composable
@@ -132,7 +133,7 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().padding(start = 72.dp)) {
             when (onglet) {
-                Onglet.ACCUEIL -> Accueil(ouvrir)
+                Onglet.ACCUEIL -> androidx.compose.runtime.key(fr.pdfl.tv.data.Graine.tour.intValue) { Accueil(ouvrir) }
                 Onglet.FILMS -> Grille("Films", { App.bib.films() }, ouvrir, alphabet = true)
                 Onglet.SERIES -> Grille("Séries", { App.bib.series() }, ouvrir, alphabet = true)
                 Onglet.MA_LISTE -> Grille("À venir", { App.bib.aVenir() }, ouvrir, vide = { MemoireGrille.vider(); onglet = Onglet.DECOUVRIR })
@@ -226,6 +227,8 @@ private fun Menu(actuel: Onglet, ouvert: Boolean, ouvrirMenu: (Boolean) -> Unit,
             ElementMenu(Icons.Filled.Download, "Téléchargements", actuel == Onglet.TELECHARGEMENTS, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.TELECHARGEMENTS))) { choisir(Onglet.TELECHARGEMENTS) }
             val nn = fr.pdfl.tv.data.CentreNotifications.liste.value.count { !it.lu }
             ElementMenu(Icons.Filled.Notifications, if (nn > 0) "Notifications ($nn)" else "Notifications", nn > 0, ouvert) { PanneauNotifs.ouvert.value = true }
+            // d'autres films dans les rangées de l'accueil (sinon les mêmes tant que l'appli reste ouverte)
+            ElementMenu(Icons.Filled.Refresh, "Rafraîchir l'accueil", false, ouvert) { fr.pdfl.tv.data.Graine.nouvelle(); CacheAccueil.vider(); choisir(Onglet.ACCUEIL) }
             Spacer(Modifier.height(30.dp))
             // profil : une seule entrée → petite fenêtre « Changer de profil » / « Changer la photo »
             ElementMenu(null, if (nom.isNotEmpty()) nom else "Changer de profil", false, ouvert, lettre = nom.take(1).uppercase()) {

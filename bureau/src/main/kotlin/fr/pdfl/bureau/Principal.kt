@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -113,7 +114,7 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
     Box(Modifier.fillMaxSize()) {
         when {
             recherche.trim().length >= 2 -> Recherche(pile, recherche.trim())
-            onglet == Onglet.ACCUEIL -> Accueil(pile, defile)
+            onglet == Onglet.ACCUEIL -> androidx.compose.runtime.key(fr.pdfl.tv.data.Graine.tour.intValue) { Accueil(pile, defile) }
             onglet == Onglet.DECOUVRIR -> Accueil(pile, Memoire.defileDecouvrir, CacheDecouvrir) { App.bib.decouvrir() }
             onglet == Onglet.CONCERTS -> Accueil(pile, Memoire.defileConcerts, CacheConcerts) { App.bib.concerts() }
             onglet == Onglet.TELECHARGEMENTS -> fr.pdfl.tv.tableau.ListeTelechargements(
@@ -157,6 +158,13 @@ private fun BarreHaut(actuel: Onglet, opaque: Boolean, recherche: String, cherch
             Spacer(Modifier.width(22.dp))
         }
         Spacer(Modifier.weight(1f))
+        // accueil : d'autres films dans les rangées (sinon les mêmes tant que l'appli reste ouverte)
+        if (actuel == Onglet.ACCUEIL && recherche.isBlank()) {
+            Icon(Icons.Filled.Refresh, "Rafraîchir l'accueil", tint = Color.White, modifier = Modifier.size(26.dp).main().clickable {
+                fr.pdfl.tv.data.Graine.nouvelle(); CacheAccueil.vider()
+            })
+            Spacer(Modifier.width(18.dp))
+        }
         Cloche(App.pile)
         Spacer(Modifier.width(18.dp))
         BoutonTableau(App.pile)
