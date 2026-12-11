@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -370,6 +371,22 @@ fun RangeePersonnes(titre: String, elements: List<fr.pdfl.tv.data.Vignette>) {
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
                     Text(p.resume, color = Couleurs.grisFonce, fontSize = 11.sp, maxLines = 2, lineHeight = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
+            }
+        }
+    }
+}
+
+/** Boutons de saison d'une ligue (« 2026-2027 », « 2025-2026 »…) : la saison affichée est en blanc (liste = true). */
+@Composable
+fun RangeeSaisons(elements: List<fr.pdfl.tv.data.Vignette>, onChoix: (fr.pdfl.tv.data.Vignette) -> Unit) {
+    if (elements.isEmpty()) return
+    androidx.compose.foundation.layout.Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+        for (v in elements) {
+            val forme = RoundedCornerShape(50)
+            Box(Modifier.clip(forme).background(if (v.liste) Color.White else Color(0x26FFFFFF)).border(1.dp, Color(0x55FFFFFF), forme)
+                .clickable { onChoix(v) }.padding(horizontal = 14.dp, vertical = 7.dp)) {
+                Text(v.titre, color = if (v.liste) Color.Black else Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

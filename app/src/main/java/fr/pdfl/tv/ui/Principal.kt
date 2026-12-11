@@ -114,7 +114,11 @@ private val cachesLigues = mutableMapOf<String, CacheRangees>()
 @Composable
 fun EcranLigue(pile: Pile, id: String) {
     val cache = remember(id) { cachesLigues.getOrPut(id) { CacheRangees() } }
-    Accueil({ e -> if (e.type != "info") pile.aller(Ecran.Fiche(e.id)) }, cache) { App.bib.ligue(id) }      // « info » : carte à lire seulement (pilote…)
+    Accueil({ e ->
+        if (e.type == "info") Unit
+        else if (e.id.contains("__")) { pile.retour(); pile.aller(Ecran.Fiche(e.id)) }        // autre saison : remplace la page
+        else pile.aller(Ecran.Fiche(e.id))
+    }, cache) { App.bib.ligue(id) }      // « info » : carte à lire seulement (pilote…)
 }
 
 /** Onglet en cours, gardé quand on ouvre une fiche (retour au même endroit). */
@@ -377,7 +381,9 @@ private fun Accueil(ouvrir: (Vignette) -> Unit, cache: CacheRangees = CacheAccue
             DefilementNetflix(0.02f, decalage = 44.dp) {   // le titre de la rangée reste visible au-dessus des vignettes
                 LazyColumn(Modifier.fillMaxSize().onSizeChanged { largeurListe = it.width }, state = defile, contentPadding = PaddingValues(bottom = 200.dp)) {
                     itemsIndexed(normales, key = { _, r -> r.titre }) { i, r ->
-                        if (r.style == "personnes") RangeePersonnes(r.titre, r.elements, auFocus = { choisi = it },
+                        if (r.style == "saisons") RangeeSaisons(r.elements, { v -> if (!v.liste) ouvrir(v) },
+                            focusPremier = if (r.titre == normales.first().titre) premier else null)
+                        else if (r.style == "personnes") RangeePersonnes(r.titre, r.elements, auFocus = { choisi = it },
                             focusPremier = if (r.titre == normales.first().titre) premier else null)
                         else Rangee(r.titre, r.elements, auFocus = { choisi = it; cache.element = it.id; cache.rangee = i },
                             focusPremier = if (r.titre == normales.first().titre) premier else null,

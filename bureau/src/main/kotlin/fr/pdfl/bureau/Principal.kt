@@ -336,7 +336,8 @@ private fun Accueil(pile: Pile, defile: androidx.compose.foundation.lazy.LazyLis
                 }
             }
             items(rangees.filter { it.suite == null }, key = { it.titre }) { r ->
-                if (r.style == "personnes") RangeePersonnes(r.titre, r.elements)      // pilotes… : comme la distribution d'un film
+                if (r.style == "saisons") RangeeSaisons(r.elements) { v -> if (!v.liste) { pile.retour(); pile.aller(Ecran.Fiche(v.id)) } }     // autre saison : remplace la page
+                else if (r.style == "personnes") RangeePersonnes(r.titre, r.elements)      // pilotes… : comme la distribution d'un film
                 else Rangee(r.titre, r.elements, lire = ::lireVignette) { ouvrir(pile, it) }
             }
             // rangée sans fin (« Dernières sorties ») : une grille qui se remplit vers le bas, comme une bibliothèque
