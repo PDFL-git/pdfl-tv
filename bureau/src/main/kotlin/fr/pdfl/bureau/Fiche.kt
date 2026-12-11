@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Movie
@@ -280,9 +281,18 @@ fun EcranFiche(pile: Pile, id: String) {
                                 if (!x.absent) Bouton(null, if (x.vu) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, actif = x.vu) { agir { App.bib.marquerVu(id, !x.vu) } }
                                 Bouton(null, Icons.Filled.ThumbUp, actif = x.maNote == 1) { agir { App.bib.noter(id, if (x.maNote == 1) 0 else 1) } }
                                 Bouton(null, Icons.Filled.ThumbDown, actif = x.maNote == -1) { agir { App.bib.noter(id, if (x.maNote == -1) 0 else -1) } }
-                                if (x.estFilm && !x.absent && App.serveur.profil?.admin == true) Bouton(null, Icons.Filled.Delete, actif = supprimer) { supprimer = !supprimer }
-                                if (x.estFilm && !x.absent && App.serveur.profil?.admin == true) Bouton(null, Icons.Filled.Edit, actif = corriger) {
-                                    corriger = !corriger; if (corriger && qCorr.isBlank()) qCorr = x.titre
+                                // options du film (administrateur), comme sur le téléphone : ⋮ → Mauvais film ? / Supprimer du NAS
+                                if (x.estFilm && !x.absent && App.serveur.profil?.admin == true) Box {
+                                    var menu by remember { mutableStateOf(false) }
+                                    Bouton(null, Icons.Filled.MoreVert, actif = supprimer || corriger) { menu = true }
+                                    androidx.compose.material3.DropdownMenu(menu, { menu = false }, modifier = Modifier.background(Color(0xFF232326))) {
+                                        androidx.compose.material3.DropdownMenuItem({ Text("Mauvais film ?", color = Color.White) }, {
+                                            menu = false; supprimer = false; corriger = true; if (qCorr.isBlank()) qCorr = x.titre
+                                        }, leadingIcon = { androidx.compose.material3.Icon(Icons.Filled.Edit, null, tint = Color.White) })
+                                        androidx.compose.material3.DropdownMenuItem({ Text("Supprimer du NAS", color = Color(0xFFFF1493)) }, {
+                                            menu = false; corriger = false; supprimer = true
+                                        }, leadingIcon = { androidx.compose.material3.Icon(Icons.Filled.Delete, null, tint = Color(0xFFFF1493)) })
+                                    }
                                 }
                             }
                             if (supprimer) Row(Modifier.padding(top = 14.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xEE181818)).padding(12.dp),
