@@ -6,6 +6,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -293,12 +295,12 @@ private fun IconeNote(tomate: Boolean, bon: Boolean, modifier: Modifier) {
             drawCircle(c, radius = w * 0.06f, center = androidx.compose.ui.geometry.Offset(w * 0.12f, h * 0.2f))
             drawCircle(c, radius = w * 0.05f, center = androidx.compose.ui.geometry.Offset(w * 0.88f, h * 0.25f))
         } else {
-            androidx.compose.ui.graphics.drawscope.rotate(if (bon) 0f else -35f, androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.6f)) {
+            rotate(if (bon) 0f else -35f, androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.6f)) {
                 val pot = androidx.compose.ui.graphics.Path().apply {
                     moveTo(w * 0.18f, h * 0.38f); lineTo(w * 0.82f, h * 0.38f); lineTo(w * 0.7f, h * 0.96f); lineTo(w * 0.3f, h * 0.96f); close()
                 }
                 drawPath(pot, Color.White)
-                androidx.compose.ui.graphics.drawscope.clipPath(pot) {
+                clipPath(pot) {
                     for (k in 0..3) drawRect(if (bon) Color(0xFFE8341C) else Color(0xFF8A8A8A),
                         topLeft = androidx.compose.ui.geometry.Offset(w * (0.12f + k * 0.2f), 0f), size = androidx.compose.ui.geometry.Size(w * 0.1f, h))
                 }
