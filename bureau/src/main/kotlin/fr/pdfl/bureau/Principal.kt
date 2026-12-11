@@ -171,7 +171,7 @@ private fun BarreHaut(actuel: Onglet, opaque: Boolean, recherche: String, cherch
         // recherche à gauche d'« Accueil » ; à droite : la cloche des notifications et le profil
         ChampRecherche(recherche, chercher)
         Spacer(Modifier.width(26.dp))
-        listOf(Onglet.ACCUEIL, Onglet.FILMS, Onglet.SERIES, Onglet.MA_LISTE, Onglet.DECOUVRIR, Onglet.CONCERTS, Onglet.SPORTS, Onglet.TELECHARGEMENTS).forEach { o ->
+        listOf(Onglet.ACCUEIL, Onglet.FILMS, Onglet.SERIES, Onglet.MA_LISTE, Onglet.CONCERTS, Onglet.SPORTS, Onglet.TELECHARGEMENTS).forEach { o ->
             LienHaut(o.nom, o == actuel && recherche.isBlank()) { choisir(o) }
             Spacer(Modifier.width(22.dp))
         }
@@ -403,7 +403,7 @@ private fun GrilleVue(pile: Pile, g: Grille) {
         val liste = l
         when {
             liste == null -> Text("Chargement…", color = Couleurs.gris, modifier = Modifier.padding(56.dp))
-            liste.isEmpty() -> Text(if (g.titre == "À venir") "Rien en attente : sur la fiche d'un film pas encore sorti (Découvrir), clique sur « Télécharger dès que disponible »." else "Rien ici pour l'instant.",
+            liste.isEmpty() -> Text(if (g.titre == "À venir") "Rien en attente : sur la fiche d'un film pas encore sorti (Accueil), clique sur « Télécharger dès que disponible »." else "Rien ici pour l'instant.",
                 color = Couleurs.gris, modifier = Modifier.padding(56.dp))
             else -> LazyVerticalGrid(
                 state = etat,

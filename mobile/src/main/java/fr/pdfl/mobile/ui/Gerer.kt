@@ -59,7 +59,7 @@ fun EcranTelechargements(pile: Pile) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         compte?.texte?.takeIf { it.isNotEmpty() }?.let { t -> item { Text(t, color = Couleurs.jaune, fontWeight = FontWeight.Bold, fontSize = 15.sp) } }
         if (erreur.isNotEmpty()) item { Text(erreur, color = Couleurs.rose, fontSize = 14.sp) }
-        if (x.isEmpty()) item { Text("Aucun téléchargement. Pour en lancer un : Découvrir → un film → Télécharger.", color = Couleurs.gris) }
+        if (x.isEmpty()) item { Text("Aucun téléchargement. Pour en lancer un : Accueil (Nouvelles sorties…) → un film → Télécharger.", color = Couleurs.gris) }
         val parties = listOf(
             "En attente de validation" to x.filter { it.etat == "demande" },
             "En cours" to x.filter { it.etat == "en cours" || it.etat == "import" || it.etat == "erreur" },

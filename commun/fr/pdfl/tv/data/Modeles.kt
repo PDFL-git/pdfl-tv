@@ -103,7 +103,7 @@ data class Rangee(val titre: String = "", val elements: List<Vignette> = emptyLi
     val style: String? = null)
 
 /** Rangées où l'ordre récent compte : relues telles quelles. */
-private val RANGEES_VIVANTES = setOf("Continuer à regarder", "En téléchargement", "Derniers ajouts")
+private val RANGEES_VIVANTES = setOf("Continuer à regarder", "En téléchargement", "Derniers ajouts", "À suivre", "Nouvelles sorties", "Populaires sur C411", "Bientôt au cinéma")
 
 /**
  * Accueil relu (retour d'une fiche, téléchargement…) : le serveur mélange les rangées (genres, Au hasard…) à chaque fois.

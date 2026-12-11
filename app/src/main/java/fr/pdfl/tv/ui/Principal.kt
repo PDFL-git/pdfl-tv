@@ -148,9 +148,9 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
                 Onglet.ACCUEIL -> androidx.compose.runtime.key(fr.pdfl.tv.data.Graine.tour.intValue) { Accueil(ouvrir) }
                 Onglet.FILMS -> Grille("Films", { App.bib.films() }, ouvrir, alphabet = true)
                 Onglet.SERIES -> Grille("Séries", { App.bib.series() }, ouvrir, alphabet = true)
-                Onglet.MA_LISTE -> Grille("À venir", { App.bib.aVenir() }, ouvrir, vide = { MemoireGrille.vider(); onglet = Onglet.DECOUVRIR })
+                Onglet.MA_LISTE -> Grille("À venir", { App.bib.aVenir() }, ouvrir, vide = { MemoireGrille.vider(); onglet = Onglet.ACCUEIL })
                 Onglet.RECHERCHE -> Recherche(ouvrir)
-                Onglet.DECOUVRIR -> Accueil(ouvrir, CacheDecouvrir) { App.bib.decouvrir() }
+                Onglet.DECOUVRIR -> LaunchedEffect(Unit) { onglet = Onglet.ACCUEIL }   // ancien onglet (pile gardée) : rangées passées sur l'accueil
                 Onglet.CONCERTS -> Accueil(ouvrir, CacheConcerts) { App.bib.concerts() }
                 Onglet.SPORTS -> Accueil(ouvrir, CacheSports) { App.bib.sports() }
                 Onglet.TELECHARGEMENTS -> fr.pdfl.tv.tableau.ListeTelechargements(
@@ -235,7 +235,6 @@ private fun Menu(actuel: Onglet, ouvert: Boolean, ouvrirMenu: (Boolean) -> Unit,
             ElementMenu(Icons.Filled.Movie, "Films", actuel == Onglet.FILMS, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.FILMS))) { choisir(Onglet.FILMS) }
             ElementMenu(Icons.Filled.Tv, "Séries", actuel == Onglet.SERIES, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.SERIES))) { choisir(Onglet.SERIES) }
             ElementMenu(Icons.Filled.Schedule, "À venir", actuel == Onglet.MA_LISTE, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.MA_LISTE))) { choisir(Onglet.MA_LISTE) }
-            ElementMenu(Icons.Filled.Explore, "Découvrir", actuel == Onglet.DECOUVRIR, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.DECOUVRIR))) { choisir(Onglet.DECOUVRIR) }
             ElementMenu(Icons.Filled.MusicNote, "Concerts", actuel == Onglet.CONCERTS, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.CONCERTS))) { choisir(Onglet.CONCERTS) }
             ElementMenu(Icons.Filled.SportsSoccer, "Sports", actuel == Onglet.SPORTS, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.SPORTS))) { choisir(Onglet.SPORTS) }
             ElementMenu(Icons.Filled.Download, "Téléchargements", actuel == Onglet.TELECHARGEMENTS, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.TELECHARGEMENTS))) { choisir(Onglet.TELECHARGEMENTS) }
@@ -554,11 +553,11 @@ private fun Grille(titre: String, charger: suspend () -> List<Vignette>, ouvrir:
             liste == null -> Text("Chargement…", color = Couleurs.gris, modifier = Modifier.padding(48.dp))
             // liste vide : un bouton à sélectionner (sinon la sélection restait dans le menu, resté ouvert)
             liste.isEmpty() -> Column(Modifier.padding(48.dp)) {
-                Text(if (vide != null) "Rien en attente : sur la fiche d'un film pas encore sorti (Découvrir), choisis « Télécharger dès que disponible »." else "Rien ici pour l'instant.", color = Couleurs.gris, fontSize = 18.sp)
+                Text(if (vide != null) "Rien en attente : sur la fiche d'un film pas encore sorti (Accueil), choisis « Télécharger dès que disponible »." else "Rien ici pour l'instant.", color = Couleurs.gris, fontSize = 18.sp)
                 if (vide != null) {
                     val fr = remember { FocusRequester() }
                     Spacer(Modifier.height(20.dp))
-                    Bouton("Aller dans Découvrir", principal = true, modifier = Modifier.focusRequester(fr)) { vide() }
+                    Bouton("Aller à l'accueil", principal = true, modifier = Modifier.focusRequester(fr)) { vide() }
                     LaunchedEffect(Unit) { delay(150); runCatching { fr.requestFocus() } }
                 }
             }

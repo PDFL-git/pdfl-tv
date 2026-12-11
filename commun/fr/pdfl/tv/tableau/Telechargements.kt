@@ -85,7 +85,7 @@ fun ListeTelechargements(
             erreur.isNotEmpty() && x == null -> Tx("Impossible de lire les téléchargements : $erreur", 15, ROSE_T, modifier = Modifier.padding(top = 16.dp))
             x == null -> Tx("Chargement…", 16, Color(0xFFA1A1AA), modifier = Modifier.padding(top = 16.dp))
             erreur.isNotEmpty() && x != null && x.any { it.etat == "demande" } -> Tx(erreur, 15, ROSE_T, modifier = Modifier.padding(top = 16.dp))
-            x.isEmpty() -> Tx("Aucun téléchargement. Pour en lancer un : Découvrir → un film → Télécharger.", 16, Color(0xFFA1A1AA), modifier = Modifier.padding(top = 16.dp))
+            x.isEmpty() -> Tx("Aucun téléchargement. Pour en lancer un : Accueil (Nouvelles sorties…) → un film → Télécharger.", 16, Color(0xFFA1A1AA), modifier = Modifier.padding(top = 16.dp))
             else -> LazyColumn(Modifier.fillMaxSize().padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 // trois parties : demandes en attente, en cours (et erreurs), téléchargés
                 val parties = listOf(

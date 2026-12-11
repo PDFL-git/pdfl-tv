@@ -72,6 +72,7 @@ fun EcranPrincipal(pile: Pile) {
             NavigationBar(containerColor = Color(0xFF101012)) {
                 Onglet.entries.forEach { o ->
                     if (o == Onglet.TELECHARGEMENTS && App.serveur.profil == null) return@forEach
+                    if (o == Onglet.DECOUVRIR) return@forEach      // rangées passées sur l'accueil
                     NavigationBarItem(
                         selected = onglet == o, onClick = { onglet = o },
                         icon = { Icon(when (o) {
