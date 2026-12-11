@@ -259,7 +259,7 @@ fun EcranFiche(pile: Pile, id: String) {
                     Column(Modifier.padding(start = 48.dp).fillMaxWidth(0.5f)) {
                         if (x.logo != null) AsyncImage(x.logo, x.titre, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
                             modifier = Modifier.height(120.dp).fillMaxWidth(0.85f))
-                        else Text(x.titre, fontSize = 44.sp, fontWeight = FontWeight.Black, color = Color.White)
+                        else Text(x.titre, fontSize = 44.sp, lineHeight = 50.sp, fontWeight = FontWeight.Black, color = Color.White)
                         Spacer(Modifier.height(14.dp))
                         val annees = if (x.estSerie && x.anneeFin != null && x.anneeFin != x.annee) "${x.annee ?: ""}–${x.anneeFin}" else null
                         LigneMeta(x.note, if (annees == null) x.annee else null, x.age, when {
