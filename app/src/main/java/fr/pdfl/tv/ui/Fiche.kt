@@ -69,6 +69,11 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -223,7 +228,10 @@ fun EcranFiche(pile: Pile, id: String) {
     }
 
     val x = f
-    Box(Modifier.fillMaxSize()) {
+    // bas du haut de la fiche (titre, boutons, épisodes) : la bande-annonce s'arrête là, en dessous (Distribution…) fond noir
+    var basEntete by remember(id) { mutableStateOf(-1f) }
+    var origine by remember { mutableStateOf(0f) }
+    Box(Modifier.fillMaxSize().background(Color.Black).onGloballyPositioned { origine = it.positionInRoot().y }) {
         if (x == null) {
             Text(if (erreur.isEmpty()) "Chargement…" else "Impossible d'ouvrir ce titre : $erreur", color = Couleurs.gris, modifier = Modifier.align(Alignment.Center))
             // pendant le chargement, la sélection reste ici (sinon elle partait dans le menu de gauche, qui s'ouvrait puis se refermait)
@@ -240,8 +248,18 @@ fun EcranFiche(pile: Pile, id: String) {
             val yt = bandeAnnonce
             if (yt != null && !plein) BandeAnnonceFond(yt, local = x.bandeAnnonceLocale && yt == x.bandeAnnonce)
         }
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Couleurs.fond, 0.32f to Couleurs.fond.copy(alpha = 0.94f), 0.6f to Color.Transparent)))
-        Box(Modifier.fillMaxWidth().fillMaxHeight(0.8f).background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Couleurs.fond)))
+        // voile plus léger qu'avant (la bande-annonce se voit bien), seulement à gauche derrière le texte
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black, 0.26f to Color.Black.copy(alpha = 0.85f), 0.5f to Color.Transparent)))
+        Box(Modifier.fillMaxWidth().fillMaxHeight(0.8f).background(Brush.verticalGradient(0.8f to Color.Transparent, 1f to Color.Black)))
+        // sous le haut de la fiche : noir (fondu de 90 dp), qui remonte quand on descend vers la Distribution
+        Box(Modifier.fillMaxSize().drawBehind {
+            if (basEntete < 0f) return@drawBehind                   // (lu au dessin : pas de recomposition à chaque cran de défilement)
+            val limite = if (liste.firstVisibleItemIndex > 0) 0f else basEntete - origine
+            val l = limite.coerceIn(0f, size.height); val fondu = 90.dp.toPx()
+            if (l > 0f) drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = l - fondu, endY = l),
+                topLeft = Offset(0f, (l - fondu).coerceAtLeast(0f)), size = Size(size.width, minOf(fondu, l)))
+            drawRect(Color.Black, topLeft = Offset(0f, l), size = Size(size.width, size.height - l))
+        })
 
         // pistes du film (version choisie)
         val versions = x.versions
@@ -254,7 +272,7 @@ fun EcranFiche(pile: Pile, id: String) {
         DefilementNetflix(0.05f, figer = { enHautFige }, unCran = true) {
             LazyColumn(Modifier.fillMaxSize(), state = liste, contentPadding = PaddingValues(top = 48.dp, bottom = 120.dp)) {
                 item {
-                  Box(Modifier.fillMaxWidth()) {
+                  Box(Modifier.fillMaxWidth().onGloballyPositioned { basEntete = it.positionInRoot().y + it.size.height }) {
                     // son de la bande-annonce de fond : à droite, au-dessus de la ligne de Lecture (↑ depuis Lecture, ↓ pour y revenir), comme l'accueil
                     if (bandeAnnonce != null && !plein) BoutonSon(Modifier.align(Alignment.BottomEnd).padding(end = 48.dp).focusProperties { down = fLire })
                     Column(Modifier.padding(start = 48.dp).fillMaxWidth(0.5f)) {
