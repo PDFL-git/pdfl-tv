@@ -233,8 +233,8 @@ fun Carte(
         if (e.estEpisode && e.episode != null) Text(e.episode, color = Color.White, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = if (haut.isEmpty()) 6.dp else 24.dp))
         if (haut.isNotEmpty()) LigneBadges(haut, Modifier.align(Alignment.TopStart).padding(6.dp), petit = true)
-        if (!(sonIci && focus)) fr.pdfl.tv.badge.BadgeNature(e.nature, Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 10.dp), 9.sp)
-        if (sonIci && focus) Box(Modifier.align(Alignment.BottomEnd).padding(8.dp).size(30.dp).clip(androidx.compose.foundation.shape.CircleShape)
+        fr.pdfl.tv.badge.BadgeNature(e.nature, Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 10.dp), 9.sp)
+        if (sonIci && focus) Box(Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 34.dp).size(30.dp).clip(androidx.compose.foundation.shape.CircleShape)
             .background(Color(0x66000000)).border(1.5.dp, Color.White, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
             androidx.tv.material3.Icon(if (SonBandeAnnonce.actif.value) androidx.compose.material.icons.Icons.AutoMirrored.Filled.VolumeUp
                 else androidx.compose.material.icons.Icons.AutoMirrored.Filled.VolumeOff, null, tint = Color.White, modifier = Modifier.size(18.dp))
@@ -246,8 +246,12 @@ fun Carte(
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0x66FFFFFF))) {
                 Box(Modifier.fillMaxWidth(tl.coerceIn(0f, 1f)).height(4.dp).background(Couleurs.rouge))
             }
-        } else if (e.absent && e.attente?.startsWith("Vers") == true) Text(e.attente!!,       // pas sur le NAS : rien (seulement la date dans « À venir ») color = Color(0xFFE4E4E7), fontSize = 10.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xB3000000)).padding(horizontal = 6.dp, vertical = 2.dp))
+        } else if (e.absent && e.attente != null) {
+            // pas sur le NAS : seulement « Dès sa sortie » / « Demandé » (violet) ou la date de sortie (« À venir »)
+            Text(e.attente!!, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(4.dp))
+                    .background(if (e.attente!!.startsWith("Vers")) Color(0xCC000000) else Color(0xE67C3AED)).padding(horizontal = 6.dp, vertical = 2.dp))
+        }
         if (e.vu) Icon(Icons.Filled.Visibility, null, tint = Color.White,
             modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(18.dp).clip(RoundedCornerShape(50)).background(Color(0x99000000)).padding(2.dp))
         if (e.progression > 0.01f && !e.vu) {

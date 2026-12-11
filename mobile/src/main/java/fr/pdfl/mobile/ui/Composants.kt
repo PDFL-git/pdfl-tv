@@ -339,7 +339,7 @@ fun Carte(e: Vignette, modifier: Modifier = Modifier, onClick: () -> Unit) {
         val tl = e.telechargement
         when {
             tl != null -> Pastille("⬇ ${(tl * 100).toInt()} %", Couleurs.rose, Modifier.align(Alignment.TopStart))
-            e.absent -> if (e.attente?.startsWith("Vers") == true) Pastille(e.attente!!, Color(0xB3000000), Modifier.align(Alignment.TopStart))      // pas sur le NAS : rien
+            e.absent -> if (e.attente != null) Pastille(e.attente!!, if (e.attente!!.startsWith("Vers")) Color(0xCC000000) else Color(0xE67C3AED), Modifier.align(Alignment.TopStart))      // pas sur le NAS : « Dès sa sortie », « Demandé » ou la date
             haut.isNotEmpty() -> BadgesPdfl(haut, Modifier.align(Alignment.TopStart).padding(5.dp), petit = true)
         }
         if (e.estEpisode && e.episode != null) Text(e.episode!!, color = Color.White, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
