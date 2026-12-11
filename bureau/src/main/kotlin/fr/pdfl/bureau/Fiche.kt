@@ -113,11 +113,12 @@ fun EcranFiche(pile: Pile, id: String) {
     var corriger by remember(id) { mutableStateOf(false) }
     // demande en attente : la fiche est relue toutes les 10 s (acceptée → téléchargement, refusée…)
     LaunchedEffect(f?.demande != null) { while (f?.demande != null) { kotlinx.coroutines.delay(10_000); rafraichir++ } }
-    var supprimer by remember(id) { mutableStateOf(false) }       // administrateur : confirmation de suppression        // administrateur : film mal reconnu
+    var supprimer by remember(id) { mutableStateOf(false) }
+    var saisonSuppr by remember(id) { mutableStateOf<Int?>(null) }       // série : saison à supprimer (null = toute la série)       // administrateur : confirmation de suppression        // administrateur : film mal reconnu
     var qCorr by remember(id) { mutableStateOf("") }
     var resCorr by remember(id) { mutableStateOf<List<fr.pdfl.tv.data.ResultatTmdb>?>(null) }
     var attenteCorr by remember(id) { mutableStateOf(false) }
-    LaunchedEffect(qCorr, corriger) { if (corriger && qCorr.isNotBlank()) { kotlinx.coroutines.delay(500); resCorr = runCatching { App.bib.chercherFilmsTmdb(qCorr) }.getOrDefault(emptyList()) } }
+    LaunchedEffect(qCorr, corriger) { if (corriger && qCorr.isNotBlank()) { kotlinx.coroutines.delay(500); resCorr = runCatching { App.bib.chercherTmdb(id, qCorr) }.getOrDefault(emptyList()) } }
     var messageTel by remember(id) { mutableStateOf("") }
     // titre absent : y a-t-il des versions sur C411 ? sinon date de sortie prévue et « Télécharger dès que disponible »
     var dispo by remember(id) { mutableStateOf<fr.pdfl.tv.data.Disponibilite?>(null) }
@@ -283,31 +284,40 @@ fun EcranFiche(pile: Pile, id: String) {
                                 if (!x.absent) Bouton(null, if (x.vu) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, actif = x.vu) { agir { App.bib.marquerVu(id, !x.vu) } }
                                 Bouton(null, Icons.Filled.ThumbUp, actif = x.maNote == 1) { agir { App.bib.noter(id, if (x.maNote == 1) 0 else 1) } }
                                 Bouton(null, Icons.Filled.ThumbDown, actif = x.maNote == -1) { agir { App.bib.noter(id, if (x.maNote == -1) 0 else -1) } }
-                                // options du film (administrateur), comme sur le téléphone : ⋮ → Mauvais film ? / Supprimer du NAS
-                                if (x.estFilm && !x.absent && App.serveur.profil?.admin == true) Box {
+                                // options (administrateur), comme sur le téléphone : ⋮ → Mauvais film / série ? / Supprimer (la saison, la série)
+                                if ((x.estFilm || x.estSerie) && !x.absent && App.serveur.profil?.admin == true) Box {
                                     var menu by remember { mutableStateOf(false) }
                                     Bouton(null, Icons.Filled.MoreVert, actif = supprimer || corriger) { menu = true }
                                     androidx.compose.material3.DropdownMenu(menu, { menu = false }, modifier = Modifier.background(Color(0xFF232326))) {
-                                        androidx.compose.material3.DropdownMenuItem({ Text("Mauvais film ?", color = Color.White) }, {
+                                        androidx.compose.material3.DropdownMenuItem({ Text(if (x.estSerie) "Mauvaise série ?" else "Mauvais film ?", color = Color.White) }, {
                                             menu = false; supprimer = false; corriger = true; if (qCorr.isBlank()) qCorr = x.titre
                                         }, leadingIcon = { androidx.compose.material3.Icon(Icons.Filled.Edit, null, tint = Color.White) })
-                                        androidx.compose.material3.DropdownMenuItem({ Text("Supprimer du NAS", color = Color(0xFFFF1493)) }, {
-                                            menu = false; corriger = false; supprimer = true
+                                        val sa = saison
+                                        if (x.estSerie && sa != null) androidx.compose.material3.DropdownMenuItem({ Text("Supprimer la saison $sa du NAS", color = Color(0xFFFF1493)) }, {
+                                            menu = false; corriger = false; saisonSuppr = sa; supprimer = true
+                                        }, leadingIcon = { androidx.compose.material3.Icon(Icons.Filled.Delete, null, tint = Color(0xFFFF1493)) })
+                                        androidx.compose.material3.DropdownMenuItem({ Text(if (x.estSerie) "Supprimer la série du NAS" else "Supprimer du NAS", color = Color(0xFFFF1493)) }, {
+                                            menu = false; corriger = false; saisonSuppr = null; supprimer = true
                                         }, leadingIcon = { androidx.compose.material3.Icon(Icons.Filled.Delete, null, tint = Color(0xFFFF1493)) })
                                     }
                                 }
                             }
                             if (supprimer) Row(Modifier.padding(top = 14.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xEE181818)).padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Text("Supprimer définitivement ce film du NAS (fichiers, dossier et torrent) ?", color = Color.White, fontSize = 15.sp)
+                                Text(when { saisonSuppr != null -> "Supprimer définitivement la saison $saisonSuppr du NAS (fichiers et torrents) ?"
+                                    x.estSerie -> "Supprimer définitivement toute la série du NAS (fichiers, dossiers et torrents) ? Elle ne sera plus suivie."
+                                    else -> "Supprimer définitivement ce film du NAS (fichiers, dossier et torrent) ?" }, color = Color.White, fontSize = 15.sp)
                                 Bouton("Oui, supprimer", Icons.Filled.Delete, principal = true) {
                                     supprimer = false; messageTel = "Suppression…"
                                     portee.launch {
-                                        runCatching { App.bib.supprimerFilm(x.id) }
+                                        val sa = saisonSuppr
+                                        runCatching { App.bib.supprimerFilm(x.id, sa) }
                                             .onSuccess { b ->
                                                 CacheAccueil.vider(); CacheDecouvrir.vider(); CacheConcerts.vider()
-                                                Memoire.listes.replaceAll { _, l -> l.filterNot { it.id == x.id } }
-                                                if (b.erreurs.isEmpty()) pile.retour() else messageTel = "Suppression incomplète : " + b.erreurs.joinToString(" ; ")
+                                                if (sa == null) Memoire.listes.replaceAll { _, l -> l.filterNot { it.id == x.id } }
+                                                if (b.erreurs.isNotEmpty()) messageTel = "Suppression incomplète : " + b.erreurs.joinToString(" ; ")
+                                                else if (sa != null) { kotlinx.coroutines.delay(4000); pile.retour(); pile.aller(Ecran.Fiche(x.id)) }      // fiche relue sans la saison
+                                                else pile.retour()
                                             }
                                             .onFailure { messageTel = it.message ?: "erreur" }
                                     }
@@ -315,8 +325,8 @@ fun EcranFiche(pile: Pile, id: String) {
                                 Bouton("Annuler") { supprimer = false }
                             }
                             if (corriger) Column(Modifier.padding(top = 14.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xEE181818)).padding(12.dp)) {
-                                Text("Ce n'est pas le bon film ? Cherche le bon et clique dessus.", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                Text("Fichier : " + (versions.firstOrNull()?.nom ?: ""), color = Couleurs.grisFonce, fontSize = 12.sp, maxLines = 2, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
+                                Text(if (x.estSerie) "Ce n'est pas la bonne série ? Cherche la bonne et clique dessus." else "Ce n'est pas le bon film ? Cherche le bon et clique dessus.", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                if (versions.isNotEmpty()) Text("Fichier : " + (versions.firstOrNull()?.nom ?: ""), color = Couleurs.grisFonce, fontSize = 12.sp, maxLines = 2, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
                                 if (attenteCorr) Text("Mise à jour du film…", color = Couleurs.gris, fontSize = 14.sp, modifier = Modifier.padding(8.dp))
                                 else {
                                     Champ(qCorr, { qCorr = it }, "Titre à chercher sur TMDb", largeur = 520)

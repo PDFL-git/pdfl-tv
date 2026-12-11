@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.ThumbDown
@@ -371,9 +372,8 @@ fun EcranFiche(pile: Pile, id: String) {
                         if (!x.absent) Bouton(null, if (x.vu) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, actif = x.vu) { agir { App.bib.marquerVu(id, !x.vu) } }
                         Bouton(null, Icons.Filled.ThumbUp, actif = x.maNote == 1) { agir { App.bib.noter(id, if (x.maNote == 1) 0 else 1) } }
                         Bouton(null, Icons.Filled.ThumbDown, actif = x.maNote == -1) { agir { App.bib.noter(id, if (x.maNote == -1) 0 else -1) } }
-                        // administrateur : film mal reconnu → choisir le bon sur TMDb
-                        if (x.estFilm && !x.absent && App.serveur.profil?.admin == true) Bouton(null, Icons.Filled.Edit) { choix = "identifier" }
-                        if (x.estFilm && !x.absent && App.serveur.profil?.admin == true) Bouton(null, Icons.Filled.Delete) { choix = "supprimer" }
+                        // administrateur : ⋮ → Mauvais film / série ? · Supprimer la saison · Supprimer du NAS
+                        if ((x.estFilm || x.estSerie) && !x.absent && App.serveur.profil?.admin == true) Bouton(null, Icons.Filled.MoreVert) { choix = "options" }
                     }
                 }
                 // demande en attente : qui l'a demandé (administrateur) / où en est ma demande
@@ -499,21 +499,32 @@ fun EcranFiche(pile: Pile, id: String) {
 
         // fenêtres de choix
         when (choix) {
-            "supprimer" -> FenetreChoix("Supprimer « ${x.titre} » du NAS ?",
-                listOf("non" to "Annuler", "oui" to "Supprimer définitivement (fichiers, dossier et torrent)"), "non", { choix = null }) { c ->
-                if (c == "oui") portee.launch {
-                    messageTel = "Suppression…"
-                    runCatching { App.bib.supprimerFilm(x.id) }
-                        .onSuccess { b ->
-                            // la jaquette disparaît tout de suite des listes gardées en mémoire
-                            CacheAccueil.vider(); CacheDecouvrir.vider(); CacheConcerts.vider()
-                            MemoireGrille.listes.replaceAll { _, l -> l.filterNot { it.id == x.id } }
-                            if (b.erreurs.isEmpty()) pile.retour() else messageTel = "Suppression incomplète : " + b.erreurs.joinToString(" ; ")
-                        }
-                        .onFailure { messageTel = it.message ?: "erreur" }
+            "options" -> FenetreChoix(x.titre, buildList {
+                add("identifier" to if (x.estSerie) "Mauvaise série ?" else "Mauvais film ?")
+                if (x.estSerie && saison != null) add("supprimerSaison" to "Supprimer la saison $saison du NAS")
+                add("supprimer" to if (x.estSerie) "Supprimer la série du NAS" else "Supprimer du NAS")
+            }, null, { if (choix == "options") choix = null }) { c -> choix = c }
+            "supprimer", "supprimerSaison" -> {
+                val sa = if (choix == "supprimerSaison") saison else null
+                FenetreChoix(if (sa != null) "Supprimer la saison $sa de « ${x.titre} » du NAS ?" else "Supprimer « ${x.titre} » du NAS ?",
+                    listOf("non" to "Annuler", "oui" to if (x.estSerie && sa == null) "Supprimer définitivement toute la série (elle ne sera plus suivie)" else "Supprimer définitivement (fichiers, dossier et torrent)"),
+                    "non", { choix = null }) { c ->
+                    if (c == "oui") portee.launch {
+                        messageTel = "Suppression…"
+                        runCatching { App.bib.supprimerFilm(x.id, sa) }
+                            .onSuccess { b ->
+                                // la jaquette disparaît tout de suite des listes gardées en mémoire
+                                CacheAccueil.vider(); CacheDecouvrir.vider(); CacheConcerts.vider()
+                                if (sa == null) MemoireGrille.listes.replaceAll { _, l -> l.filterNot { it.id == x.id } }
+                                if (b.erreurs.isNotEmpty()) messageTel = "Suppression incomplète : " + b.erreurs.joinToString(" ; ")
+                                else if (sa != null) { delay(4000); pile.retour(); pile.aller(Ecran.Fiche(x.id)) }      // fiche relue sans la saison
+                                else pile.retour()
+                            }
+                            .onFailure { messageTel = it.message ?: "erreur" }
+                    }
                 }
             }
-            "identifier" -> FenetreIdentifier(x.titre + (x.annee?.let { " " } ?: ""), versions.firstOrNull()?.nom ?: "", { choix = null }) { r ->
+            "identifier" -> FenetreIdentifier(x.titre + (x.annee?.let { " " } ?: ""), versions.firstOrNull()?.nom ?: "", { choix = null }, serie = x.estSerie) { r ->
                 portee.launch {
                     runCatching { App.bib.identifierEtAttendre(x.id, r.tmdb) }
                         .onSuccess { n -> choix = null; CacheAccueil.vider(); pile.retour(); pile.aller(Ecran.Fiche(n)) }
@@ -570,7 +581,7 @@ fun FenetreChoix(titre: String, options: List<Pair<String, String>>, actuel: Str
                     Row(
                         Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(RoundedCornerShape(6.dp))
                             .background(if (focus) Color.White else Color.Transparent)
-                            .then(if (v == actuel) Modifier.focusRequester(fr) else Modifier)
+                            .then(if (v == actuel || actuel == null && v == options.firstOrNull()?.first) Modifier.focusRequester(fr) else Modifier)
                             .clickable(interactionSource = source, indication = null) { choisir(v); fermer() }
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -636,18 +647,18 @@ private fun CarteEpisode(ep: Episode, modifier: Modifier = Modifier, onClick: ()
 
 /** Administrateur : chercher le bon film sur TMDb pour un film mal reconnu. */
 @Composable
-private fun FenetreIdentifier(depart: String, fichier: String, fermer: () -> Unit, choisir: (fr.pdfl.tv.data.ResultatTmdb) -> Unit) {
+private fun FenetreIdentifier(depart: String, fichier: String, fermer: () -> Unit, serie: Boolean = false, choisir: (fr.pdfl.tv.data.ResultatTmdb) -> Unit) {
     var q by remember { mutableStateOf(depart.trim()) }
     var res by remember { mutableStateOf<List<fr.pdfl.tv.data.ResultatTmdb>?>(null) }
     var attente by remember { mutableStateOf(false) }
     val champ = remember { FocusRequester() }
-    LaunchedEffect(q) { delay(500); if (q.isNotBlank()) res = runCatching { App.bib.chercherFilmsTmdb(q) }.getOrDefault(emptyList()) }
+    LaunchedEffect(q) { delay(500); if (q.isNotBlank()) res = runCatching { if (serie) App.bib.chercherSeriesTmdb(q) else App.bib.chercherFilmsTmdb(q) }.getOrDefault(emptyList()) }
     Dialog(onDismissRequest = { if (!attente) fermer() }) {
         Column(Modifier.width(760.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF1F1F1F)).padding(20.dp)) {
-            Text("Ce n'est pas le bon film ?", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text(if (serie) "Ce n'est pas la bonne série ?" else "Ce n'est pas le bon film ?", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
             Text("Fichier : $fichier", color = Couleurs.grisFonce, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
             if (attente) {
-                Text("Mise à jour du film…", color = Color.White, fontSize = 18.sp, modifier = Modifier.padding(vertical = 40.dp))
+                Text(if (serie) "Mise à jour de la série…" else "Mise à jour du film…", color = Color.White, fontSize = 18.sp, modifier = Modifier.padding(vertical = 40.dp))
                 return@Column
             }
             ChampTexte(q, { q = it }, largeur = 720, modifier = Modifier.focusRequester(champ))

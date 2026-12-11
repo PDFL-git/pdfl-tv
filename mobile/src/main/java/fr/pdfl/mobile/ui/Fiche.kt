@@ -229,12 +229,14 @@ fun EcranFiche(pile: Pile, id: String) {
                     if (!x.absent) Action(if (x.vu) Icons.Filled.Visibility else Icons.Outlined.VisibilityOff, if (x.vu) "Vu" else "Pas vu", x.vu) { agir { App.bib.marquerVu(id, !x.vu) } }
                     Action(if (x.maNote == 1) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp, "J'aime", x.maNote == 1) { agir { App.bib.noter(id, if (x.maNote == 1) 0 else 1) } }
                     Action(if (x.maNote == -1) Icons.Filled.ThumbDown else Icons.Outlined.ThumbDown, "Pas pour moi", x.maNote == -1) { agir { App.bib.noter(id, if (x.maNote == -1) 0 else -1) } }
-                    if (x.estFilm && !x.absent && admin) Box {
+                    if ((x.estFilm || x.estSerie) && !x.absent && admin) Box {
                         var menu by remember { mutableStateOf(false) }
                         Action(Icons.Filled.MoreVert, "Options", false) { menu = true }
                         DropdownMenu(menu, { menu = false }) {
-                            DropdownMenuItem({ Text("Mauvais film ?") }, { menu = false; choix = "identifier" }, leadingIcon = { Icon(Icons.Filled.Edit, null) })
-                            DropdownMenuItem({ Text("Supprimer du NAS", color = Couleurs.rose) }, { menu = false; choix = "supprimer" },
+                            DropdownMenuItem({ Text(if (x.estSerie) "Mauvaise série ?" else "Mauvais film ?") }, { menu = false; choix = "identifier" }, leadingIcon = { Icon(Icons.Filled.Edit, null) })
+                            if (x.estSerie && saison != null) DropdownMenuItem({ Text("Supprimer la saison $saison du NAS", color = Couleurs.rose) }, { menu = false; choix = "supprimerSaison" },
+                                leadingIcon = { Icon(Icons.Filled.Delete, null, tint = Couleurs.rose) })
+                            DropdownMenuItem({ Text(if (x.estSerie) "Supprimer la série du NAS" else "Supprimer du NAS", color = Couleurs.rose) }, { menu = false; choix = "supprimer" },
                                 leadingIcon = { Icon(Icons.Filled.Delete, null, tint = Couleurs.rose) })
                         }
                     }
@@ -351,18 +353,23 @@ fun EcranFiche(pile: Pile, id: String) {
         }
         "sous" -> FenetreChoix("Sous-titres", listOf("-1" to "Aucun") + pistes.filter { it.Type == "Subtitle" }.map { it.Index.toString() to Pistes.nomSousTitre(it) },
             (sousPiste?.Index ?: -1).toString(), { choix = null }) { c -> val st = c.toInt(); sous = st; memoriser(audioPiste?.Index, st) }
-        "supprimer" -> AlertDialog({ choix = null }, title = { Text("Supprimer « ${x.titre} » du NAS ?") },
-            text = { Text("Fichiers, dossier et torrent seront supprimés définitivement.") },
+        "supprimer", "supprimerSaison" -> { val sa = if (choix == "supprimerSaison") saison else null
+          AlertDialog({ choix = null }, title = { Text(if (sa != null) "Supprimer la saison $sa de « ${x.titre} » du NAS ?" else "Supprimer « ${x.titre} » du NAS ?") },
+            text = { Text(if (x.estSerie && sa == null) "Tous les épisodes, dossiers et torrents seront supprimés définitivement ; la série ne sera plus suivie." else "Fichiers, dossier et torrent seront supprimés définitivement.") },
             confirmButton = { TextButton({
                 choix = null; messageTel = "Suppression…"
                 portee.launch {
-                    runCatching { App.bib.supprimerFilm(x.id) }
-                        .onSuccess { b -> Cache.retirer(x.id); if (b.erreurs.isEmpty()) pile.retour() else messageTel = "Suppression incomplète : " + b.erreurs.joinToString(" ; ") }
+                    runCatching { App.bib.supprimerFilm(x.id, sa) }
+                        .onSuccess { b ->
+                            if (sa == null) Cache.retirer(x.id)
+                            if (b.erreurs.isNotEmpty()) messageTel = "Suppression incomplète : " + b.erreurs.joinToString(" ; ")
+                            else if (sa != null) { delay(4000); Cache.vider(); pile.retour(); pile.aller(Ecran.Fiche(x.id)) }      // fiche relue sans la saison
+                            else pile.retour() }
                         .onFailure { messageTel = it.message ?: "erreur" }
                 }
             }, colors = ButtonDefaults.textButtonColors(contentColor = Couleurs.rose)) { Text("Supprimer") } },
-            dismissButton = { TextButton({ choix = null }) { Text("Annuler") } })
-        "identifier" -> FenetreIdentifier(x.titre, versions.firstOrNull()?.nom ?: "", { choix = null }) { r ->
+            dismissButton = { TextButton({ choix = null }) { Text("Annuler") } }) }
+        "identifier" -> FenetreIdentifier(x.titre, versions.firstOrNull()?.nom ?: "", { choix = null }, serie = x.estSerie) { r ->
             choix = null; messageTel = "Nouvelle analyse…"
             portee.launch {
                 runCatching { App.bib.identifierEtAttendre(x.id, r.tmdb) }
@@ -438,10 +445,10 @@ fun FenetreChoix(titre: String, options: List<Pair<String, String>>, actuel: Str
 
 /** Administrateur : chercher le bon film sur TMDb pour un film mal reconnu. */
 @Composable
-private fun FenetreIdentifier(depart: String, fichier: String, fermer: () -> Unit, choisir: (ResultatTmdb) -> Unit) {
+private fun FenetreIdentifier(depart: String, fichier: String, fermer: () -> Unit, serie: Boolean = false, choisir: (ResultatTmdb) -> Unit) {
     var q by remember { mutableStateOf(depart) }
     var res by remember { mutableStateOf<List<ResultatTmdb>>(emptyList()) }
-    LaunchedEffect(q) { delay(500); if (q.isNotBlank()) res = runCatching { App.bib.chercherFilmsTmdb(q) }.getOrDefault(emptyList()) }
+    LaunchedEffect(q) { delay(500); if (q.isNotBlank()) res = runCatching { if (serie) App.bib.chercherSeriesTmdb(q) else App.bib.chercherFilmsTmdb(q) }.getOrDefault(emptyList()) }
     Dialog(fermer, DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxWidth(0.94f).fillMaxHeight(0.85f).clip(RoundedCornerShape(12.dp)).background(Color(0xFF1A1A1D)).padding(16.dp)) {
             Text("Quel est ce film ?", fontSize = 18.sp, fontWeight = FontWeight.Bold)

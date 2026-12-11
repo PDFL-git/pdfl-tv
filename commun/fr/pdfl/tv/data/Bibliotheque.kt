@@ -60,13 +60,19 @@ class Bibliotheque(val s: Serveur) {
     /** Administrateur : DL gratuits restants sur C411. */
     suspend fun compteC411(): CompteC411 = s.get("/api/c411/compte")
     /** Administrateur : supprime le film du NAS (torrent qBittorrent + fichiers + dossier). */
-    suspend fun supprimerFilm(id: String): BilanSuppression = JSON.decodeFromString(s.texte("DELETE", "/api/admin/titres/$id"))
+    suspend fun supprimerFilm(id: String, saison: Int? = null): BilanSuppression =
+        JSON.decodeFromString(s.texte("DELETE", "/api/admin/titres/$id", if (saison != null) mapOf("saison" to saison) else emptyMap()))
     /** Titres en attente de sortie (« Télécharger dès que disponible »). */
     suspend fun aVenir(): List<Vignette> = s.get("/api/avenir")
     suspend fun releases(id: String): ListeReleases = s.get("/api/titres/$id/releases")
     /** Administrateur : films TMDb pour corriger un film mal reconnu. */
     suspend fun chercherFilmsTmdb(q: String): List<ResultatTmdb> =
         s.get<ResultatsTmdb>("/api/admin/tmdb/films", mapOf("q" to q)).resultats
+    /** Administrateur : séries TMDb pour corriger une série mal reconnue. */
+    suspend fun chercherSeriesTmdb(q: String): List<ResultatTmdb> =
+        s.get<ResultatsTmdb>("/api/admin/tmdb/series", mapOf("q" to q)).resultats
+    /** Films ou séries selon l'identifiant (« s… » = série). */
+    suspend fun chercherTmdb(id: String, q: String): List<ResultatTmdb> = if (id.startsWith("s")) chercherSeriesTmdb(q) else chercherFilmsTmdb(q)
     /** Administrateur : ce film (toutes ses versions) est en fait le film TMDb [tmdb]. Renvoie le nouvel identifiant. */
     suspend fun identifier(id: String, tmdb: Int): String =
         s.post<Identifie>("/api/admin/identifier", buildJsonObject { put("titre", id); put("tmdb", tmdb) }.toString()).id
