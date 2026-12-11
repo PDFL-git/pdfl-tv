@@ -35,7 +35,7 @@ class Bibliotheque(val s: Serveur) {
     fun urlAvatar(p: Profil): String? = p.avatar?.takeIf { it.startsWith("photo:") }?.let { s.url("/api/avatars/${p.id}", mapOf("c" to it.removePrefix("photo:"))).toString() }
 
     // ---------- listes ----------
-    suspend fun accueil(): Accueil = s.get("/api/accueil", mapOf("graine" to Graine.valeur))
+    suspend fun accueil(): Accueil = s.get("/api/accueil", mapOf("graine" to Graine.valeur, "actualiser" to Graine.prendreActualiser()))
     suspend fun films(): List<Vignette> = s.get("/api/films")
     suspend fun series(): List<Vignette> = s.get("/api/series")
     suspend fun maListe(): List<Vignette> = s.get("/api/maliste")
