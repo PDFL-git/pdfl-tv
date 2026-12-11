@@ -543,7 +543,7 @@ fun EcranFiche(pile: Pile, id: String) {
 }
 
 @Composable
-private fun Choix(titre: String, valeur: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun Choix(titre: String, valeur: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val focus by source.collectIsFocusedAsState()
     Column(
@@ -558,7 +558,7 @@ private fun Choix(titre: String, valeur: String, modifier: Modifier = Modifier, 
 }
 
 @Composable
-private fun FenetreChoix(titre: String, options: List<Pair<String, String>>, actuel: String?, fermer: () -> Unit, choisir: (String) -> Unit) {
+fun FenetreChoix(titre: String, options: List<Pair<String, String>>, actuel: String?, fermer: () -> Unit, choisir: (String) -> Unit) {
     val fr = remember { FocusRequester() }
     Dialog(onDismissRequest = fermer) {
         Column(Modifier.width(560.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF1F1F1F)).padding(20.dp)) {

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -376,18 +377,18 @@ fun RangeePersonnes(titre: String, elements: List<fr.pdfl.tv.data.Vignette>) {
     }
 }
 
-/** Boutons de saison d'une ligue (« 2026-2027 », « 2025-2026 »…) : la saison affichée est en blanc (liste = true). */
+/** Choix de la saison d'une ligue : liste qui s'ouvre comme le choix d'une piste audio (la saison affichée a liste = true). */
 @Composable
 fun RangeeSaisons(elements: List<fr.pdfl.tv.data.Vignette>, onChoix: (fr.pdfl.tv.data.Vignette) -> Unit) {
     if (elements.isEmpty()) return
-    androidx.compose.foundation.layout.Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).horizontalScroll(androidx.compose.foundation.rememberScrollState()),
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-        for (v in elements) {
-            val forme = RoundedCornerShape(50)
-            Box(Modifier.clip(forme).background(if (v.liste) Color.White else Color(0x26FFFFFF)).border(1.dp, Color(0x55FFFFFF), forme)
-                .clickable { onChoix(v) }.padding(horizontal = 14.dp, vertical = 7.dp)) {
-                Text(v.titre, color = if (v.liste) Color.Black else Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            }
-        }
+    var ouvert by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val actuel = elements.firstOrNull { it.liste } ?: elements.first()
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).clip(RoundedCornerShape(8.dp)).background(Couleurs.carte)
+        .clickable { ouvert = true }.padding(horizontal = 12.dp, vertical = 7.dp)) {
+        Text("Saison", color = Couleurs.grisFonce, fontSize = 10.sp)
+        Text("${actuel.titre} ▾", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
+    }
+    if (ouvert) FenetreChoix("Saison", elements.map { it.id to it.titre }, actuel.id, { ouvert = false }) { id ->
+        elements.firstOrNull { it.id == id }?.let { if (!it.liste) onChoix(it) }
     }
 }

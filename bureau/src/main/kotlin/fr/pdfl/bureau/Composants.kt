@@ -428,20 +428,12 @@ fun RangeePersonnes(titre: String, elements: List<fr.pdfl.tv.data.Vignette>) {
     }
 }
 
-/** Boutons de saison d'une ligue (« 2026-2027 », « 2025-2026 »…) : la saison affichée est en blanc (liste = true). */
+/** Choix de la saison d'une ligue : menu déroulant comme le choix d'une piste audio (la saison affichée a liste = true). */
 @Composable
 fun RangeeSaisons(elements: List<fr.pdfl.tv.data.Vignette>, onChoix: (fr.pdfl.tv.data.Vignette) -> Unit) {
     if (elements.isEmpty()) return
-    androidx.compose.foundation.layout.Row(Modifier.padding(start = 56.dp, end = 56.dp, bottom = 18.dp).horizontalScroll(androidx.compose.foundation.rememberScrollState()),
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
-        androidx.compose.material3.Text("Saison", color = Color(0xFFA1A1AA), fontSize = 16.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.align(Alignment.CenterVertically).padding(end = 4.dp))
-        for (v in elements) {
-            val forme = RoundedCornerShape(50)
-            Box(Modifier.clip(forme).background(if (v.liste) Color.White else Color(0x26FFFFFF)).border(1.dp, Color(0x55FFFFFF), forme)
-                .main().clickable { onChoix(v) }.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                Text(v.titre, color = if (v.liste) Color.Black else Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            }
-        }
+    val actuel = elements.firstOrNull { it.liste } ?: elements.first()
+    Box(Modifier.padding(start = 56.dp, bottom = 18.dp)) {
+        Choix("Saison", actuel.titre, elements.map { it.id to it.titre }, actuel.id) { id -> elements.firstOrNull { it.id == id }?.let { if (!it.liste) onChoix(it) } }
     }
 }
