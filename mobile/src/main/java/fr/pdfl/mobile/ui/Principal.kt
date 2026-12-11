@@ -221,7 +221,7 @@ fun PageRangees(pile: Pile, cle: String, charger: suspend () -> Accueil) {
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (a.vedette.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }, key = "vedette") { Vedettes(a.vedette, ouvrir) }
             normales.forEachIndexed { i, r ->
-                item(span = { GridItemSpan(maxLineSpan) }, key = "r$i-${r.titre}") { Rangee(r.titre, r.elements, ouvrir = ouvrir) }
+                item(span = { GridItemSpan(maxLineSpan) }, key = "r$i-${r.titre}") { if (r.style == "personnes") RangeePersonnes(r.titre, r.elements) else Rangee(r.titre, r.elements, ouvrir = ouvrir) }
             }
             if (grille != null) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "titre-grille") { TitreSection(grille.titre) }

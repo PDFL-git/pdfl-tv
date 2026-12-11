@@ -345,3 +345,27 @@ fun Carte(e: Vignette, modifier: Modifier = Modifier, onClick: () -> Unit) {
         }
     }
 }
+
+/** Rangée de personnes (pilotes de F1…) façon « Distribution » d'un film : photo ronde, nom, rôle. */
+@Composable
+fun RangeePersonnes(titre: String, elements: List<fr.pdfl.tv.data.Vignette>) {
+    if (elements.isEmpty()) return
+    androidx.compose.foundation.layout.Column(Modifier.padding(bottom = 12.dp)) {
+        Text(titre, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 8.dp))
+        androidx.compose.foundation.lazy.LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+            items(elements.size) { i ->
+                val p = elements[i]
+                androidx.compose.foundation.layout.Column(Modifier.width(88.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.size(74.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Couleurs.carte), contentAlignment = Alignment.Center) {
+                        if (p.fond != null) AsyncImage(p.fond, p.titre, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        else Text(p.titre.take(1), color = Couleurs.gris, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text(p.titre, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, lineHeight = 14.sp,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+                    Text(p.resume, color = Couleurs.grisFonce, fontSize = 11.sp, maxLines = 2, lineHeight = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                }
+            }
+        }
+    }
+}

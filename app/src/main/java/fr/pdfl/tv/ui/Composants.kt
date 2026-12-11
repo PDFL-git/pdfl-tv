@@ -7,6 +7,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
@@ -342,5 +343,33 @@ fun Bouton(
         if (icone != null) Icon(icone, null, tint = couleurTexte, modifier = Modifier.size(24.dp))
         if (icone != null && texte != null) Spacer(Modifier.width(10.dp))
         if (texte != null) Text(texte, color = couleurTexte, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** Rangée de personnes (pilotes de F1…) façon « Distribution » d'un film : photo ronde, nom, rôle. Sélectionnable à la télécommande. */
+@Composable
+fun RangeePersonnes(titre: String, elements: List<Vignette>, auFocus: (Vignette) -> Unit = {}, focusPremier: FocusRequester? = null) {
+    if (elements.isEmpty()) return
+    androidx.compose.foundation.layout.Column(Modifier.padding(bottom = 18.dp)) {
+        Text(titre, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 48.dp, bottom = 10.dp))
+        androidx.compose.foundation.lazy.LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 48.dp),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(18.dp)) {
+            items(elements.size) { i ->
+                val p = elements[i]
+                val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                val sel by src.collectIsFocusedAsState()
+                androidx.compose.foundation.layout.Column(Modifier.width(120.dp).then(if (i == 0 && focusPremier != null) Modifier.focusRequester(focusPremier) else Modifier)
+                    .onFocusChanged { if (it.isFocused) auFocus(p) }.focusable(interactionSource = src), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.size(100.dp).scale(if (sel) 1.08f else 1f).border(3.dp, if (sel) Color.White else Color.Transparent, RoundedCornerShape(50))
+                        .padding(3.dp).clip(RoundedCornerShape(50)).background(Couleurs.carte), contentAlignment = Alignment.Center) {
+                        if (p.fond != null) AsyncImage(p.fond, p.titre, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        else Text(p.titre.take(1), color = Couleurs.gris, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text(p.titre, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+                    Text(p.resume, color = Couleurs.grisFonce, fontSize = 12.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                }
+            }
+        }
     }
 }

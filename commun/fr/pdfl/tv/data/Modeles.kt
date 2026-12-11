@@ -98,7 +98,9 @@ data class Sport(val ligue: String = "", val nom: String = "", val sport: String
 
 @Serializable
 /** suite : rangée sans fin (« sorties ») — la suite se demande à /api/decouvrir/suite. */
-data class Rangee(val titre: String = "", val elements: List<Vignette> = emptyList(), val suite: String? = null)
+data class Rangee(val titre: String = "", val elements: List<Vignette> = emptyList(), val suite: String? = null,
+    /** « personnes » : photos rondes + nom + rôle, comme la distribution d'un film (pilotes de F1…). */
+    val style: String? = null)
 
 /** Rangées où l'ordre récent compte : relues telles quelles. */
 private val RANGEES_VIVANTES = setOf("Continuer à regarder", "En téléchargement", "Derniers ajouts")
