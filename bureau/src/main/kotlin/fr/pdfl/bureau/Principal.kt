@@ -376,7 +376,8 @@ private fun Vedette(pile: Pile, v: Vignette, bas: androidx.compose.ui.unit.Dp, m
             Spacer(Modifier.height(14.dp))
             Text(v.resume, color = Color.White, fontSize = 18.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 26.sp)
             Spacer(Modifier.height(22.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // page d'une ligue / course / journée : en haut, la ligue ou la course elle-même (rien d'autre à ouvrir)
+            if (v.type != "ligue") Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (!v.absent) Bouton("Lecture", Icons.Filled.PlayArrow, principal = true) { if (v.type == "film") lireVignette(v) else ouvrir(pile, v) }
                 Bouton("Plus d'infos", Icons.Filled.Info) { ouvrir(pile, v) }
             }
