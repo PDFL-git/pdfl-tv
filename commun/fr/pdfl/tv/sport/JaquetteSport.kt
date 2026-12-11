@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -55,11 +56,26 @@ fun JaquetteSport(s: Sport, modifier: Modifier = Modifier) {
  * logo officiel au centre (dessiné par `logo`, chaque appli ayant son chargeur d'images).
  */
 @Composable
-fun TuileLigue(s: Sport, modifier: Modifier = Modifier, logo: @Composable (Modifier) -> Unit) {
+fun TuileLigue(s: Sport, modifier: Modifier = Modifier, logo: @Composable (Modifier) -> Unit) = FondLigue(s, modifier) {
+    logo(Modifier.align(Alignment.Center).padding(vertical = (maxHeight.value * 0.14f).dp, horizontal = (maxWidth.value * 0.2f).dp).fillMaxSize())
+}
+
+/** Match façon Canal+ : fond de la ligue, blason de chaque équipe à gauche et à droite (`blason(i, modifier)`, i = 0 ou 1). */
+@Composable
+fun TuileMatch(s: Sport, modifier: Modifier = Modifier, blason: @Composable (Int, Modifier) -> Unit) = FondLigue(s, modifier) {
+    val t = (maxHeight.value * 0.46f).dp
+    blason(0, Modifier.align(Alignment.CenterStart).offset(x = (maxWidth.value * 0.12f).dp, y = -(maxHeight.value * 0.08f).dp).size(t))
+    blason(1, Modifier.align(Alignment.CenterEnd).offset(x = -(maxWidth.value * 0.12f).dp, y = -(maxHeight.value * 0.08f).dp).size(t))
+    BasicText("/", style = TextStyle(color = Color(0x99FFFFFF), fontSize = (maxHeight.value * 0.2f).sp, fontWeight = FontWeight.Black),
+        modifier = Modifier.align(Alignment.Center).offset(y = -(maxHeight.value * 0.08f).dp))
+}
+
+/** Fond commun des tuiles de sport : dégradé aux couleurs de la ligue + courbes lumineuses. */
+@Composable
+fun FondLigue(s: Sport, modifier: Modifier = Modifier, contenu: @Composable androidx.compose.foundation.layout.BoxWithConstraintsScope.() -> Unit) {
     val c1 = couleurHex(s.couleur1); val c2 = couleurHex(s.couleur2, Color(0xFFEC4899))
-    BoxWithConstraints(modifier.background(Brush.linearGradient(listOf(c2.copy(alpha = 1f).sombre(0.55f), c1.sombre(0.15f), c2.sombre(0.35f))))) {
+    BoxWithConstraints(modifier.background(Brush.linearGradient(listOf(c2.sombre(0.55f), c1.sombre(0.15f), c2.sombre(0.35f))))) {
         val w = constraints.maxWidth.toFloat(); val h = constraints.maxHeight.toFloat()
-        // courbes lumineuses en éventail (comme les visuels Canal+ des ligues)
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
             for (k in 0 until 9) {
                 val p = androidx.compose.ui.graphics.Path().apply {
@@ -71,7 +87,7 @@ fun TuileLigue(s: Sport, modifier: Modifier = Modifier, logo: @Composable (Modif
             }
         }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x55000000)))))
-        logo(Modifier.align(Alignment.Center).padding(vertical = (maxHeight.value * 0.14f).dp, horizontal = (maxWidth.value * 0.2f).dp).fillMaxSize())
+        contenu()
     }
 }
 private fun Color.sombre(f: Float) = Color(red * (1 - f), green * (1 - f), blue * (1 - f), 1f)

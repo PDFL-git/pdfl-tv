@@ -88,6 +88,8 @@ data class Vignette(
     val sport: Sport? = null,
     /** « Film », « Série », « Saga », « Sport » ou « Concert » : petit badge en bas à droite de la jaquette. */
     val nature: String? = null,
+    /** Match : blasons des deux équipes (dessinés sur le fond de la ligue, façon Canal+). */
+    val equipes: List<String>? = null,
 ) {
     val estSerie get() = type == "serie"
     val estSaga get() = type == "saga"

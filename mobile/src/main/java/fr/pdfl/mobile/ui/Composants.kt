@@ -323,6 +323,7 @@ fun Carte(e: Vignette, modifier: Modifier = Modifier, onClick: () -> Unit) {
         val l = maxWidth
         val tuile = e.type == "ligue" && e.id.startsWith("l-") && e.sport != null && e.logo != null      // ligue : tuile façon Canal+
         if (tuile) fr.pdfl.tv.sport.TuileLigue(e.sport!!, Modifier.fillMaxSize()) { m -> AsyncImage(e.logo, e.titre, contentScale = ContentScale.Fit, modifier = m) }
+        else if (e.sport != null && e.equipes?.size == 2) fr.pdfl.tv.sport.TuileMatch(e.sport!!, Modifier.fillMaxSize()) { i, m -> AsyncImage(e.equipes!![i], null, contentScale = ContentScale.Fit, modifier = m) }      // match : les deux blasons
         else if (e.sport != null && e.fond == null) fr.pdfl.tv.sport.JaquetteSport(e.sport, Modifier.fillMaxSize())        // sport : jaquette de la ligue
         else if (e.fond != null) AsyncImage(e.fond, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         else if (e.affiche != null) AsyncImage(e.affiche, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())

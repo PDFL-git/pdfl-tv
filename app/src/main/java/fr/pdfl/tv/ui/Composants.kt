@@ -215,6 +215,7 @@ fun Carte(
     ) {
         val tuile = e.type == "ligue" && e.id.startsWith("l-") && e.sport != null && e.logo != null      // ligue : tuile façon Canal+
         if (tuile) fr.pdfl.tv.sport.TuileLigue(e.sport!!, Modifier.fillMaxSize()) { m -> AsyncImage(model = e.logo, contentDescription = e.titre, contentScale = ContentScale.Fit, modifier = m) }
+        else if (e.sport != null && e.equipes?.size == 2) fr.pdfl.tv.sport.TuileMatch(e.sport!!, Modifier.fillMaxSize()) { i, m -> AsyncImage(model = e.equipes!![i], contentDescription = null, contentScale = ContentScale.Fit, modifier = m) }      // match : les deux blasons
         else if (e.sport != null && e.fond == null) fr.pdfl.tv.sport.JaquetteSport(e.sport, Modifier.fillMaxSize())        // sport : jaquette de la ligue
         else if (e.fond != null) AsyncImage(model = e.fond, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         if (!tuile) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)), startY = 80f)))
