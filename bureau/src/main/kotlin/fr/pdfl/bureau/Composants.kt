@@ -261,10 +261,13 @@ fun Carte(e: Vignette, largeur: Int = 300, modifier: Modifier = Modifier, lire: 
             .hoverable(source).main()
             .clickable(interactionSource = source, indication = null) { onClick(e) },
     ) {
-        if (e.sport != null && e.fond == null) fr.pdfl.tv.sport.JaquetteSport(e.sport, Modifier.fillMaxSize())        // sport : jaquette de la ligue
+        val tuile = e.type == "ligue" && e.id.startsWith("l-") && e.sport != null && e.logo != null      // ligue : tuile façon Canal+
+        if (tuile) fr.pdfl.tv.sport.TuileLigue(e.sport!!, Modifier.fillMaxSize()) { m -> AsyncImage(e.logo, e.titre, contentScale = ContentScale.Fit, modifier = m) }
+        else if (e.sport != null && e.fond == null) fr.pdfl.tv.sport.JaquetteSport(e.sport, Modifier.fillMaxSize())        // sport : jaquette de la ligue
         else if (e.fond != null) AsyncImage(e.fond, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xAA000000)), startY = 90f)))
-        if (e.logo != null) AsyncImage(e.logo, e.titre, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
+        if (!tuile) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xAA000000)), startY = 90f)))
+        if (tuile) Unit
+        else if (e.logo != null) AsyncImage(e.logo, e.titre, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
             modifier = Modifier.align(Alignment.BottomStart).padding(10.dp).fillMaxWidth(0.6f).height((largeur * 0.16f).dp))
         else Text(e.titre, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = if (e.nature != null) 70.dp else 10.dp))

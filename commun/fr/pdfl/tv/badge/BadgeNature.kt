@@ -1,7 +1,6 @@
 package fr.pdfl.tv.badge
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -22,18 +21,18 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun BadgeNature(nature: String?, modifier: Modifier = Modifier, taille: TextUnit = 10.sp) {
     if (nature.isNullOrEmpty()) return
-    val couleur = when (nature) {
-        "Série" -> Color(0xFFC084FC)      // violet clair
-        "Saga" -> Color(0xFFF472B6)       // rose
-        "Sport" -> Color(0xFF4ADE80)      // vert
-        "Concert" -> Color(0xFFFBBF24)    // jaune
-        else -> Color(0xFFE4E4E7)         // Film : blanc cassé
+    // une couleur pleine par nature : on reconnaît le type d'un coup d'œil
+    val (fond, texte) = when (nature) {
+        "Série" -> Color(0xFF7C3AED) to Color.White      // violet
+        "Saga" -> Color(0xFFF59E0B) to Color.Black       // orange
+        "Sport" -> Color(0xFF16A34A) to Color.White      // vert
+        "Concert" -> Color(0xFFEC4899) to Color.White    // rose
+        else -> Color(0xFFE50914) to Color.White         // Film : rouge
     }
     val forme = RoundedCornerShape(4.dp)
     BasicText(
         nature.uppercase(),
-        style = TextStyle(color = couleur, fontSize = taille, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp),
-        modifier = modifier.clip(forme).background(Color(0xB3000000)).border(1.dp, couleur.copy(alpha = 0.6f), forme)
-            .padding(horizontal = 5.dp, vertical = 1.dp),
+        style = TextStyle(color = texte, fontSize = taille, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.6.sp),
+        modifier = modifier.clip(forme).background(fond).padding(horizontal = 6.dp, vertical = 2.dp),
     )
 }

@@ -49,3 +49,29 @@ fun JaquetteSport(s: Sport, modifier: Modifier = Modifier) {
         }
     }
 }
+
+/**
+ * Tuile d'une ligue façon Canal+ Sport : fond aux couleurs de la ligue avec de grandes courbes,
+ * logo officiel au centre (dessiné par `logo`, chaque appli ayant son chargeur d'images).
+ */
+@Composable
+fun TuileLigue(s: Sport, modifier: Modifier = Modifier, logo: @Composable (Modifier) -> Unit) {
+    val c1 = couleurHex(s.couleur1); val c2 = couleurHex(s.couleur2, Color(0xFFEC4899))
+    BoxWithConstraints(modifier.background(Brush.linearGradient(listOf(c2.copy(alpha = 1f).sombre(0.55f), c1.sombre(0.15f), c2.sombre(0.35f))))) {
+        val w = constraints.maxWidth.toFloat(); val h = constraints.maxHeight.toFloat()
+        // courbes lumineuses en éventail (comme les visuels Canal+ des ligues)
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            for (k in 0 until 9) {
+                val p = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(w * (0.35f + k * 0.08f), h * 1.05f)
+                    quadraticTo(w * (0.62f + k * 0.05f), h * (0.45f - k * 0.02f), w * 1.05f, h * (0.05f + k * 0.07f))
+                }
+                drawPath(p, Brush.linearGradient(listOf(c1.copy(alpha = 0f), Color.White.copy(alpha = 0.10f + 0.02f * (k % 3)), c1.copy(alpha = 0.5f))),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = h * (0.012f + 0.004f * (k % 2))))
+            }
+        }
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x55000000)))))
+        logo(Modifier.align(Alignment.Center).padding(vertical = (maxHeight.value * 0.14f).dp, horizontal = (maxWidth.value * 0.2f).dp).fillMaxSize())
+    }
+}
+private fun Color.sombre(f: Float) = Color(red * (1 - f), green * (1 - f), blue * (1 - f), 1f)

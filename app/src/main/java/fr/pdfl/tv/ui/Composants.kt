@@ -213,10 +213,13 @@ fun Carte(
             .background(Couleurs.carte)
             .clickable(interactionSource = source, indication = null) { onClick(e) },
     ) {
-        if (e.sport != null && e.fond == null) fr.pdfl.tv.sport.JaquetteSport(e.sport, Modifier.fillMaxSize())        // sport : jaquette de la ligue
+        val tuile = e.type == "ligue" && e.id.startsWith("l-") && e.sport != null && e.logo != null      // ligue : tuile façon Canal+
+        if (tuile) fr.pdfl.tv.sport.TuileLigue(e.sport!!, Modifier.fillMaxSize()) { m -> AsyncImage(model = e.logo, contentDescription = e.titre, contentScale = ContentScale.Fit, modifier = m) }
+        else if (e.sport != null && e.fond == null) fr.pdfl.tv.sport.JaquetteSport(e.sport, Modifier.fillMaxSize())        // sport : jaquette de la ligue
         else if (e.fond != null) AsyncImage(model = e.fond, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)), startY = 80f)))
-        if (e.logo != null) {
+        if (!tuile) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)), startY = 80f)))
+        if (tuile) Unit
+        else if (e.logo != null) {
             AsyncImage(
                 model = e.logo, contentDescription = e.titre, contentScale = ContentScale.Fit,
                 modifier = Modifier.align(Alignment.BottomStart).padding(10.dp).fillMaxWidth(0.62f).height((largeur * 0.17f).dp),
