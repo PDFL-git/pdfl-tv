@@ -11,3 +11,4 @@
   Pas de Windows dans le bac à sable : l'utilisateur teste et envoie captures + `%LOCALAPPDATA%\PDFL\journal-pdfl.txt`.
 - **Jamais de secret** dans le dépôt (public) ni dans le chat : clé de signature dans les secrets GitHub.
 - Livraison : commit + push sur `main` (message en français) ; l'APK sort dans les Releases.
+- **À la fin de chaque mini-chantier** : proposer à l'utilisateur la suite (ce qu'il reste à faire et à vérifier), en quelques points.
