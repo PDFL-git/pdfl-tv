@@ -141,7 +141,7 @@ fun EcranFiche(pile: Pile, id: String) {
             // ---- image du haut ----
             Box(Modifier.fillMaxWidth().aspectRatio(16f / 10f)) {
                 val jaq = x.sport
-                if (jaq != null) fr.pdfl.tv.sport.JaquetteSport(jaq, Modifier.fillMaxSize())        // sport : jaquette de la ligue
+                if (jaq != null && (x.fondGrand ?: x.fond) == null) fr.pdfl.tv.sport.JaquetteSport(jaq, Modifier.fillMaxSize())        // sport : jaquette de la ligue
                 else AsyncImage(x.fondGrand ?: x.fond, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x88000000), 0.25f to Color.Transparent, 0.6f to Color.Transparent, 1f to Couleurs.fond)))
                 if (x.logo != null) AsyncImage(x.logo, x.titre, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,

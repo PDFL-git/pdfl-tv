@@ -234,7 +234,7 @@ fun EcranFiche(pile: Pile, id: String) {
         // fond
         Box(Modifier.fillMaxWidth(0.72f).fillMaxHeight(0.8f).align(Alignment.TopEnd)) {
             val jaq = x.sport
-            if (jaq != null) fr.pdfl.tv.sport.JaquetteSport(jaq, Modifier.fillMaxSize())        // sport : jaquette de la ligue
+            if (jaq != null && (x.fondGrand ?: x.fond) == null) fr.pdfl.tv.sport.JaquetteSport(jaq, Modifier.fillMaxSize())        // sport : jaquette de la ligue
             else AsyncImage(x.fondGrand ?: x.fond, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             val yt = bandeAnnonce
             if (yt != null && !plein) BandeAnnonceFond(yt, local = x.bandeAnnonceLocale && yt == x.bandeAnnonce)

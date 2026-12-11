@@ -320,6 +320,14 @@ fun EcranGrilleSimple(pile: Pile, titre: String, cle: String, charger: suspend (
     }
 }
 
+/** Page d'une ligue (une jaquette de l'onglet Sports) : ses vidéos sur le NAS, puis toutes celles de C411. */
+@Composable
+fun EcranLigue(pile: Pile, id: String) {
+    Scaffold(containerColor = Couleurs.fond, topBar = { BarreRetour(pile, "Sports") }) { m ->
+        Box(Modifier.padding(m)) { PageRangees(pile, "ligue:$id") { App.bib.ligue(id) } }
+    }
+}
+
 @Composable
 fun BarreRetour(pile: Pile, titre: String, actions: @Composable RowScope.() -> Unit = {}) {
     TopAppBar(title = { Text(titre, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },

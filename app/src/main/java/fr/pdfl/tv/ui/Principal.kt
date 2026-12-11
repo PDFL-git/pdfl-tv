@@ -107,6 +107,15 @@ object CacheDecouvrir : CacheRangees()
 object CacheConcerts : CacheRangees()
 /** Sports : sur le NAS, puis une rangée par ligue (derniers uploads de C411). */
 object CacheSports : CacheRangees()
+/** Pages des ligues (une jaquette de l'onglet Sports) : une mémoire par ligue. */
+private val cachesLigues = mutableMapOf<String, CacheRangees>()
+
+/** Page d'une ligue : ses vidéos sur le NAS, puis toutes celles de C411. */
+@Composable
+fun EcranLigue(pile: Pile, id: String) {
+    val cache = remember(id) { cachesLigues.getOrPut(id) { CacheRangees() } }
+    Accueil({ e -> pile.aller(Ecran.Fiche(e.id)) }, cache) { App.bib.ligue(id) }
+}
 
 /** Onglet en cours, gardé quand on ouvre une fiche (retour au même endroit). */
 object MemoireOnglet { val onglet = mutableStateOf(Onglet.ACCUEIL) }
@@ -406,7 +415,7 @@ fun InfosEnTete(e: Vignette) {
     Column(Modifier.fillMaxWidth(0.45f)) {
         if (e.logo != null) AsyncImage(e.logo, e.titre, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
             modifier = Modifier.height(110.dp).fillMaxWidth(0.8f))
-        else Text(e.titre, fontSize = 40.sp, fontWeight = FontWeight.Black, color = Color.White, maxLines = 2)
+        else Text(e.titre, fontSize = 40.sp, lineHeight = 46.sp, fontWeight = FontWeight.Black, color = Color.White, maxLines = 2)
         if (e.estEpisode && e.episode != null) {
             Spacer(Modifier.height(6.dp))
             Text(e.episode, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)

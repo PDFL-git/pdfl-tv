@@ -117,7 +117,7 @@ fun AppPdfl() {
                     Ecran.Profils -> EcranProfils(pile)
                     is Ecran.Code -> EcranCode(pile, e.profil)
                     Ecran.Principal -> EcranPrincipal(pile)
-                    is Ecran.Fiche -> EcranFiche(pile, e.id)
+                    is Ecran.Fiche -> if (e.id.startsWith("l-")) EcranLigue(pile, e.id) else EcranFiche(pile, e.id)
                     Ecran.Recherche -> EcranRecherche(pile)
                     Ecran.MaListe -> EcranGrilleSimple(pile, "Ma liste", "maliste") { App.bib.maListe() }
                     Ecran.AVenir -> EcranGrilleSimple(pile, "À venir", "avenir") { App.bib.aVenir() }

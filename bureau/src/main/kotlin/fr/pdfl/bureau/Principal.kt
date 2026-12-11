@@ -86,6 +86,20 @@ object CacheDecouvrir : CacheRangees()
 object CacheConcerts : CacheRangees()
 /** Sports : sur le NAS, puis une rangée par ligue (derniers uploads de C411). */
 object CacheSports : CacheRangees()
+/** Pages des ligues (une jaquette de l'onglet Sports) : une mémoire par ligue. */
+private val cachesLigues = mutableMapOf<String, CacheRangees>()
+
+/** Page d'une ligue : ses vidéos sur le NAS, puis toutes celles de C411. */
+@Composable
+fun EcranLigue(pile: Pile, id: String) {
+    val cache = remember(id) { cachesLigues.getOrPut(id) { CacheRangees() } }
+    val defile = remember(id) { androidx.compose.foundation.lazy.LazyListState() }
+    Box(Modifier.fillMaxSize().background(Couleurs.fond)) {
+        Accueil(pile, defile, cache) { App.bib.ligue(id) }
+        Retour(pile)
+        ClocheEtProfil(pile, Modifier.align(Alignment.TopEnd).padding(top = 18.dp, end = 30.dp))
+    }
+}
 
 /** Ouvre la bonne fiche (un épisode ouvre sa série) ; lire = lancer tout de suite. */
 fun ouvrir(pile: Pile, v: Vignette) = pile.aller(Ecran.Fiche(if (v.estEpisode && v.serie != null) v.serie!! else v.id))
@@ -350,7 +364,7 @@ private fun Vedette(pile: Pile, v: Vignette, bas: androidx.compose.ui.unit.Dp, m
         Column(Modifier.align(Alignment.BottomStart).padding(start = 56.dp, bottom = bas).fillMaxWidth(0.42f)) {
             if (v.logo != null) AsyncImage(v.logo, v.titre, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
                 modifier = Modifier.height(150.dp).fillMaxWidth(0.85f))
-            else Text(v.titre, color = Color.White, fontSize = 52.sp, fontWeight = FontWeight.Black, maxLines = 2)
+            else Text(v.titre, color = Color.White, fontSize = 52.sp, lineHeight = 58.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(16.dp))
             LigneMeta(v.note, v.annee?.toString(), v.age, when {
                 v.estSaga -> (v.nombre ?: 0).let { if (it > 0) "$it films" else "" }
