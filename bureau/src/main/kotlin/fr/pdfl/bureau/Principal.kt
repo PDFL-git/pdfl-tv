@@ -93,7 +93,7 @@ private val cachesLigues = mutableMapOf<String, CacheRangees>()
 @Composable
 fun EcranLigue(pile: Pile, id: String) {
     val cache = remember(id) { cachesLigues.getOrPut(id) { CacheRangees() } }
-    val defile = remember(id) { androidx.compose.foundation.lazy.LazyListState() }
+    val defile = rememberLazyListState()      // gardé en revenant d'une fiche (état de l'écran dans la pile)
     Box(Modifier.fillMaxSize().background(Couleurs.fond)) {
         Accueil(pile, defile, cache) { App.bib.ligue(id) }
         Retour(pile)

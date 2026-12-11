@@ -81,6 +81,16 @@ class Pile(depart: Ecran) {
 @Composable
 fun AppPdfl(pile: Pile) {
     Box(Modifier.fillMaxSize().background(Couleurs.fond)) {
+        // chaque écran de la pile garde son état (défilement des rangées…) : en revenant d'une fiche, on retrouve tout où on l'avait laissé
+        val gardes = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+        val cle = "${pile.ecrans.size}|${pile.actuel}"
+        val connues = androidx.compose.runtime.remember { mutableSetOf<String>() }
+        LaunchedEffect(cle) {
+            val vivantes = pile.ecrans.mapIndexed { i, x -> "${i + 1}|$x" }.toSet()
+            (connues - vivantes).forEach { gardes.removeState(it) }      // écrans fermés : leur état est oublié
+            connues.retainAll(vivantes); connues.add(cle)
+        }
+        gardes.SaveableStateProvider(cle) {
         when (val e = pile.actuel) {
             Ecran.Adresse -> EcranAdresse(pile)
             Ecran.Autoriser -> EcranAutoriser(pile)
@@ -92,6 +102,7 @@ fun AppPdfl(pile: Pile) {
             Ecran.Famille -> EcranFamille(pile)
             Ecran.Tableau -> EcranTableau(pile)
             is Ecran.Avatar -> EcranAvatar(pile, e.profil)
+        }
         }
         // notifications : relues toutes les 15 s (cloche) ; les nouvelles s'affichent aussi en bas de l'écran
         LaunchedEffect(Unit) {

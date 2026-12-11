@@ -307,8 +307,8 @@ fun Rangee(titre: String, elements: List<Vignette>, largeur: Int = 300, lire: ((
     if (elements.isEmpty()) return
     // position gardée en revenant d'une fiche (l'ordre des vignettes ne change plus tant que l'appli est ouverte : stabiliser)
     val etat = rememberLazyListState()
-    var ajout by remember(titre) { mutableStateOf(emptyList<Vignette>()) }
-    var fini by remember(titre) { mutableStateOf(false) }
+    var ajout by androidx.compose.runtime.saveable.rememberSaveable(titre) { mutableStateOf(emptyList<Vignette>()) }
+    var fini by androidx.compose.runtime.saveable.rememberSaveable(titre) { mutableStateOf(false) }
     val tous = remember(elements, ajout) { (elements + ajout).distinctBy { it.id } }
     // rangée sans fin : au bout (8 vignettes avant la fin), on demande la suite
     if (plus != null) androidx.compose.runtime.LaunchedEffect(titre) {
