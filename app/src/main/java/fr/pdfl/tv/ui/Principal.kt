@@ -114,7 +114,7 @@ private val cachesLigues = mutableMapOf<String, CacheRangees>()
 @Composable
 fun EcranLigue(pile: Pile, id: String) {
     val cache = remember(id) { cachesLigues.getOrPut(id) { CacheRangees() } }
-    Accueil({ e -> pile.aller(Ecran.Fiche(e.id)) }, cache) { App.bib.ligue(id) }
+    Accueil({ e -> if (e.type != "info") pile.aller(Ecran.Fiche(e.id)) }, cache) { App.bib.ligue(id) }      // « info » : carte à lire seulement (pilote…)
 }
 
 /** Onglet en cours, gardé quand on ouvre une fiche (retour au même endroit). */
@@ -135,7 +135,7 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
     // Retour depuis Films, Séries, Ma liste, Recherche : on revient à l'accueil ; seul l'accueil quitte l'appli
     androidx.activity.compose.BackHandler(enabled = onglet != Onglet.ACCUEIL) { MemoireGrille.vider(); onglet = Onglet.ACCUEIL }
     // un épisode ouvre la fiche de sa série
-    val ouvrir: (Vignette) -> Unit = { e -> pile.aller(Ecran.Fiche(if (e.estEpisode && e.serie != null) e.serie else e.id)) }
+    val ouvrir: (Vignette) -> Unit = { e -> if (e.type != "info") pile.aller(Ecran.Fiche(if (e.estEpisode && e.serie != null) e.serie else e.id)) }
     // profil plus valable (appareil retiré, session effacée) → « Qui regarde ? »
     LaunchedEffect(Unit) {
         runCatching { App.bib.moi() }

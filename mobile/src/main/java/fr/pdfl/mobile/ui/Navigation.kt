@@ -55,7 +55,7 @@ class Pile(depart: Ecran) {
     fun remplacerTout(e: Ecran) { ecrans.clear(); ecrans.add(e) }
     fun retour(): Boolean { if (ecrans.size <= 1) return false; ecrans.removeAt(ecrans.size - 1); return true }
     /** Ouvre la fiche d'une vignette (épisode → sa série). */
-    fun fiche(v: fr.pdfl.tv.data.Vignette) = aller(Ecran.Fiche(if (v.estEpisode && v.serie != null) v.serie!! else v.id))
+    fun fiche(v: fr.pdfl.tv.data.Vignette) = if (v.type == "info") Unit else aller(Ecran.Fiche(if (v.estEpisode && v.serie != null) v.serie!! else v.id))
 }
 
 @Composable

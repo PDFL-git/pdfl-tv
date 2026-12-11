@@ -102,7 +102,7 @@ fun EcranLigue(pile: Pile, id: String) {
 }
 
 /** Ouvre la bonne fiche (un épisode ouvre sa série) ; lire = lancer tout de suite. */
-fun ouvrir(pile: Pile, v: Vignette) = pile.aller(Ecran.Fiche(if (v.estEpisode && v.serie != null) v.serie!! else v.id))
+fun ouvrir(pile: Pile, v: Vignette) = if (v.type == "info") Unit else pile.aller(Ecran.Fiche(if (v.estEpisode && v.serie != null) v.serie!! else v.id))
 fun lireVignette(v: Vignette) = Lecteur.lancer(listOf(v.id), debut = -1L)
 
 /** Où on en était (onglet, recherche, défilement) : on y revient en sortant d'une fiche. Vidé au changement de profil. */
@@ -326,8 +326,11 @@ private fun Accueil(pile: Pile, defile: androidx.compose.foundation.lazy.LazyLis
             // petite que celle qu'elle dessine (avant : décalage des rangées → une rangée n'apparaissait qu'une fois entière)
             item {
                 vedette?.let {
-                    Vedette(pile, it, hauteurVedette * 0.16f + 40.dp, Modifier.height(hauteurVedette).layout { m, c ->
-                        val pl = m.measure(c); val dessous = (hauteurVedette * 0.16f).roundToPx()
+                    // (la hauteur est imposée DANS le layout : avec .height() avant, la taille annoncée plus petite était
+                    // recentrée dans la hauteur fixée → l'image descendait d'un demi-recouvrement, bandeau noir en haut)
+                    Vedette(pile, it, hauteurVedette * 0.16f + 40.dp, Modifier.layout { m, c ->
+                        val h = hauteurVedette.roundToPx()
+                        val pl = m.measure(c.copy(minHeight = h, maxHeight = h)); val dessous = (hauteurVedette * 0.16f).roundToPx()
                         layout(pl.width, pl.height - dessous) { pl.place(0, 0) }
                     })
                 }
