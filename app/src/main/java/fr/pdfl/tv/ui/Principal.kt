@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.SportsSoccer
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.SwitchAccount
@@ -104,6 +105,8 @@ object CacheAccueil : CacheRangees()
 object CacheDecouvrir : CacheRangees()
 /** Concerts : sur le NAS, bientôt, disponibles sur C411. */
 object CacheConcerts : CacheRangees()
+/** Sports : sur le NAS, puis une rangée par ligue (derniers uploads de C411). */
+object CacheSports : CacheRangees()
 
 /** Onglet en cours, gardé quand on ouvre une fiche (retour au même endroit). */
 object MemoireOnglet { val onglet = mutableStateOf(Onglet.ACCUEIL) }
@@ -113,7 +116,7 @@ object MemoireGrille {
     val listes = mutableMapOf<String, List<Vignette>>()
     val choisis = mutableMapOf<String, String>()
     /** changement d'écran par le menu ou Retour : on repartira de la 1re vignette */
-    fun vider() { choisis.clear(); CacheAccueil.element = null; CacheDecouvrir.element = null; CacheConcerts.element = null }
+    fun vider() { choisis.clear(); CacheAccueil.element = null; CacheDecouvrir.element = null; CacheConcerts.element = null; CacheSports.element = null }
 }
 
 @Composable
@@ -140,6 +143,7 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
                 Onglet.RECHERCHE -> Recherche(ouvrir)
                 Onglet.DECOUVRIR -> Accueil(ouvrir, CacheDecouvrir) { App.bib.decouvrir() }
                 Onglet.CONCERTS -> Accueil(ouvrir, CacheConcerts) { App.bib.concerts() }
+                Onglet.SPORTS -> Accueil(ouvrir, CacheSports) { App.bib.sports() }
                 Onglet.TELECHARGEMENTS -> fr.pdfl.tv.tableau.ListeTelechargements(
                     charger = { App.bib.telechargements() },
                     image = { url, m -> AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = m) },
@@ -224,6 +228,7 @@ private fun Menu(actuel: Onglet, ouvert: Boolean, ouvrirMenu: (Boolean) -> Unit,
             ElementMenu(Icons.Filled.Schedule, "À venir", actuel == Onglet.MA_LISTE, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.MA_LISTE))) { choisir(Onglet.MA_LISTE) }
             ElementMenu(Icons.Filled.Explore, "Découvrir", actuel == Onglet.DECOUVRIR, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.DECOUVRIR))) { choisir(Onglet.DECOUVRIR) }
             ElementMenu(Icons.Filled.MusicNote, "Concerts", actuel == Onglet.CONCERTS, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.CONCERTS))) { choisir(Onglet.CONCERTS) }
+            ElementMenu(Icons.Filled.SportsSoccer, "Sports", actuel == Onglet.SPORTS, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.SPORTS))) { choisir(Onglet.SPORTS) }
             ElementMenu(Icons.Filled.Download, "Téléchargements", actuel == Onglet.TELECHARGEMENTS, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.TELECHARGEMENTS))) { choisir(Onglet.TELECHARGEMENTS) }
             val nn = fr.pdfl.tv.data.CentreNotifications.liste.value.count { !it.lu }
             ElementMenu(Icons.Filled.Notifications, if (nn > 0) "Notifications ($nn)" else "Notifications", nn > 0, ouvert) { PanneauNotifs.ouvert.value = true }

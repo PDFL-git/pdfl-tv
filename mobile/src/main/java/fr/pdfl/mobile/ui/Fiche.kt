@@ -140,7 +140,9 @@ fun EcranFiche(pile: Pile, id: String) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
             // ---- image du haut ----
             Box(Modifier.fillMaxWidth().aspectRatio(16f / 10f)) {
-                AsyncImage(x.fondGrand ?: x.fond, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                val jaq = x.sport
+                if (jaq != null) fr.pdfl.tv.sport.JaquetteSport(jaq, Modifier.fillMaxSize())        // sport : jaquette de la ligue
+                else AsyncImage(x.fondGrand ?: x.fond, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x88000000), 0.25f to Color.Transparent, 0.6f to Color.Transparent, 1f to Couleurs.fond)))
                 if (x.logo != null) AsyncImage(x.logo, x.titre, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
                     modifier = Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 4.dp).height(70.dp).fillMaxWidth(0.65f))
@@ -190,7 +192,7 @@ fun EcranFiche(pile: Pile, id: String) {
                     x.absent && x.telechargeable -> {
                         GrosBouton("Télécharger", Icons.Filled.Download) { telecharger(false) }
                         val cp = compte
-                        if (cp != null && cp.proposer && dispo?.choix?.gratuit != true)
+                        if (cp != null && cp.proposer && dispo?.choix?.gratuit != true && x.sport == null)
                             GrosBouton("Avec un DL gratuit" + (cp.dl?.let { " ($it)" } ?: ""), Icons.Filled.Download, false, Modifier.padding(top = 8.dp)) { telecharger(true) }
                     }
                     x.absent -> GrosBouton("Pas encore sur le NAS", Icons.Filled.CloudOff, false) {}

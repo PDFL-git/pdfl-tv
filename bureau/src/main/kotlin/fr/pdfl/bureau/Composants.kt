@@ -261,7 +261,8 @@ fun Carte(e: Vignette, largeur: Int = 300, modifier: Modifier = Modifier, lire: 
             .hoverable(source).main()
             .clickable(interactionSource = source, indication = null) { onClick(e) },
     ) {
-        if (e.fond != null) AsyncImage(e.fond, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        if (e.sport != null) fr.pdfl.tv.sport.JaquetteSport(e.sport, Modifier.fillMaxSize())        // sport : jaquette de la ligue
+        else if (e.fond != null) AsyncImage(e.fond, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xAA000000)), startY = 90f)))
         if (e.logo != null) AsyncImage(e.logo, e.titre, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
             modifier = Modifier.align(Alignment.BottomStart).padding(10.dp).fillMaxWidth(0.6f).height((largeur * 0.16f).dp))

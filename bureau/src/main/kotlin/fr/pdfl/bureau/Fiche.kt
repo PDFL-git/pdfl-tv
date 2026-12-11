@@ -169,7 +169,9 @@ fun EcranFiche(pile: Pile, id: String) {
                 // ---- grande image + titre + boutons ----
                 item {
                     Box(Modifier.fillMaxWidth().height(hautImage)) {
-                        AsyncImage(x.fondGrand ?: x.fond, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
+                        val jaq = x.sport
+                        if (jaq != null) fr.pdfl.tv.sport.JaquetteSport(jaq, Modifier.fillMaxSize())        // sport : jaquette de la ligue
+                        else AsyncImage(x.fondGrand ?: x.fond, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
                         BandeAnnonceFond(x.bandeAnnonce ?: x.bandesAnnonces.firstOrNull()?.yt, x.bandeAnnonceLocale && x.bandeAnnonce != null, coinSon = Modifier.align(Alignment.BottomEnd).padding(end = 56.dp, bottom = 40.dp))
                         val ba = BandeAnnonce.affichee.value && BandeAnnonce.enCours.value == (x.bandeAnnonce ?: x.bandesAnnonces.firstOrNull()?.yt)
                         Box(Modifier.fillMaxSize().background(if (ba) Brush.horizontalGradient(0f to Color(0xAA000000), 0.38f to Color(0x22000000), 0.6f to Color.Transparent)
@@ -241,7 +243,7 @@ fun EcranFiche(pile: Pile, id: String) {
                                         Bouton("Télécharger", Icons.Filled.Download, principal = true) { telecharger(null, false) }
                                         // avec un DL gratuit C411 (pas pour une version déjà gratuite ni pendant un freeleech)
                                         val cp = compte
-                                        if (cp != null && cp.proposer && dispo?.choix?.gratuit != true)
+                                        if (cp != null && cp.proposer && dispo?.choix?.gratuit != true && x.sport == null)
                                             Bouton("Avec un DL gratuit" + (cp.dl?.let { " ($it)" } ?: ""), Icons.Filled.Download) { telecharger(null, true) }
                                 // plus de choix de version : toujours la meilleure (règle de la maison, serveur)
                                     }

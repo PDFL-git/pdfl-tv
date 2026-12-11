@@ -233,7 +233,9 @@ fun EcranFiche(pile: Pile, id: String) {
         }
         // fond
         Box(Modifier.fillMaxWidth(0.72f).fillMaxHeight(0.8f).align(Alignment.TopEnd)) {
-            AsyncImage(x.fondGrand ?: x.fond, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            val jaq = x.sport
+            if (jaq != null) fr.pdfl.tv.sport.JaquetteSport(jaq, Modifier.fillMaxSize())        // sport : jaquette de la ligue
+            else AsyncImage(x.fondGrand ?: x.fond, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             val yt = bandeAnnonce
             if (yt != null && !plein) BandeAnnonceFond(yt, local = x.bandeAnnonceLocale && yt == x.bandeAnnonce)
         }
@@ -331,7 +333,7 @@ fun EcranFiche(pile: Pile, id: String) {
                                 Bouton("Télécharger", Icons.Filled.Download, principal = true, modifier = Modifier.focusRequester(fLire)) { telecharger(null, false) }
                                 // avec un DL gratuit C411 (pas pour une version déjà gratuite ni pendant un freeleech)
                                 val cp = compte
-                                if (cp != null && cp.proposer && dispo?.choix?.gratuit != true)
+                                if (cp != null && cp.proposer && dispo?.choix?.gratuit != true && x.sport == null)
                                     Bouton("Avec un DL gratuit" + (cp.dl?.let { " ($it)" } ?: ""), Icons.Filled.Download) { telecharger(null, true) }
                                 // plus de choix de version : toujours la meilleure (règle de la maison, serveur)
                             }

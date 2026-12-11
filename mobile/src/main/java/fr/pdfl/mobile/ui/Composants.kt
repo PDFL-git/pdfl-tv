@@ -107,7 +107,8 @@ fun Affiche(v: Vignette, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Column(modifier) {
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp)).background(Couleurs.carte).clickable { onClick() }) {
             val img = v.affiche ?: v.fond
-            if (img != null) AsyncImage(img, v.titre, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            if (v.sport != null) fr.pdfl.tv.sport.JaquetteSport(v.sport, Modifier.fillMaxSize())
+            else if (img != null) AsyncImage(img, v.titre, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             if (v.affiche == null) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color(0xDD000000))))
             if (v.affiche == null) Text(v.titre, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 3, textAlign = TextAlign.Center,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(6.dp))
@@ -320,7 +321,8 @@ fun Carte(e: Vignette, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val haut = e.badges.filter { it.k.isNotEmpty() }
     BoxWithConstraints(modifier.aspectRatio(16f / 9f).clip(RoundedCornerShape(6.dp)).background(Couleurs.carte).clickable { onClick() }) {
         val l = maxWidth
-        if (e.fond != null) AsyncImage(e.fond, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        if (e.sport != null) fr.pdfl.tv.sport.JaquetteSport(e.sport, Modifier.fillMaxSize())        // sport : jaquette de la ligue
+        else if (e.fond != null) AsyncImage(e.fond, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         else if (e.affiche != null) AsyncImage(e.affiche, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xAA000000))))
         if (e.logo != null) AsyncImage(e.logo, e.titre, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,

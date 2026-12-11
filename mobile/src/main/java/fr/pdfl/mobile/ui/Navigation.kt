@@ -43,7 +43,7 @@ object OuvertureNotif {
     }
 }
 
-enum class Onglet(val nom: String) { ACCUEIL("Accueil"), FILMS("Films"), SERIES("Séries"), DECOUVRIR("Découvrir"), CONCERTS("Concerts"), TELECHARGEMENTS("Téléch.") }
+enum class Onglet(val nom: String) { ACCUEIL("Accueil"), FILMS("Films"), SERIES("Séries"), DECOUVRIR("Découvrir"), CONCERTS("Concerts"), SPORTS("Sports"), TELECHARGEMENTS("Téléch.") }
 
 /** Onglet affiché (gardé quand on ouvre une fiche puis qu'on revient). */
 object MemoireOnglet { val onglet = mutableStateOf(Onglet.ACCUEIL) }

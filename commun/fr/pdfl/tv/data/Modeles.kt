@@ -84,11 +84,17 @@ data class Vignette(
     val episode: String? = null,
     val serie: String? = null,
     val fondGrand: String? = null,
+    /** Événement sportif (onglet Sports) : l'appli dessine la jaquette de la ligue. */
+    val sport: Sport? = null,
 ) {
     val estSerie get() = type == "serie"
     val estSaga get() = type == "saga"
     val estEpisode get() = type == "episode"
 }
+
+/** Ligue d'un événement sportif : couleurs (« #rrggbb »), emoji et nom pour dessiner sa jaquette. */
+@Serializable
+data class Sport(val ligue: String = "", val nom: String = "", val sport: String = "", val emoji: String = "", val couleur1: String = "", val couleur2: String = "")
 
 @Serializable
 /** suite : rangée sans fin (« sorties ») — la suite se demande à /api/decouvrir/suite. */
@@ -231,6 +237,8 @@ data class Fiche(
     val serie: String? = null,
     /** série, administrateur : téléchargement saison par saison (null : pas permis / pas configuré). */
     val serieDl: SerieDl? = null,
+    /** Événement sportif : jaquette de la ligue dessinée par l'appli (pas d'image). */
+    val sport: Sport? = null,
 ) {
     val estSerie get() = type == "serie"
     val estSaga get() = type == "saga"

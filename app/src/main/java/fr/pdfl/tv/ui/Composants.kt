@@ -212,7 +212,8 @@ fun Carte(
             .background(Couleurs.carte)
             .clickable(interactionSource = source, indication = null) { onClick(e) },
     ) {
-        if (e.fond != null) AsyncImage(model = e.fond, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        if (e.sport != null) fr.pdfl.tv.sport.JaquetteSport(e.sport, Modifier.fillMaxSize())        // sport : jaquette de la ligue
+        else if (e.fond != null) AsyncImage(model = e.fond, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)), startY = 80f)))
         if (e.logo != null) {
             AsyncImage(

@@ -44,6 +44,8 @@ class Bibliotheque(val s: Serveur) {
     suspend fun decouvrir(): Accueil = s.get("/api/decouvrir")
     /** Concerts : sur le NAS, bientôt, disponibles sur C411 (suite : « concerts »). */
     suspend fun concerts(): Accueil = s.get("/api/concerts")
+    /** Sports : ce qui est sur le NAS, puis une rangée par ligue (derniers uploads de C411). */
+    suspend fun sports(): Accueil = s.get("/api/sports")
     /** Suite d'une rangée sans fin de Découvrir (40 vignettes à partir de « depuis »). */
     suspend fun suiteDecouvrir(rangee: String, depuis: Int): List<Vignette> = s.get("/api/decouvrir/suite", mapOf("rangee" to rangee, "depuis" to depuis.toString()))
     suspend fun rechercheTmdb(q: String): List<Vignette> = s.get("/api/decouvrir/recherche", mapOf("q" to q))
