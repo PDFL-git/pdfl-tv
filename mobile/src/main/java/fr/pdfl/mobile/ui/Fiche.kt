@@ -153,10 +153,10 @@ fun EcranFiche(pile: Pile, id: String) {
                     x.estSerie -> x.saisons.count { it.numero > 0 }.let { if (it > 0) "$it saison${if (it > 1) "s" else ""}" else "" }
                     else -> duree(x.duree)
                 }
-                Text(ligneMeta(annees, x.age, longueur, x.notes, x.note), color = Couleurs.gris, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+                LigneMetaPdfl(x.note, annees, x.age, longueur, x.notes, Modifier.padding(top = 8.dp))
                 if (x.genres.isNotEmpty()) Text(x.genres.take(4).joinToString(" · "), color = Couleurs.grisFonce, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
                 val b = if (v != null && versions.size > 1) v.badges else x.badges
-                if (b.isNotEmpty()) Box(Modifier.padding(top = 10.dp)) { LigneBadges(b) }
+                if (b.isNotEmpty()) BadgesPdfl(b, Modifier.padding(top = 10.dp))
 
                 // ---- bouton principal ----
                 Spacer(Modifier.height(14.dp))
@@ -218,14 +218,23 @@ fun EcranFiche(pile: Pile, id: String) {
                 }
 
                 // ---- petites actions ----
+                // même ordre que le PC et la TV : bande-annonce, vu, 👍, 👎, puis ⋮ (options du film, administrateur)
                 Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    if (!x.absent || x.estSaga) Action(if (x.liste) Icons.Filled.Check else Icons.Filled.Add, "Ma liste", x.liste) { agir { App.bib.mettreDansListe(id, !x.liste) } }
-                    if (!x.absent) Action(if (x.vu) Icons.Filled.Visibility else Icons.Outlined.VisibilityOff, if (x.vu) "Vu" else "Pas vu", x.vu) { agir { App.bib.marquerVu(id, !x.vu) } }
-                    Action(if (x.maNote == 1) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp, "J'aime", x.maNote == 1) { agir { App.bib.noter(id, if (x.maNote == 1) 0 else 1) } }
-                    Action(if (x.maNote == -1) Icons.Filled.ThumbDown else Icons.Outlined.ThumbDown, "Pas pour moi", x.maNote == -1) { agir { App.bib.noter(id, if (x.maNote == -1) 0 else -1) } }
                     if (yt != null) Action(Icons.Filled.Movie, "Bande-annonce", false) {
                         if (x.bandeAnnonceLocale && yt == x.bandeAnnonce) bandeLocale = yt
                         else runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$yt"))) }
+                    }
+                    if (!x.absent) Action(if (x.vu) Icons.Filled.Visibility else Icons.Outlined.VisibilityOff, if (x.vu) "Vu" else "Pas vu", x.vu) { agir { App.bib.marquerVu(id, !x.vu) } }
+                    Action(if (x.maNote == 1) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp, "J'aime", x.maNote == 1) { agir { App.bib.noter(id, if (x.maNote == 1) 0 else 1) } }
+                    Action(if (x.maNote == -1) Icons.Filled.ThumbDown else Icons.Outlined.ThumbDown, "Pas pour moi", x.maNote == -1) { agir { App.bib.noter(id, if (x.maNote == -1) 0 else -1) } }
+                    if (x.estFilm && !x.absent && admin) Box {
+                        var menu by remember { mutableStateOf(false) }
+                        Action(Icons.Filled.MoreVert, "Options", false) { menu = true }
+                        DropdownMenu(menu, { menu = false }) {
+                            DropdownMenuItem({ Text("Mauvais film ?") }, { menu = false; choix = "identifier" }, leadingIcon = { Icon(Icons.Filled.Edit, null) })
+                            DropdownMenuItem({ Text("Supprimer du NAS", color = Couleurs.rose) }, { menu = false; choix = "supprimer" },
+                                leadingIcon = { Icon(Icons.Filled.Delete, null, tint = Couleurs.rose) })
+                        }
                     }
                 }
 
@@ -288,14 +297,6 @@ fun EcranFiche(pile: Pile, id: String) {
                 if (acteurs.isNotEmpty()) Text("Avec : $acteurs", color = Couleurs.grisFonce, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
                 val par = if (x.estSerie) x.createurs.joinToString(", ").ifEmpty { null } else x.realisateur
                 if (par != null) Text((if (x.estSerie) "Créée par : " else "Réalisé par : ") + par, color = Couleurs.grisFonce, fontSize = 12.sp)
-
-                // ---- administrateur ----
-                if (x.estFilm && !x.absent && admin) Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton({ choix = "identifier" }) { Icon(Icons.Filled.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Mauvais film ?") }
-                    TextButton({ choix = "supprimer" }, colors = ButtonDefaults.textButtonColors(contentColor = Couleurs.rose)) {
-                        Icon(Icons.Filled.Delete, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Supprimer du NAS")
-                    }
-                }
             }
 
             // ---- saisons et épisodes ----

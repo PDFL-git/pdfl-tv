@@ -277,9 +277,9 @@ fun EcranFiche(pile: Pile, id: String) {
                                 x.bandesAnnonces.firstOrNull()?.let { ba ->
                                     Bouton("Bande-annonce", Icons.Filled.Movie) { runCatching { Desktop.getDesktop().browse(URI("https://www.youtube.com/watch?v=${ba.yt}")) } }
                                 }
+                                if (!x.absent) Bouton(null, if (x.vu) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, actif = x.vu) { agir { App.bib.marquerVu(id, !x.vu) } }
                                 Bouton(null, Icons.Filled.ThumbUp, actif = x.maNote == 1) { agir { App.bib.noter(id, if (x.maNote == 1) 0 else 1) } }
                                 Bouton(null, Icons.Filled.ThumbDown, actif = x.maNote == -1) { agir { App.bib.noter(id, if (x.maNote == -1) 0 else -1) } }
-                                if (!x.absent) Bouton(null, if (x.vu) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, actif = x.vu) { agir { App.bib.marquerVu(id, !x.vu) } }
                                 if (x.estFilm && !x.absent && App.serveur.profil?.admin == true) Bouton(null, Icons.Filled.Delete, actif = supprimer) { supprimer = !supprimer }
                                 if (x.estFilm && !x.absent && App.serveur.profil?.admin == true) Bouton(null, Icons.Filled.Edit, actif = corriger) {
                                     corriger = !corriger; if (corriger && qCorr.isBlank()) qCorr = x.titre

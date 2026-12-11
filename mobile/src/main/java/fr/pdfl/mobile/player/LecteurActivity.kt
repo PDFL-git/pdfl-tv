@@ -22,6 +22,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -132,17 +133,26 @@ class LecteurActivity : ComponentActivity() {
     private var vue: PlayerView? = null
     /** choix de l'utilisateur par pincement (null = automatique) */
     private var zoomManuel: Boolean? = null
+    /**
+     * Hauteur du lecteur / hauteur de l'écran (≥ 1). Le lecteur reste en « image entière » mais devient plus haut que l'écran
+     * (centré, le haut et le bas dépassent) : sur un écran plus large que la vidéo, l'image s'élargit jusqu'aux bords et
+     * les bandes noires incrustées sortent de l'écran. (Changer resizeMode en plein film donnait une image énorme et décalée.)
+     */
+    private val echelle = androidx.compose.runtime.mutableFloatStateOf(1f)
     private fun cadrer() {
-        val pv = vue ?: return
         val vs = lecteur.videoSize
-        if (vs.width <= 0 || vs.height <= 0 || pv.width <= 0 || pv.height <= 0) return
+        val d = window.decorView
+        if (vs.width <= 0 || vs.height <= 0 || d.width <= 0 || d.height <= 0) return
         val image = vs.width * vs.pixelWidthHeightRatio / vs.height
-        val ecran = pv.width.toFloat() / pv.height
-        // part de la hauteur de l'image que garderait le mode « remplir » sur un écran plus large que la vidéo
-        val garde = if (ecran > image) image / ecran else 1f
-        val utile = pistes.firstOrNull { it.Type == "Video" }?.ImageHauteur ?: 1f
-        val remplir = zoomManuel ?: (ecran > image * 1.02f && utile <= garde + 0.01f)
-        pv.resizeMode = if (remplir) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
+        val ecran = d.width.toFloat() / d.height
+        val max = (ecran / image).coerceAtLeast(1f)                 // image élargie jusqu'aux bords de l'écran
+        val utile = pistes.firstOrNull { it.Type == "Video" }?.ImageHauteur
+        val auto = if (utile != null && utile > 0.3f) minOf(max, 1f / utile) else 1f     // sans rien couper de l'image utile
+        val e = when (zoomManuel) { true -> max; false -> 1f; null -> auto }
+        echelle.floatValue = if (e < 1.02f) 1f else e
+        // sous-titres remontés de la part qui sort de l'écran en bas
+        val bas = 0.08f + (echelle.floatValue - 1f) / (2f * echelle.floatValue)
+        vueNormale?.setBottomPaddingFraction(bas); vueDecalee?.setBottomPaddingFraction(bas)
     }
     private val horloge = android.os.Handler(android.os.Looper.getMainLooper())
     private val tic = object : Runnable {
@@ -230,6 +240,7 @@ class LecteurActivity : ComponentActivity() {
         if (v == null) { erreur.value = "Aucun fichier pour ce titre"; barre.value = true; attente.value = false; return }
         source = v
         pistes = v.pistes
+        cadrer()
         val memeVersion = versionDemandee != null || c.version == null || c.version == v.id
         val aVoulu = audioDemande ?: c.audio.takeIf { memeVersion }
         val sVoulu = sousDemande ?: c.sous.takeIf { memeVersion }
@@ -420,7 +431,8 @@ class LecteurActivity : ComponentActivity() {
     @Composable
     private fun Ecran() {
         BackHandler(panneau.value) { panneau.value = false }
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).clipToBounds(), contentAlignment = Alignment.Center) {
+            val hEcran = maxHeight
             AndroidView(factory = { ctx ->
                 PlayerView(ctx).apply {
                     useController = false
@@ -428,14 +440,14 @@ class LecteurActivity : ComponentActivity() {
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     keepScreenOn = true
                     vue = this
-                    addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> cadrer() }
                     vueNormale = subtitleView
                     vueDecalee = androidx.media3.ui.SubtitleView(ctx).apply { setUserDefaultStyle(); setUserDefaultTextSize(); visibility = android.view.View.GONE }
                     overlayFrameLayout?.addView(vueDecalee, android.widget.FrameLayout.LayoutParams(-1, -1))
                     majDecalage()
+                    cadrer()
                 }
-            }, modifier = Modifier.fillMaxSize())
-            if (pip.value) return@Box
+            }, modifier = Modifier.fillMaxWidth().requiredHeight(hEcran * (if (pip.value) 1f else echelle.floatValue)))
+            if (pip.value) return@BoxWithConstraints
             // toucher : commandes ; double toucher à gauche / à droite : −10 s / +10 s
             Box(Modifier.fillMaxSize().pointerInput(Unit) {
                 // pincer : écarter = remplir l'écran, resserrer = image entière (comme Netflix)

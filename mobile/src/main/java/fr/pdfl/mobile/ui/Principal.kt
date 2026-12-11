@@ -213,7 +213,7 @@ fun PageRangees(pile: Pile, cle: String, charger: suspend () -> Accueil) {
     val etat = rememberLazyGridState()
     val ouvrir: (Vignette) -> Unit = { pile.fiche(it) }
     PullToRefreshBox(rafraichit, { rafraichit = true; tour++ }) {
-        LazyVerticalGrid(GridCells.Adaptive(104.dp), Modifier.fillMaxSize(), etat, contentPadding = PaddingValues(bottom = 24.dp),
+        LazyVerticalGrid(GridCells.Adaptive(160.dp), Modifier.fillMaxSize(), etat, contentPadding = PaddingValues(bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (a.vedette.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }, key = "vedette") { Vedettes(a.vedette, ouvrir) }
             normales.forEachIndexed { i, r ->
@@ -222,7 +222,7 @@ fun PageRangees(pile: Pile, cle: String, charger: suspend () -> Accueil) {
             if (grille != null) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "titre-grille") { TitreSection(grille.titre) }
                 itemsIndexed(suite, key = { _, v -> "g-" + v.id }) { i, v ->
-                    Affiche(v, Modifier.padding(start = if (i == 0) 0.dp else 0.dp)) { ouvrir(v) }
+                    Carte(v, Modifier.padding(horizontal = 8.dp)) { ouvrir(v) }
                     // près de la fin : paquet suivant
                     if (i >= suite.size - 12 && !finie && !charge) LaunchedEffect(suite.size) {
                         charge = true
@@ -301,9 +301,9 @@ fun Grille(pile: Pile, cle: String, vide: String = "Rien pour l'instant.", charg
     if (x == null) { Chargement(erreur) { tour++ }; return }
     PullToRefreshBox(rafraichit, { rafraichit = true; tour++ }) {
         if (x.isEmpty()) Text(vide, color = Couleurs.gris, modifier = Modifier.padding(24.dp))
-        LazyVerticalGrid(GridCells.Adaptive(104.dp), Modifier.fillMaxSize(), rememberLazyGridState(), contentPadding = PaddingValues(16.dp),
+        LazyVerticalGrid(GridCells.Adaptive(160.dp), Modifier.fillMaxSize(), rememberLazyGridState(), contentPadding = PaddingValues(16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            itemsIndexed(x) { _, v -> Affiche(v) { pile.fiche(v) } }
+            itemsIndexed(x) { _, v -> Carte(v) { pile.fiche(v) } }
         }
     }
 }
@@ -345,9 +345,9 @@ fun EcranRecherche(pile: Pile) {
         when {
             r == null -> Text("Tape au moins 2 lettres. Les titres absents du NAS (catalogue) s'affichent après.", color = Couleurs.gris, fontSize = 14.sp, modifier = Modifier.padding(20.dp))
             r.isEmpty() -> Text("Aucun résultat.", color = Couleurs.gris, modifier = Modifier.padding(20.dp))
-            else -> LazyVerticalGrid(GridCells.Adaptive(104.dp), Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(16.dp),
+            else -> LazyVerticalGrid(GridCells.Adaptive(160.dp), Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                itemsIndexed(r) { _, v -> Affiche(v) { pile.fiche(v) } }
+                itemsIndexed(r) { _, v -> Carte(v) { pile.fiche(v) } }
             }
         }
     }
