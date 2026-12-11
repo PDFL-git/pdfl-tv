@@ -133,6 +133,9 @@ data class Piste(
     val IsDefault: Boolean = false,
     val IsHearingImpaired: Boolean = false,
     val IsExternal: Boolean = false,
+    /** vidéo : part de l'image vraiment occupée (bandes noires incrustées retirées), mesurée par le serveur */
+    val ImageLargeur: Float? = null,
+    val ImageHauteur: Float? = null,
     val Channels: Int? = null,
     val Width: Int? = null,
     val Height: Int? = null,

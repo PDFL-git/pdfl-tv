@@ -18,6 +18,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -125,6 +128,22 @@ class LecteurActivity : ComponentActivity() {
     private val filCues = ArrayDeque<Pair<Long, List<androidx.media3.common.text.Cue>>>()
     private var vueDecalee: androidx.media3.ui.SubtitleView? = null
     private var vueNormale: androidx.media3.ui.SubtitleView? = null
+    // ---- cadrage : un film 2.39 incrusté dans une vidéo 16/9 remplit l'écran large du téléphone sans rien couper ----
+    private var vue: PlayerView? = null
+    /** choix de l'utilisateur par pincement (null = automatique) */
+    private var zoomManuel: Boolean? = null
+    private fun cadrer() {
+        val pv = vue ?: return
+        val vs = lecteur.videoSize
+        if (vs.width <= 0 || vs.height <= 0 || pv.width <= 0 || pv.height <= 0) return
+        val image = vs.width * vs.pixelWidthHeightRatio / vs.height
+        val ecran = pv.width.toFloat() / pv.height
+        // part de la hauteur de l'image que garderait le mode « remplir » sur un écran plus large que la vidéo
+        val garde = if (ecran > image) image / ecran else 1f
+        val utile = pistes.firstOrNull { it.Type == "Video" }?.ImageHauteur ?: 1f
+        val remplir = zoomManuel ?: (ecran > image * 1.02f && utile <= garde + 0.01f)
+        pv.resizeMode = if (remplir) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
+    }
     private val horloge = android.os.Handler(android.os.Looper.getMainLooper())
     private val tic = object : Runnable {
         override fun run() {
@@ -184,7 +203,7 @@ class LecteurActivity : ComponentActivity() {
             override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
                 if (reason == Player.DISCONTINUITY_REASON_SEEK) { filCues.clear(); vueDecalee?.setCues(emptyList()) }
             }
-            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) { majPip() }
+            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) { majPip(); cadrer() }
             override fun onPlayerError(error: PlaybackException) {
                 if (repliAudio(error)) return
                 erreur.value = "Lecture impossible : ${error.errorCodeName}" +
@@ -408,6 +427,8 @@ class LecteurActivity : ComponentActivity() {
                     player = lecteur
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     keepScreenOn = true
+                    vue = this
+                    addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> cadrer() }
                     vueNormale = subtitleView
                     vueDecalee = androidx.media3.ui.SubtitleView(ctx).apply { setUserDefaultStyle(); setUserDefaultTextSize(); visibility = android.view.View.GONE }
                     overlayFrameLayout?.addView(vueDecalee, android.widget.FrameLayout.LayoutParams(-1, -1))
@@ -417,6 +438,17 @@ class LecteurActivity : ComponentActivity() {
             if (pip.value) return@Box
             // toucher : commandes ; double toucher à gauche / à droite : −10 s / +10 s
             Box(Modifier.fillMaxSize().pointerInput(Unit) {
+                // pincer : écarter = remplir l'écran, resserrer = image entière (comme Netflix)
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    var echelle = 1f
+                    do {
+                        val ev = awaitPointerEvent()
+                        if (ev.changes.size >= 2) { echelle *= ev.calculateZoom(); ev.changes.forEach { it.consume() } }
+                    } while (ev.changes.any { it.pressed })
+                    if (echelle > 1.15f) { zoomManuel = true; cadrer() } else if (echelle < 0.87f) { zoomManuel = false; cadrer() }
+                }
+            }.pointerInput(Unit) {
                 detectTapGestures(
                     onTap = { if (barre.value) { barre.value = false; cacherBarre?.cancel() } else montrerBarre() },
                     onDoubleTap = { o -> avancer(if (o.x < size.width / 2) -10_000 else 10_000) },
