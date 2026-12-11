@@ -87,7 +87,7 @@ fun AppPdfl(pile: Pile) {
             Ecran.Profils -> EcranProfils(pile)
             is Ecran.Code -> EcranCode(pile, e.profil)
             is Ecran.Principal -> EcranPrincipal(pile, e.onglet)
-            is Ecran.Fiche -> if (e.id.startsWith("l-")) EcranLigue(pile, e.id) else EcranFiche(pile, e.id)
+            is Ecran.Fiche -> if (e.id.startsWith("l-") || e.id.startsWith("g-")) EcranLigue(pile, e.id) else EcranFiche(pile, e.id)
             is Ecran.Lecture -> EcranLecture(e.demande)
             Ecran.Famille -> EcranFamille(pile)
             Ecran.Tableau -> EcranTableau(pile)
