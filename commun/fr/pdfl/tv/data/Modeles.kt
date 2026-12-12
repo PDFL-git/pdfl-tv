@@ -444,3 +444,9 @@ data class Identifie(val id: String = "")
 data class DemandeInfo(val moi: Boolean = false, val noms: List<String> = emptyList())
 @Serializable
 data class BilanSuppression(val torrents: Int = 0, val fichiers: Int = 0, val dossiers: Int = 0, val erreurs: List<String> = emptyList())
+
+/** Chapitre d'un fichier vidéo (bouton « Chapitres » du lecteur) : début en secondes. */
+@Serializable
+data class Chapitre(val debut: Double = 0.0, val titre: String = "")
+@Serializable
+data class Chapitres(val chapitres: List<Chapitre> = emptyList())

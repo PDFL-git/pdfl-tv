@@ -115,6 +115,9 @@ class LecteurActivity : ComponentActivity() {
     private val sousTitre = mutableStateOf("")
     private val barre = mutableStateOf(false)
     private val panneau = mutableStateOf(false)
+    /** Chapitres du fichier (lus sur le serveur) et leur fenêtre. */
+    private val chapitres = mutableStateOf<List<fr.pdfl.tv.data.Chapitre>>(emptyList())
+    private val panneauChap = mutableStateOf(false)
     private val enPause = mutableStateOf(false)
     private val position = mutableLongStateOf(0L)
     private val dureeMs = mutableLongStateOf(0L)
@@ -234,6 +237,8 @@ class LecteurActivity : ComponentActivity() {
         }
         source = v
         pistes = v.pistes
+        chapitres.value = emptyList()
+        lifecycleScope.launch { chapitres.value = runCatching { App.bib.chapitres(v.id) }.getOrDefault(emptyList()) }
         val memeVersion = versionDemandee != null || c.version == null || c.version == v.id
         val aVoulu = audioDemande ?: c.audio.takeIf { memeVersion }
         val sVoulu = sousDemande ?: c.sous.takeIf { memeVersion }
@@ -409,8 +414,8 @@ class LecteurActivity : ComponentActivity() {
      * commandes affichées → on se déplace dans les boutons (← → sur la barre = avancer / reculer), Retour = les cacher.
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (panneau.value) {
-            if (event.action == KeyEvent.ACTION_UP && event.keyCode == KeyEvent.KEYCODE_BACK) { panneau.value = false; montrerBarre(); focusVoulu.value = "lecture"; return true }
+        if (panneau.value || panneauChap.value) {
+            if (event.action == KeyEvent.ACTION_UP && event.keyCode == KeyEvent.KEYCODE_BACK) { panneau.value = false; panneauChap.value = false; montrerBarre(); focusVoulu.value = "lecture"; return true }
             if (event.keyCode == KeyEvent.KEYCODE_BACK) return true
             return super.dispatchKeyEvent(event)
         }
@@ -496,6 +501,7 @@ class LecteurActivity : ComponentActivity() {
             if (infos.value) PanneauInfos(this@LecteurActivity, lecteur, mesures, source, Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 28.dp))
             AnimatedVisibility(barre.value || erreur.value.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) { Commandes() }
             if (panneau.value) PanneauPistes()
+            if (panneauChap.value) PanneauChapitres()
         }
     }
 
@@ -554,6 +560,7 @@ class LecteurActivity : ComponentActivity() {
                     Text(titre.value + if (sousTitre.value.isNotEmpty()) " · ${sousTitre.value}" else "", color = Color.White, fontSize = 20.sp,
                         fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
                     if (rang + 1 < file.size) BoutonLecteur(Icons.Filled.SkipNext, "Suivant") { finDuFilm() }
+                    if (chapitres.value.size > 1) BoutonLecteur(androidx.compose.material.icons.Icons.AutoMirrored.Filled.List, "Chapitres") { panneauChap.value = true }
                     BoutonLecteur(Icons.Filled.Subtitles, "Audio et sous-titres") { panneau.value = true }
                     BoutonLecteur(Icons.Filled.Info, if (infos.value) "Masquer les infos" else "Infos") { basculerInfos() }
                 }
@@ -603,6 +610,31 @@ class LecteurActivity : ComponentActivity() {
                         item { LignePiste("Aucun", choixSous.value == null, Modifier) { choisirSous(null) } }
                         items(pistes.filter { it.Type == "Subtitle" }.sortedBy { it.Index }, key = { it.Index }) { p ->
                             LignePiste(Pistes.nomSousTitre(p), choixSous.value == p.Index, Modifier) { choisirSous(p.Index) }
+                        }
+                    }
+                }
+            }
+        }
+        LaunchedEffect(Unit) { delay(100); runCatching { premier.requestFocus() } }
+    }
+
+    /** Liste des chapitres (à droite, comme Audio et sous-titres) : le chapitre en cours est coché ; OK = y aller. */
+    @Composable
+    private fun PanneauChapitres() {
+        val premier = remember { FocusRequester() }
+        val l = chapitres.value
+        val pos = lecteur.currentPosition / 1000.0
+        val enCours = l.indexOfLast { it.debut <= pos + 0.5 }.coerceAtLeast(0)
+        val etat = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = (enCours - 3).coerceAtLeast(0))
+        Box(Modifier.fillMaxSize().background(Color(0x99000000))) {
+            Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(560.dp).background(Color(0xF2181818)).padding(28.dp)) {
+                Text("Chapitres", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 10.dp))
+                LazyColumn(state = etat) {
+                    items(l.size) { i ->
+                        val c = l[i]
+                        LignePiste("${temps((c.debut * 1000).toLong())}   ${c.titre}", i == enCours, if (i == enCours) Modifier.focusRequester(premier) else Modifier) {
+                            lecteur.seekTo((c.debut * 1000).toLong()); lecteur.play()
+                            panneauChap.value = false; signaler(); focusVoulu.value = "lecture"; montrerBarre()
                         }
                     }
                 }

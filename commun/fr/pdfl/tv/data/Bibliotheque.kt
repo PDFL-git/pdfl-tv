@@ -92,6 +92,8 @@ class Bibliotheque(val s: Serveur) {
     suspend fun telechargerSerie(id: String, saison: Int? = null) { s.texte("POST", "/api/titres/$id/telecharger", corps = buildJsonObject { if (saison != null) put("saison", saison) }.toString()) }
     /** Onglet Téléchargements : en cours, puis terminés (7 jours). */
     suspend fun telechargements(): List<LigneTelechargement> = s.get("/api/telechargements")
+    /** Chapitres du fichier d'une version (vide si le fichier n'en a pas). */
+    suspend fun chapitres(versionId: String): List<Chapitre> = s.get<Chapitres>("/api/fichiers/$versionId/chapitres").chapitres
     suspend fun disponibilite(id: String): Disponibilite = s.get("/api/titres/$id/disponibilite")
     /** « Télécharger dès que disponible » (true) ou l'annuler (false). */
     suspend fun surveiller(id: String, oui: Boolean) { s.texte(if (oui) "POST" else "DELETE", "/api/titres/$id/surveiller", corps = if (oui) "{}" else null) }
