@@ -453,6 +453,7 @@ private fun EcranDirect(lancer: (ChaineDirect) -> Unit) {
     var chaines by remember { mutableStateOf<List<ChaineDirect>?>(null) }
     var erreur by remember { mutableStateOf("") }
     var essai by remember { mutableStateOf(0) }
+    var categorieActive by remember { mutableStateOf("Tout") }
 
     LaunchedEffect(essai) {
         erreur = ""
@@ -462,8 +463,54 @@ private fun EcranDirect(lancer: (ChaineDirect) -> Unit) {
             .onFailure { erreur = it.message ?: "Erreur Dispatcharr" }
     }
 
+    val categories = remember(chaines) {
+        val base = chaines.orEmpty()
+        val ordonnees = listOf("Tout", "France", "Sports", "Infos", "Divertissement", "Cinéma & Séries", "Musique", "Jeunesse", "Autres")
+        ordonnees.filter { cat -> cat == "Tout" || base.any { it.categorie == cat } }
+    }
+
+    val affiches = remember(chaines, categorieActive) {
+        val base = chaines.orEmpty()
+        if (categorieActive == "Tout") base else base.filter { it.categorie == categorieActive }
+    }
+
     Column(Modifier.fillMaxSize().padding(top = 84.dp, start = 56.dp, end = 56.dp)) {
-        Text("Direct", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(bottom = 16.dp))
+        Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Direct", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Spacer(Modifier.width(16.dp))
+            if (chaines != null) {
+                Text("${affiches.size} chaîne${if (affiches.size > 1) "s" else ""}", fontSize = 15.sp, color = Couleurs.gris)
+            }
+        }
+
+        if (categories.isNotEmpty() && chaines != null) {
+            androidx.compose.foundation.lazy.LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp),
+            ) {
+                items(categories, key = { it }) { cat ->
+                    val actif = cat == categorieActive
+                    val src = remember { MutableInteractionSource() }
+                    val survol by src.collectIsHoveredAsState()
+                    Box(
+                        Modifier.clip(RoundedCornerShape(20.dp))
+                            .background(if (actif) Couleurs.rouge else if (survol) Color(0xFF333338) else Color(0xFF1C1C20))
+                            .hoverable(src)
+                            .main()
+                            .clickable { categorieActive = cat }
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                    ) {
+                        Text(
+                            cat,
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = if (actif) FontWeight.Bold else FontWeight.Medium,
+                        )
+                    }
+                }
+            }
+        }
+
         val liste = chaines
         when {
             erreur.isNotEmpty() -> Column(Modifier.padding(top = 24.dp)) {
@@ -473,11 +520,11 @@ private fun EcranDirect(lancer: (ChaineDirect) -> Unit) {
                     modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Couleurs.rouge).main().clickable { essai++ }.padding(horizontal = 20.dp, vertical = 10.dp))
             }
             liste == null -> Text("Chargement des chaînes depuis ${Direct.urlActive(App.serveur)}…", color = Couleurs.gris, fontSize = 16.sp, modifier = Modifier.padding(top = 24.dp))
-            liste.isEmpty() -> Column(Modifier.padding(top = 24.dp)) {
-                Text("Aucune chaîne trouvée sur ${Direct.urlActive(App.serveur)}.", color = Color.White, fontSize = 16.sp)
+            affiches.isEmpty() -> Column(Modifier.padding(top = 24.dp)) {
+                Text("Aucune chaîne dans cette catégorie.", color = Color.White, fontSize = 16.sp)
                 Spacer(Modifier.height(16.dp))
-                Text("Réessayer", color = Color.White, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Couleurs.rouge).main().clickable { essai++ }.padding(horizontal = 20.dp, vertical = 10.dp))
+                Text("Voir tout", color = Color.White, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Couleurs.rouge).main().clickable { categorieActive = "Tout" }.padding(horizontal = 20.dp, vertical = 10.dp))
             }
             else -> LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 190.dp),
@@ -485,7 +532,7 @@ private fun EcranDirect(lancer: (ChaineDirect) -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                items(liste, key = { "${it.numero}-${it.id}" }) { c ->
+                items(affiches, key = { "${it.numero}-${it.id}" }) { c ->
                     val src = remember { MutableInteractionSource() }
                     val survol by src.collectIsHoveredAsState()
                     Column(
@@ -506,8 +553,8 @@ private fun EcranDirect(lancer: (ChaineDirect) -> Unit) {
                             }
                         }
                         Spacer(Modifier.height(10.dp))
-                        Text(c.nom, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(c.groupe, color = Couleurs.gris, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${c.numero}. ${c.nom}", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(c.categorie, color = Couleurs.gris, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
