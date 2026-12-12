@@ -22,12 +22,11 @@ object Frequence {
         val d = ecran(a) ?: return null
         val actuel = d.mode
         val memeTaille = d.supportedModes.filter { it.physicalWidth == actuel.physicalWidth && it.physicalHeight == actuel.physicalHeight }
-        fun proche(r: Float, cible: Float) = abs(r - cible) < 0.02f * cible
-        val exact = memeTaille.firstOrNull { proche(it.refreshRate, fps) }
-        val double = memeTaille.firstOrNull { proche(it.refreshRate, fps * 2) }
-        // 23,976 i/s : accepter 24 Hz si la télé n'a pas 23,976
-        val voisin = if (abs(fps - 23.976f) < 0.05f) memeTaille.firstOrNull { abs(it.refreshRate - 24f) < 0.05f } else null
-        val choix = exact ?: double ?: voisin ?: return null
+        // le mode le plus PROCHE (avant : le premier « à 2 % près », donc souvent 24 Hz pour un film en 23,976 i/s :
+        // une image répétée toutes les ~40 s, saccade visible) ; à égalité, la fréquence simple avant le double
+        val choix = memeTaille.flatMap { m -> listOf(1, 2).map { k -> Triple(m, k, abs(m.refreshRate - fps * k) / k) } }
+            .filter { it.third < 0.02f * fps }
+            .minWithOrNull(compareBy<Triple<Display.Mode, Int, Float>>({ Math.round(it.third * 1000) }, { it.second }))?.first ?: return null
         return if (choix.modeId == actuel.modeId) null else choix
     }
 
