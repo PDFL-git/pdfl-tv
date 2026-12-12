@@ -142,7 +142,9 @@ fun BandeAnnonceFond(id: String, son: Boolean = false, local: Boolean = false) {
 private fun BandeAnnonceNas(id: String, son: Boolean) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var visible by androidx.compose.runtime.remember(id) { androidx.compose.runtime.mutableStateOf(false) }
-    val opacite by androidx.compose.animation.core.animateFloatAsState(if (visible) 1f else 0f, androidx.compose.animation.core.tween(800), label = "ba")
+    // montrée seulement une fois les bandes noires mesurées (sinon on les voyait 2 à 4 s avant l'agrandissement)
+    var pret by androidx.compose.runtime.remember(id) { androidx.compose.runtime.mutableStateOf(false) }
+    val opacite by androidx.compose.animation.core.animateFloatAsState(if (visible && pret) 1f else 0f, androidx.compose.animation.core.tween(600), label = "ba")
     val lecteur = androidx.compose.runtime.remember(id) {
         val s = fr.pdfl.tv.App.serveur
         val donnees = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(s.http)
@@ -179,13 +181,19 @@ private fun BandeAnnonceNas(id: String, son: Boolean) {
         val v = vue ?: return@LaunchedEffect
         if (!visible) return@LaunchedEffect
         val mesures = mutableListOf<Pair<Float, Float>>()
-        repeat(12) { n ->
-            kotlinx.coroutines.delay(if (n == 0) 1200L else 2500L)
-            val m = mesurerBandes(v) ?: return@repeat
-            mesures += m
-            // bandes : la plus petite mesure (une scène sombre en ajoute, jamais une vraie bande n'en retire)
-            if (mesures.size >= 2) cadrage = calculerCadrage(v, mesures.minOf { it.first }, mesures.minOf { it.second })
+        // d'abord vite (toutes les 0,3 s pendant 2,4 s) : cadrage dès la première image lisible, vidéo montrée ensuite ;
+        // puis toutes les 2,5 s pour l'affiner (bandes : la plus petite mesure — une scène sombre en ajoute, jamais une vraie bande n'en retire)
+        repeat(20) { n ->
+            kotlinx.coroutines.delay(if (n < 8) 300L else 2500L)
+            val m = mesurerBandes(v)
+            if (m != null) {
+                mesures += m
+                cadrage = calculerCadrage(v, mesures.minOf { it.first }, mesures.minOf { it.second })
+                pret = true
+            } else if (n == 7) pret = true                 // image trop sombre pour juger : montrée quand même
+            if (n >= 7 && mesures.size >= 6) return@LaunchedEffect
         }
+        pret = true
     }
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().clipToBounds()) {
         AndroidView(
