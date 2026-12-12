@@ -69,8 +69,6 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -228,10 +226,7 @@ fun EcranFiche(pile: Pile, id: String) {
     }
 
     val x = f
-    // bas du haut de la fiche (titre, boutons, épisodes) : la bande-annonce s'arrête là, en dessous (Distribution…) fond noir
-    var basEntete by remember(id) { mutableStateOf(-1f) }
-    var origine by remember { mutableStateOf(0f) }
-    Box(Modifier.fillMaxSize().background(Color.Black).onGloballyPositioned { origine = it.positionInRoot().y }) {
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
         if (x == null) {
             Text(if (erreur.isEmpty()) "Chargement…" else "Impossible d'ouvrir ce titre : $erreur", color = Couleurs.gris, modifier = Modifier.align(Alignment.Center))
             // pendant le chargement, la sélection reste ici (sinon elle partait dans le menu de gauche, qui s'ouvrait puis se refermait)
@@ -241,7 +236,7 @@ fun EcranFiche(pile: Pile, id: String) {
             return@Box
         }
         // fond
-        Box(Modifier.fillMaxWidth().fillMaxHeight(0.8f).align(Alignment.TopEnd)) {        // toute la largeur (plus de bande noire à gauche)
+        Box(Modifier.fillMaxSize()) {        // tout l'écran (plus de bande noire à gauche) ; coupée au-dessus de la Distribution (plus bas)
             val jaq = x.sport
             if (jaq != null && (x.fondGrand ?: x.fond) == null) fr.pdfl.tv.sport.JaquetteSport(jaq, Modifier.fillMaxSize())        // sport : jaquette de la ligue
             else AsyncImage(x.fondGrand ?: x.fond, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -250,12 +245,18 @@ fun EcranFiche(pile: Pile, id: String) {
         }
         // voile plus léger qu'avant (la bande-annonce se voit bien), seulement à gauche derrière le texte
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black, 0.26f to Color.Black.copy(alpha = 0.85f), 0.5f to Color.Transparent)))
-        Box(Modifier.fillMaxWidth().fillMaxHeight(0.8f).background(Brush.verticalGradient(0.8f to Color.Transparent, 1f to Color.Black)))
-        // sous le haut de la fiche : noir (fondu de 90 dp), qui remonte quand on descend vers la Distribution
+        // noir à partir de la Distribution (fondu de 70 dp au-dessus) : la bande-annonce se voit jusque-là, et le noir monte avec la page
+        // (calculé au dessin d'après la liste : pas de recomposition à chaque cran de défilement)
+        val borne = if (x.casting.isNotEmpty()) "distribution" else "similaires"
         Box(Modifier.fillMaxSize().drawBehind {
-            if (basEntete < 0f) return@drawBehind                   // (lu au dessin : pas de recomposition à chaque cran de défilement)
-            val limite = if (liste.firstVisibleItemIndex > 0) 0f else basEntete - origine
-            val l = limite.coerceIn(0f, size.height); val fondu = 90.dp.toPx()
+            val infos = liste.layoutInfo
+            val b = infos.visibleItemsInfo.firstOrNull { it.key == borne }
+            val limite = when {
+                b != null -> (b.offset - infos.viewportStartOffset).toFloat()
+                borne == "distribution" && infos.visibleItemsInfo.any { it.key == "similaires" } -> 0f       // déjà passée
+                else -> size.height                                                                          // encore plus bas
+            }
+            val l = limite.coerceIn(0f, size.height); val fondu = 70.dp.toPx()
             if (l > 0f) drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = l - fondu, endY = l),
                 topLeft = Offset(0f, (l - fondu).coerceAtLeast(0f)), size = Size(size.width, minOf(fondu, l)))
             drawRect(Color.Black, topLeft = Offset(0f, l), size = Size(size.width, size.height - l))
@@ -272,7 +273,7 @@ fun EcranFiche(pile: Pile, id: String) {
         DefilementNetflix(0.05f, figer = { enHautFige }, unCran = true) {
             LazyColumn(Modifier.fillMaxSize(), state = liste, contentPadding = PaddingValues(top = 48.dp, bottom = 120.dp)) {
                 item {
-                  Box(Modifier.fillMaxWidth().onGloballyPositioned { basEntete = it.positionInRoot().y + it.size.height }) {
+                  Box(Modifier.fillMaxWidth()) {
                     // son de la bande-annonce de fond : à droite, au-dessus de la ligne de Lecture (↑ depuis Lecture, ↓ pour y revenir), comme l'accueil
                     if (bandeAnnonce != null && !plein) BoutonSon(Modifier.align(Alignment.BottomEnd).padding(end = 48.dp).focusProperties { down = fLire })
                     Column(Modifier.padding(start = 48.dp).fillMaxWidth(0.5f)) {
@@ -482,7 +483,7 @@ fun EcranFiche(pile: Pile, id: String) {
                 if (x.estSaga) item { Rangee("Films de la saga", x.films) { pile.aller(Ecran.Fiche(it.id)) } }
                 val sg = x.saga
                 if (sg != null && sg.films.isNotEmpty()) item { Rangee("${nomSaga(sg.nom)} : la saga", sg.films) { pile.aller(Ecran.Fiche(it.id)) } }
-                if (x.casting.isNotEmpty()) item {
+                if (x.casting.isNotEmpty()) item(key = "distribution") {
                     Column(Modifier.padding(bottom = 18.dp)) {
                         Text("Distribution", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 48.dp, bottom = 10.dp))
                         LazyRow(state = etatActeurs, contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(18.dp),
@@ -504,7 +505,7 @@ fun EcranFiche(pile: Pile, id: String) {
                         }
                     }
                 }
-                item { Rangee("Titres similaires", similaires) { pile.aller(Ecran.Fiche(if (it.estEpisode && it.serie != null) it.serie else it.id)) } }
+                item(key = "similaires") { Rangee("Titres similaires", similaires) { pile.aller(Ecran.Fiche(if (it.estEpisode && it.serie != null) it.serie else it.id)) } }
             }
         }
 
