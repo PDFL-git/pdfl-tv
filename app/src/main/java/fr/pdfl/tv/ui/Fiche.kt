@@ -69,6 +69,8 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -229,7 +231,8 @@ fun EcranFiche(pile: Pile, id: String) {
     }
 
     val x = f
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    var hEcran by remember { mutableStateOf(0f) }
+    Box(Modifier.fillMaxSize().background(Color.Black).onSizeChanged { hEcran = it.height.toFloat() }) {
         if (x == null) {
             Text(if (erreur.isEmpty()) "Chargement…" else "Impossible d'ouvrir ce titre : $erreur", color = Couleurs.gris, modifier = Modifier.align(Alignment.Center))
             // pendant le chargement, la sélection reste ici (sinon elle partait dans le menu de gauche, qui s'ouvrait puis se refermait)
@@ -238,8 +241,31 @@ fun EcranFiche(pile: Pile, id: String) {
             LaunchedEffect(Unit) { runCatching { attente.requestFocus() } }
             return@Box
         }
+        // Où s'arrête le fond (image / bande-annonce) et où commence le noir :
+        //  film : juste sous Audio / Sous-titres ; série : au-dessus de la Distribution (sinon de « Titres similaires ») ; saga : nulle part.
+        // Calculé au dessin d'après la liste (pas de recomposition à chaque cran de défilement) ; le noir monte avec la page.
+        val borne = when { x.estFilm && x.versions.isNotEmpty() -> "pistes"; x.casting.isNotEmpty() -> "distribution"; x.estSaga -> ""; else -> "similaires" }
+        fun limiteDe(h: Float): Float {
+            val infos = liste.layoutInfo
+            val b = infos.visibleItemsInfo.firstOrNull { it.key == borne }
+            return when {
+                borne == "" -> h
+                b != null -> (b.offset - infos.viewportStartOffset + (if (borne == "pistes") b.size else 0)).toFloat()
+                borne == "pistes" -> if (liste.firstVisibleItemIndex > 0) 0f else h
+                borne == "distribution" && infos.visibleItemsInfo.any { it.key == "similaires" } -> 0f       // déjà passée
+                else -> h                                                                                    // encore plus bas
+            }.coerceIn(0f, h)
+        }
+        // hauteur du fond = limite quand la fiche est tout en haut : la bande-annonce est recadrée pour finir là (pas coupée par le noir)
+        var hauteurFond by remember(x.id, borne) { mutableStateOf(0f) }
+        LaunchedEffect(x.id, borne, hEcran) {
+            androidx.compose.runtime.snapshotFlow { if (hEcran > 0f && liste.firstVisibleItemIndex == 0 && liste.firstVisibleItemScrollOffset == 0) limiteDe(hEcran) else -1f }
+                .collect { if (it > 0f) hauteurFond = it }
+        }
+        val densite = androidx.compose.ui.platform.LocalDensity.current
         // fond
-        Box(Modifier.fillMaxSize()) {        // tout l'écran (plus de bande noire à gauche) ; coupée au-dessus de la Distribution (plus bas)
+        Box(Modifier.fillMaxWidth().then(if (hauteurFond > 0f) Modifier.height(with(densite) { hauteurFond.toDp() }) else Modifier.fillMaxHeight())
+            .graphicsLayer { translationY = if (hauteurFond > 0f) (limiteDe(hEcran) - hauteurFond).coerceAtMost(0f) else 0f }) {
             val jaq = x.sport
             if (jaq != null && (x.fondGrand ?: x.fond) == null) fr.pdfl.tv.sport.JaquetteSport(jaq, Modifier.fillMaxSize())        // sport : jaquette de la ligue
             else AsyncImage(x.fondGrand ?: x.fond, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -248,20 +274,9 @@ fun EcranFiche(pile: Pile, id: String) {
         }
         // voile plus léger qu'avant (la bande-annonce se voit bien), seulement à gauche derrière le texte
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black, 0.26f to Color.Black.copy(alpha = 0.85f), 0.5f to Color.Transparent)))
-        // noir à partir de la Distribution (fondu de 70 dp au-dessus) : la bande-annonce se voit jusque-là, et le noir monte avec la page
-        // (calculé au dessin d'après la liste : pas de recomposition à chaque cran de défilement)
-        // (une saga : pas de Distribution, l'image reste sur tout l'écran)
-        val borne = if (x.casting.isNotEmpty()) "distribution" else if (x.estSaga) "" else "similaires"
+        // noir sous la limite (fondu de 70 dp au-dessus)
         Box(Modifier.fillMaxSize().drawBehind {
-            val infos = liste.layoutInfo
-            val b = infos.visibleItemsInfo.firstOrNull { it.key == borne }
-            val limite = when {
-                b != null -> (b.offset - infos.viewportStartOffset).toFloat()
-                borne == "" -> size.height
-                borne == "distribution" && infos.visibleItemsInfo.any { it.key == "similaires" } -> 0f       // déjà passée
-                else -> size.height                                                                          // encore plus bas
-            }
-            val l = limite.coerceIn(0f, size.height); val fondu = 70.dp.toPx()
+            val l = limiteDe(size.height); val fondu = 70.dp.toPx()
             if (l > 0f) drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = l - fondu, endY = l),
                 topLeft = Offset(0f, (l - fondu).coerceAtLeast(0f)), size = Size(size.width, minOf(fondu, l)))
             drawRect(Color.Black, topLeft = Offset(0f, l), size = Size(size.width, size.height - l))
@@ -440,7 +455,7 @@ fun EcranFiche(pile: Pile, id: String) {
                         if (messageTel.isNotEmpty()) Text(messageTel, color = Couleurs.gris, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
                     }
                 }
-                if (x.estFilm && v != null) item {
+                if (x.estFilm && v != null) item(key = "pistes") {
                     Row(Modifier.padding(start = 28.dp, top = 6.dp, bottom = 16.dp).enHaut()
                         .focusProperties { enter = { fPiste } }.focusGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (versions.size > 1) Choix("Version", v.badges.joinToString(" · ") { it.t }.ifEmpty { v.nom }, Modifier.focusRequester(fPiste)) { choix = "version" }
