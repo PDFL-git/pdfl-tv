@@ -111,6 +111,8 @@ class LecteurActivity : ComponentActivity() {
     private var pistesAppliquees = false
     private var suivi: Job? = null
     private var enDirect = false
+    private var directUrlActuelle: String? = null
+    private var essaiHls = false
 
     // état de l'écran
     private val titre = mutableStateOf("")
@@ -206,6 +208,18 @@ class LecteurActivity : ComponentActivity() {
                 if (reason == Player.DISCONTINUITY_REASON_SEEK) { filCues.clear(); vueDecalee?.setCues(emptyList()) }
             }
             override fun onPlayerError(error: PlaybackException) {
+                if (enDirect && !essaiHls && directUrlActuelle != null && error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED) {
+                    essaiHls = true
+                    lecteur.setMediaItem(
+                        MediaItem.Builder()
+                            .setUri(directUrlActuelle!!)
+                            .setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
+                            .build()
+                    )
+                    lecteur.prepare()
+                    lecteur.play()
+                    return
+                }
                 if (repliAudio(error)) return
                 erreur.value = explication(error)
                 barre.value = true
@@ -242,6 +256,8 @@ class LecteurActivity : ComponentActivity() {
      * sinon règle de la maison. debutS : secondes ; négatif = reprendre là où on s'était arrêté (−5 s).
      */
     private fun chargerDirect(url: String, nom: String, groupe: String) {
+        directUrlActuelle = url
+        essaiHls = false
         titre.value = nom
         sousTitre.value = groupe
         erreur.value = ""
