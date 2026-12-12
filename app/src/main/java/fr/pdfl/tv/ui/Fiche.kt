@@ -177,6 +177,7 @@ fun EcranFiche(pile: Pile, id: String) {
     }
     LaunchedEffect(f?.id) {
         val x = f ?: return@LaunchedEffect
+        if (!x.estFilm || x.estSaga || x.sport != null) return@LaunchedEffect      // bande-annonce en fond : seulement sur les fiches de film (sagas, séries : image seule)
         delay(3000)
         bandeAnnonce = x.bandeAnnonce ?: x.bandesAnnonces.firstOrNull()?.yt
     }
