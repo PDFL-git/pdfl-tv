@@ -306,7 +306,9 @@ fun EcranFiche(pile: Pile, id: String) {
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Text(when { saisonSuppr != null -> "Supprimer définitivement la saison $saisonSuppr du NAS (fichiers et torrents) ?"
                                     x.estSerie -> "Supprimer définitivement toute la série du NAS (fichiers, dossiers et torrents) ? Elle ne sera plus suivie."
-                                    else -> "Supprimer définitivement ce film du NAS (fichiers, dossier et torrent) ?" }, color = Color.White, fontSize = 15.sp)
+                                    x.sport != null -> "Supprimer définitivement cette vidéo du NAS (fichier, dossier et torrent) ?"
+                                    else -> "Supprimer définitivement ce film du NAS (fichiers, dossier et torrent) ?" }, color = Color.White, fontSize = 15.sp,
+                                    modifier = Modifier.weight(1f, fill = false))          // le texte passe à la ligne, les boutons gardent leur taille
                                 Bouton("Oui, supprimer", Icons.Filled.Delete, principal = true) {
                                     supprimer = false; messageTel = "Suppression…"
                                     portee.launch {
