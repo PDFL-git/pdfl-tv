@@ -68,6 +68,8 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import fr.pdfl.tv.data.ErreurServeur
 import fr.pdfl.tv.data.Rangee as RangeeDonnees
+import fr.pdfl.tv.data.ChaineDirect
+import fr.pdfl.tv.data.Direct
 import fr.pdfl.tv.data.Vignette
 import kotlinx.coroutines.delay
 
@@ -137,6 +139,7 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
         when {
             recherche.trim().length >= 2 -> Recherche(pile, recherche.trim())
             onglet == Onglet.ACCUEIL -> androidx.compose.runtime.key(fr.pdfl.tv.data.Graine.tour.intValue) { Accueil(pile, defile) }
+            onglet == Onglet.DIRECT -> EcranDirect { c -> Lecteur.lancerDirect(c.url, c.nom, c.groupe) }
             onglet == Onglet.DECOUVRIR -> Accueil(pile, Memoire.defileDecouvrir, CacheDecouvrir) { App.bib.decouvrir() }
             onglet == Onglet.CONCERTS -> Accueil(pile, Memoire.defileConcerts, CacheConcerts) { App.bib.concerts() }
             onglet == Onglet.SPORTS -> Accueil(pile, Memoire.defileSports, CacheSports) { App.bib.sports() }
@@ -176,7 +179,7 @@ private fun BarreHaut(actuel: Onglet, opaque: Boolean, recherche: String, cherch
         // recherche à gauche d'« Accueil » ; à droite : la cloche des notifications et le profil
         ChampRecherche(recherche, chercher)
         Spacer(Modifier.width(26.dp))
-        listOf(Onglet.ACCUEIL, Onglet.FILMS, Onglet.SERIES, Onglet.MA_LISTE, Onglet.CONCERTS, Onglet.SPORTS, Onglet.TELECHARGEMENTS).forEach { o ->
+        listOf(Onglet.ACCUEIL, Onglet.DIRECT, Onglet.FILMS, Onglet.SERIES, Onglet.MA_LISTE, Onglet.CONCERTS, Onglet.SPORTS, Onglet.TELECHARGEMENTS).forEach { o ->
             LienHaut(o.nom, o == actuel && recherche.isBlank()) { choisir(o) }
             Spacer(Modifier.width(22.dp))
         }
@@ -441,5 +444,73 @@ private fun Recherche(pile: Pile, q: String) {
             contentPadding = PaddingValues(horizontal = 56.dp, vertical = 18.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(34.dp),
         ) { items(l, key = { it.id }) { e -> CarteLarge(e, pile) } }
+    }
+}
+
+// ---------------- direct (Dispatcharr) ----------------
+@Composable
+private fun EcranDirect(lancer: (ChaineDirect) -> Unit) {
+    var chaines by remember { mutableStateOf<List<ChaineDirect>?>(null) }
+    var erreur by remember { mutableStateOf("") }
+    var essai by remember { mutableStateOf(0) }
+
+    LaunchedEffect(essai) {
+        erreur = ""
+        chaines = null
+        runCatching { Direct.chargerChaines(App.serveur) }
+            .onSuccess { chaines = it }
+            .onFailure { erreur = it.message ?: "Erreur Dispatcharr" }
+    }
+
+    Column(Modifier.fillMaxSize().padding(top = 84.dp, start = 56.dp, end = 56.dp)) {
+        Text("Direct", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(bottom = 16.dp))
+        val liste = chaines
+        when {
+            erreur.isNotEmpty() -> Column(Modifier.padding(top = 24.dp)) {
+                Text("Impossible de charger Dispatcharr (${Direct.urlActive(App.serveur)}) : $erreur", color = Color.White, fontSize = 16.sp)
+                Spacer(Modifier.height(16.dp))
+                Text("Réessayer", color = Color.White, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Couleurs.rouge).main().clickable { essai++ }.padding(horizontal = 20.dp, vertical = 10.dp))
+            }
+            liste == null -> Text("Chargement des chaînes depuis ${Direct.urlActive(App.serveur)}…", color = Couleurs.gris, fontSize = 16.sp, modifier = Modifier.padding(top = 24.dp))
+            liste.isEmpty() -> Column(Modifier.padding(top = 24.dp)) {
+                Text("Aucune chaîne trouvée sur ${Direct.urlActive(App.serveur)}.", color = Color.White, fontSize = 16.sp)
+                Spacer(Modifier.height(16.dp))
+                Text("Réessayer", color = Color.White, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Couleurs.rouge).main().clickable { essai++ }.padding(horizontal = 20.dp, vertical = 10.dp))
+            }
+            else -> LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 190.dp),
+                contentPadding = PaddingValues(bottom = 48.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                items(liste, key = { "${it.numero}-${it.id}" }) { c ->
+                    val src = remember { MutableInteractionSource() }
+                    val survol by src.collectIsHoveredAsState()
+                    Column(
+                        Modifier.clip(RoundedCornerShape(8.dp))
+                            .background(if (survol) Color(0xFF2C2C30) else Color(0xFF18181B))
+                            .border(1.dp, if (survol) Couleurs.rouge else Color.Transparent, RoundedCornerShape(8.dp))
+                            .hoverable(src)
+                            .main()
+                            .clickable { lancer(c) }
+                            .padding(14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        if (c.logo != null) {
+                            AsyncImage(c.logo, c.nom, contentScale = ContentScale.Fit, modifier = Modifier.height(56.dp).fillMaxWidth())
+                        } else {
+                            Box(Modifier.height(56.dp), contentAlignment = Alignment.Center) {
+                                Text("${c.numero}", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Couleurs.violet)
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Text(c.nom, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(c.groupe, color = Couleurs.gris, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
     }
 }

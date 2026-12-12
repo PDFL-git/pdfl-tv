@@ -32,7 +32,7 @@ interface LibMpv : Library {
 }
 
 /** Ce que l'on veut lire (ids : films ou épisodes à enchaîner ; debut en secondes, négatif = reprise −5 s). */
-data class DemandeLecture(val ids: List<String>, val version: String?, val audio: Int?, val sous: Int?, val debut: Long, val numero: Long = System.nanoTime())
+data class DemandeLecture(val ids: List<String>, val version: String?, val audio: Int?, val sous: Int?, val debut: Long, val numero: Long = System.nanoTime(), val directUrl: String? = null, val directTitre: String? = null, val directGroupe: String? = null)
 
 /** État du lecteur, affiché par les commandes (écran de lecture). */
 object EtatLecture {
@@ -169,6 +169,12 @@ object Lecteur {
         App.pile.aller(Ecran.Lecture(DemandeLecture(ids, version, audio, sous, debut)))
     }
 
+    fun lancerDirect(url: String, titre: String, groupe: String = "") {
+        if (url.isBlank()) return
+        if (poignee != null || App.pile.actuel is Ecran.Lecture) return
+        App.pile.aller(Ecran.Lecture(DemandeLecture(emptyList(), null, null, null, 0L, directUrl = url, directTitre = titre, directGroupe = groupe)))
+    }
+
     /** Démarre mpv dans la fenêtre native wid (appelé par l'écran de lecture). */
     fun demarrer(d: DemandeLecture, wid: Long) {
         EtatLecture.decalage.longValue = 0
@@ -219,7 +225,7 @@ object Lecteur {
         opt("sub-use-margins", "yes")
         opt("sub-ass-force-margins", "yes")
         opt("user-agent", "PDFL")
-        opt("http-header-fields", "Authorization: Bearer ${App.serveur.jetonProfil}")
+        if (d.directUrl == null) opt("http-header-fields", "Authorization: Bearer ${App.serveur.jetonProfil}")
         opt("volume", EtatLecture.volume.floatValue.toInt().toString())
         if (Reglages.passthrough.value) {
             opt("audio-spdif", "ac3,eac3,dts,dts-hd,truehd")
@@ -227,6 +233,42 @@ object Lecteur {
         }
         if (l.mpv_initialize(h) < 0) { l.mpv_terminate_destroy(h); throw Exception("mpv n'a pas pu s'initialiser") }
         l.mpv_request_log_messages(h, "warn")
+
+        if (d.directUrl != null) {
+            try {
+                EtatLecture.attente.value = true
+                EtatLecture.pistes.value = emptyList()
+                EtatLecture.chapitres.value = emptyList()
+                EtatLecture.audio.value = null
+                EtatLecture.sous.value = null
+                EtatLecture.titre.value = d.directTitre ?: "Direct"
+                EtatLecture.episode.value = d.directGroupe ?: "EN DIRECT"
+                EtatLecture.position.longValue = 0L
+                EtatLecture.duree.longValue = 0L
+                EtatLecture.suivant.value = null
+                nomFichier = d.directTitre ?: "Direct"
+                l.mpv_set_property_string(h, "force-media-title", d.directTitre ?: "Direct")
+                l.mpv_command(h, StringArray(arrayOf("loadfile", d.directUrl, "replace"), "UTF-8"))
+                while (true) {
+                    val ev = l.mpv_wait_event(h, 0.25)
+                    when (ev.getInt(0)) {
+                        EV_SHUTDOWN -> return
+                        EV_FILE_LOADED -> EtatLecture.attente.value = false
+                        EV_END_FILE -> {
+                            val raison = ev.getPointer(16)?.getInt(0) ?: -1
+                            if (raison == FIN_ERREUR) {
+                                App.message.value = "Flux indisponible : ${d.directTitre ?: "Direct"}"
+                                return
+                            }
+                        }
+                    }
+                    EtatLecture.pause.value = lire("pause") == "yes"
+                    if (lire("core-idle") == "no") EtatLecture.attente.value = false
+                }
+            } finally {
+                l.mpv_terminate_destroy(h)
+            }
+        }
 
         var file = d.ids
         var rang = 0
