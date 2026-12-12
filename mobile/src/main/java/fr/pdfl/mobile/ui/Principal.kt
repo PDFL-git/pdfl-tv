@@ -41,6 +41,8 @@ import fr.pdfl.mobile.App
 import fr.pdfl.tv.data.Accueil
 import fr.pdfl.tv.data.CentreNotifications
 import fr.pdfl.tv.data.Notification
+import fr.pdfl.tv.data.ChaineDirect
+import fr.pdfl.tv.data.Direct
 import fr.pdfl.tv.data.Vignette
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -77,6 +79,7 @@ fun EcranPrincipal(pile: Pile) {
                         selected = onglet == o, onClick = { onglet = o },
                         icon = { Icon(when (o) {
                             Onglet.ACCUEIL -> if (onglet == o) Icons.Filled.Home else Icons.Outlined.Home
+                            Onglet.DIRECT -> if (onglet == o) Icons.Filled.LiveTv else Icons.Outlined.LiveTv
                             Onglet.FILMS -> if (onglet == o) Icons.Filled.Movie else Icons.Outlined.Movie
                             Onglet.SERIES -> if (onglet == o) Icons.Filled.Tv else Icons.Outlined.Tv
                             Onglet.DECOUVRIR -> if (onglet == o) Icons.Filled.Explore else Icons.Outlined.Explore
@@ -95,6 +98,7 @@ fun EcranPrincipal(pile: Pile) {
         Box(Modifier.padding(marges).fillMaxSize()) {
             when (onglet) {
                 Onglet.ACCUEIL -> PageRangees(pile, "accueil") { App.bib.accueil() }
+                Onglet.DIRECT -> EcranDirect()
                 Onglet.FILMS -> Grille(pile, "films") { App.bib.films() }
                 Onglet.SERIES -> Grille(pile, "series") { App.bib.series() }
                 Onglet.DECOUVRIR -> PageRangees(pile, "decouvrir") { App.bib.decouvrir() }
@@ -366,4 +370,72 @@ fun EcranRecherche(pile: Pile) {
         }
     }
     LaunchedEffect(Unit) { delay(200); runCatching { focus.requestFocus() } }
+}
+
+// ---------------- direct (Dispatcharr) ----------------
+@Composable
+private fun EcranDirect() {
+    val ctx = LocalContext.current
+    var chaines by remember { mutableStateOf<List<ChaineDirect>?>(null) }
+    var erreur by remember { mutableStateOf("") }
+    var essai by remember { mutableStateOf(0) }
+
+    LaunchedEffect(essai) {
+        erreur = ""
+        chaines = null
+        runCatching { Direct.chargerChaines(App.serveur) }
+            .onSuccess { chaines = it }
+            .onFailure { erreur = it.message ?: "Erreur Dispatcharr" }
+    }
+
+    val liste = chaines
+    when {
+        erreur.isNotEmpty() -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Impossible de charger Dispatcharr (${Direct.urlActive(App.serveur)}) : $erreur", color = Color.White, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(16.dp))
+            Button(onClick = { essai++ }, colors = ButtonDefaults.buttonColors(containerColor = Couleurs.rouge)) { Text("Réessayer") }
+        }
+        liste == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = Couleurs.rouge)
+        }
+        liste.isEmpty() -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Aucune chaîne trouvée.", color = Color.White)
+            Spacer(Modifier.height(16.dp))
+            Button(onClick = { essai++ }, colors = ButtonDefaults.buttonColors(containerColor = Couleurs.rouge)) { Text("Réessayer") }
+        }
+        else -> LazyVerticalGrid(
+            columns = GridCells.Fixed(3),
+            contentPadding = PaddingValues(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            itemsIndexed(liste, key = { _, c -> "${c.numero}-${c.id}" }) { _, c ->
+                Column(
+                    Modifier.clip(RoundedCornerShape(8.dp))
+                        .background(Color(0xFF18181B))
+                        .clickable {
+                            ctx.startActivity(android.content.Intent(ctx, fr.pdfl.mobile.player.LecteurActivity::class.java).apply {
+                                putExtra("direct_url", c.url)
+                                putExtra("direct_titre", c.nom)
+                                putExtra("direct_groupe", c.groupe)
+                            })
+                        }
+                        .padding(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (c.logo != null) {
+                        AsyncImage(c.logo, c.nom, contentScale = ContentScale.Fit, modifier = Modifier.height(48.dp).fillMaxWidth())
+                    } else {
+                        Box(Modifier.height(48.dp), contentAlignment = Alignment.Center) {
+                            Text("${c.numero}", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Couleurs.violet)
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(c.nom, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(c.groupe, color = Couleurs.gris, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
 }
