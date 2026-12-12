@@ -158,7 +158,10 @@ fun EcranFiche(pile: Pile, id: String) {
     var infoAbsent by remember { mutableStateOf(false) }
     fun Modifier.enHaut() = this.onFocusChanged { f ->
         enHautFige = f.hasFocus      // quitter les boutons / pistes (vers la distribution…) : la fiche peut de nouveau défiler
-        if (f.hasFocus && (liste.firstVisibleItemIndex != 0 || liste.firstVisibleItemScrollOffset != 0)) portee.launch { liste.animateScrollToItem(0) }
+        // (un peu après : sinon le défilement automatique vers le bouton sélectionné annulait la remontée, et la fiche restait coupée en haut)
+        if (f.hasFocus && (liste.firstVisibleItemIndex != 0 || liste.firstVisibleItemScrollOffset != 0)) portee.launch {
+            delay(180); if (liste.firstVisibleItemIndex != 0 || liste.firstVisibleItemScrollOffset != 0) liste.animateScrollToItem(0)
+        }
     }
     // focus sur « Lecture » ; si le bouton n'est pas encore à l'écran (fiche longue), on descend jusqu'à lui d'abord
     LaunchedEffect(f?.id) {
@@ -247,12 +250,14 @@ fun EcranFiche(pile: Pile, id: String) {
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black, 0.26f to Color.Black.copy(alpha = 0.85f), 0.5f to Color.Transparent)))
         // noir à partir de la Distribution (fondu de 70 dp au-dessus) : la bande-annonce se voit jusque-là, et le noir monte avec la page
         // (calculé au dessin d'après la liste : pas de recomposition à chaque cran de défilement)
-        val borne = if (x.casting.isNotEmpty()) "distribution" else "similaires"
+        // (une saga : pas de Distribution, l'image reste sur tout l'écran)
+        val borne = if (x.casting.isNotEmpty()) "distribution" else if (x.estSaga) "" else "similaires"
         Box(Modifier.fillMaxSize().drawBehind {
             val infos = liste.layoutInfo
             val b = infos.visibleItemsInfo.firstOrNull { it.key == borne }
             val limite = when {
                 b != null -> (b.offset - infos.viewportStartOffset).toFloat()
+                borne == "" -> size.height
                 borne == "distribution" && infos.visibleItemsInfo.any { it.key == "similaires" } -> 0f       // déjà passée
                 else -> size.height                                                                          // encore plus bas
             }
