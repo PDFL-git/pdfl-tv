@@ -58,10 +58,10 @@ object Direct {
 
     private fun normaliser(s: String): String {
         val clean = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD)
-            .replace(Regex("\p{InCombiningDiacriticalMarks}+"), "")
-        return clean.replace(Regex("\([^)]*\)"), " ")
-            .replace(Regex("\[[^]]*\]"), " ")
-            .replace(Regex("\s+"), " ")
+            .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+        return clean.replace(Regex("\\([^)]*\\)"), " ")
+            .replace(Regex("\\[[^]]*\\]"), " ")
+            .replace(Regex("\\s+"), " ")
             .trim()
     }
 
