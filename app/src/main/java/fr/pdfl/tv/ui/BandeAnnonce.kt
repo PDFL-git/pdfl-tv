@@ -108,14 +108,8 @@ fun BandeAnnonceFond(id: String, son: Boolean = false, local: Boolean = false) {
     val vue = androidx.compose.runtime.remember { arrayOfNulls<WebView>(1) }
     // à l'arrêt : vidéo YouTube mise en pause ET muette (sinon, quand le film se met en pause et rend la sortie son,
     // la bande-annonce restée derrière reprenait avec le son) ; au retour sur la fiche : elle repart (avec le son s'il était activé)
-    SuivreCycle({
-        vue[0]?.evaluateJavascript("try{ if (lecteur) { lecteur.mute(); lecteur.pauseVideo(); } }catch(e){}", null)
-        vue[0]?.onPause(); vue[0]?.pauseTimers()
-    }, {
-        vue[0]?.resumeTimers(); vue[0]?.onResume()
-        val sonOn = son || SonBandeAnnonce.actif.value
-        vue[0]?.evaluateJavascript("try{ if (lecteur) { ${if (sonOn) "lecteur.unMute(); lecteur.setVolume(100);" else "lecteur.mute();"} lecteur.playVideo(); } }catch(e){}", null)
-    })
+    // le plus sûr : la page YouTube est vidée (plus aucun son possible), puis rechargée au retour sur la fiche
+    SuivreCycle({ vue[0]?.loadUrl("about:blank") }, { vue[0]?.loadDataWithBaseURL(origine, html, "text/html", "utf-8", null) })
     AndroidView(
         factory = { ctx ->
             WebView(ctx).also { vue[0] = it }.apply {
@@ -263,9 +257,11 @@ private fun calculerCadrage(v: androidx.media3.ui.PlayerView, haut: Float, bas: 
 private fun SuivreCycle(arret: () -> Unit, reprise: () -> Unit) {
     val cycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(cycle) {
+        var arrete = false
         val o = androidx.lifecycle.LifecycleEventObserver { _, e ->
-            if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) arret()
-            if (e == androidx.lifecycle.Lifecycle.Event.ON_START) reprise()
+            // ON_PAUSE / ON_RESUME (et pas seulement STOP / START) : le lecteur du film peut s'ouvrir sans que l'écran d'en dessous soit « arrêté »
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) { arrete = true; arret() }
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME && arrete) { arrete = false; reprise() }      // (pas au tout premier affichage)
         }
         cycle.addObserver(o)
         onDispose { cycle.removeObserver(o) }
