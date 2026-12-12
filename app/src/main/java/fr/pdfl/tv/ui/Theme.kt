@@ -7,7 +7,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.darkColorScheme
 
 object Couleurs {
-    val fond = Color(0xFF141414)
+    val fond = Color(0xFF000000)        // noir (avant : gris très foncé 141414) : menu, accueil et fiches du même noir
     /** Couleur d'accent (rose des prez PDFL ; s'appelait « rouge » du temps du style Netflix). */
     val rouge = Color(0xFFFF1493)
     val violet = Color(0xFFC084FC)

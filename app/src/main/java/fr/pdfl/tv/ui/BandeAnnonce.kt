@@ -81,7 +81,7 @@ fun BandeAnnonceFond(id: String, son: Boolean = false, local: Boolean = false) {
     // boucle par commande, et la vidéo n'apparaît qu'une seconde après le vrai début (pas d'écran de chargement).
     val html = """
         <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin">
-        <style>html,body{margin:0;height:100%;overflow:hidden;background:#141414}
+        <style>html,body{margin:0;height:100%;overflow:hidden;background:#000000}
         .c{position:absolute;inset:0;overflow:hidden;opacity:0;transition:opacity .8s}
         .c.on{opacity:1}
         #j{position:absolute;top:50%;left:50%;width:100%;height:100%;transform:translate(-50%,-50%) scale(1.35);border:0;pointer-events:none}</style></head>
@@ -114,7 +114,7 @@ fun BandeAnnonceFond(id: String, son: Boolean = false, local: Boolean = false) {
                 isFocusable = false
                 isFocusableInTouchMode = false
                 descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
-                setBackgroundColor(AColor.parseColor("#141414"))
+                setBackgroundColor(AColor.parseColor("#000000"))
                 settings.javaScriptEnabled = true
                 settings.mediaPlaybackRequiresUserGesture = false
                 settings.domStorageEnabled = true
