@@ -334,7 +334,7 @@ private fun Accueil(ouvrir: (Vignette) -> Unit, cache: CacheRangees = CacheAccue
         if (rangees.isNotEmpty() && System.currentTimeMillis() - cache.date < 2 * 60_000) return@LaunchedEffect
         runCatching { charger() }
             .onSuccess { a ->
-                val l = fr.pdfl.tv.data.stabiliser(rangees, a.rangees.filter { it.elements.isNotEmpty() })
+                val l = fr.pdfl.tv.data.stabiliser(rangees, a.rangees.filter { it.elements.isNotEmpty() || it.classement != null })
                 cache.rangees = l; cache.vedette = cache.vedette ?: a.vedette.firstOrNull(); cache.date = System.currentTimeMillis()
                 rangees = l
                 if (choisi == null) choisi = cache.vedette ?: l.firstOrNull()?.elements?.firstOrNull()
@@ -355,7 +355,7 @@ private fun Accueil(ouvrir: (Vignette) -> Unit, cache: CacheRangees = CacheAccue
         while (telechEnCours) {
             delay(10_000)
             runCatching { charger() }.onSuccess { a ->
-                val l = fr.pdfl.tv.data.stabiliser(rangees, a.rangees.filter { it.elements.isNotEmpty() })
+                val l = fr.pdfl.tv.data.stabiliser(rangees, a.rangees.filter { it.elements.isNotEmpty() || it.classement != null })
                 cache.rangees = l; cache.date = System.currentTimeMillis(); rangees = l
             }
         }
@@ -425,6 +425,9 @@ private fun Accueil(ouvrir: (Vignette) -> Unit, cache: CacheRangees = CacheAccue
                             focusPremier = if (r.titre == normales.first().titre) premier else null)
                         else if (r.style == "personnes") RangeePersonnes(r.titre, r.elements, auFocus = { choisi = it },
                             focusPremier = if (r.titre == normales.first().titre) premier else null)
+                        else if (r.style == "classement") r.classement?.let { c ->
+                            fr.pdfl.tv.sport.TableauClassement(c, { url, m -> AsyncImage(url, null, contentScale = ContentScale.Fit, modifier = m) }, tele = true, marge = 28.dp)
+                        }
                         else Rangee(r.titre, r.elements, auFocus = { choisi = it; cache.element = it.id; cache.rangee = i },
                             focusPremier = if (r.titre == normales.first().titre) premier else null,
                             retour = if (i == rangeeRetour) retourActif else null, onClick = ouvrir)

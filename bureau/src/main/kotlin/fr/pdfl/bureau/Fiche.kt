@@ -95,6 +95,9 @@ fun EcranFiche(pile: Pile, id: String) {
     var sous by remember(id) { mutableStateOf<Int?>(null) }      // -1 = aucun, null = règle de la maison
     val lecture = App.retourLecture.value
     var rafraichir by remember(id) { mutableStateOf(0) }
+    // sport : résultat (caché jusqu'au clic) et compositions
+    var detailsSport by remember(id) { mutableStateOf<fr.pdfl.tv.data.DetailsSport?>(null) }
+    val revele = remember(id) { mutableStateOf(false) }
 
     LaunchedEffect(id, lecture, rafraichir) {
         runCatching { App.bib.fiche(id) }
@@ -106,6 +109,7 @@ fun EcranFiche(pile: Pile, id: String) {
             .onFailure { if (f == null) erreur = it.message ?: "erreur" }
     }
     LaunchedEffect(id) { similaires = runCatching { App.bib.similaires(id) }.getOrDefault(emptyList()) }
+    LaunchedEffect(id, f?.sport != null) { if (f?.sport != null) runCatching { App.bib.detailsSport(id) }.onSuccess { detailsSport = it } }
     LaunchedEffect(saison, lecture) {
         val n = saison ?: return@LaunchedEffect
         episodes = runCatching { App.bib.episodes(id, n) }.getOrDefault(emptyList())
@@ -473,6 +477,12 @@ fun EcranFiche(pile: Pile, id: String) {
                             if (par != null) Infos(if (x.estSerie) "Création" else "Réalisation", par)
                             if (x.genres.isNotEmpty()) Infos("Genres", x.genres.joinToString(", "))
                         }
+                    }
+                }
+                // ---- sport : résultat caché, compositions sur le terrain ----
+                detailsSport?.let { d ->
+                    if (x.sport != null && (d.resultat != null || d.compos.size == 2)) item(key = "resultat") {
+                        fr.pdfl.tv.sport.SectionResultatSport(d, { url, m -> AsyncImage(url, null, contentScale = ContentScale.Fit, modifier = m) }, tele = false, marge = 56.dp, revele = revele)
                     }
                 }
                 // ---- téléchargement saison par saison (administrateur) ----

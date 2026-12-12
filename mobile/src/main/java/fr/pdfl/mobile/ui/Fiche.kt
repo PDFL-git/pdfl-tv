@@ -70,6 +70,9 @@ fun EcranFiche(pile: Pile, id: String) {
     var saison by rememberSaveable(id) { mutableStateOf<Int?>(null) }
     var episodes by remember(id) { mutableStateOf<List<Episode>>(emptyList()) }
     var rafraichir by remember(id) { mutableIntStateOf(0) }
+    // sport : résultat (caché jusqu'au toucher) et compositions
+    var detailsSport by remember(id) { mutableStateOf<fr.pdfl.tv.data.DetailsSport?>(null) }
+    val revele = remember(id) { mutableStateOf(false) }
     var version by remember(id) { mutableStateOf<String?>(null) }
     var audio by remember(id) { mutableStateOf<Int?>(null) }
     var sous by remember(id) { mutableStateOf<Int?>(null) }      // -1 = aucun, null = règle de la maison
@@ -87,6 +90,7 @@ fun EcranFiche(pile: Pile, id: String) {
             .onFailure { if (f == null) erreur = it.message ?: "erreur" }
         if (rafraichir == 0) similaires = runCatching { App.bib.similaires(id) }.getOrDefault(emptyList())
     }
+    LaunchedEffect(id, f?.sport != null) { if (f?.sport != null) runCatching { App.bib.detailsSport(id) }.onSuccess { detailsSport = it } }
     LaunchedEffect(saison, rafraichir) { val n = saison ?: return@LaunchedEffect; episodes = runCatching { App.bib.episodes(id, n) }.getOrDefault(emptyList()) }
     // retour du lecteur : position et « vu » ont changé
     androidx.lifecycle.compose.LifecycleResumeEffect(id) { if (f != null) rafraichir++; onPauseOrDispose { } }
@@ -301,6 +305,12 @@ fun EcranFiche(pile: Pile, id: String) {
                 if (acteurs.isNotEmpty()) Text("Avec : $acteurs", color = Couleurs.grisFonce, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
                 val par = if (x.estSerie) x.createurs.joinToString(", ").ifEmpty { null } else x.realisateur
                 if (par != null) Text((if (x.estSerie) "Créée par : " else "Réalisé par : ") + par, color = Couleurs.grisFonce, fontSize = 12.sp)
+            }
+
+            // ---- sport : résultat caché, compositions sur le terrain ----
+            detailsSport?.let { d ->
+                if (x.sport != null) fr.pdfl.tv.sport.SectionResultatSport(d, { url, m -> AsyncImage(url, null, contentScale = ContentScale.Fit, modifier = m) },
+                    tele = false, marge = 16.dp, revele = revele, modifier = Modifier.padding(top = 12.dp))
             }
 
             // ---- saisons et épisodes ----

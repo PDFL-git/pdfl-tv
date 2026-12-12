@@ -287,7 +287,7 @@ private fun Accueil(pile: Pile, defile: androidx.compose.foundation.lazy.LazyLis
         // ou fini depuis apparaît sans attendre
         runCatching { charger() }
             .onSuccess { a ->
-                rangees = fr.pdfl.tv.data.stabiliser(rangees, a.rangees.filter { it.elements.isNotEmpty() })
+                rangees = fr.pdfl.tv.data.stabiliser(rangees, a.rangees.filter { it.elements.isNotEmpty() || it.classement != null })
                 if (vedette == null || cache.vedette == null) vedette = a.vedette.firstOrNull() ?: rangees.firstOrNull()?.elements?.firstOrNull()
                 cache.rangees = rangees; cache.vedette = vedette; cache.date = System.currentTimeMillis(); cache.lecture = lecture
             }
@@ -298,7 +298,7 @@ private fun Accueil(pile: Pile, defile: androidx.compose.foundation.lazy.LazyLis
     LaunchedEffect(telechEnCours) {
         while (telechEnCours) {
             delay(10_000)
-            runCatching { charger() }.onSuccess { a -> rangees = fr.pdfl.tv.data.stabiliser(rangees, a.rangees.filter { it.elements.isNotEmpty() }); cache.rangees = rangees; cache.date = System.currentTimeMillis() }
+            runCatching { charger() }.onSuccess { a -> rangees = fr.pdfl.tv.data.stabiliser(rangees, a.rangees.filter { it.elements.isNotEmpty() || it.classement != null }); cache.rangees = rangees; cache.date = System.currentTimeMillis() }
         }
     }
     if (rangees.isEmpty()) {
@@ -346,6 +346,9 @@ private fun Accueil(pile: Pile, defile: androidx.compose.foundation.lazy.LazyLis
             items(rangees.filter { it.suite == null }, key = { it.titre }) { r ->
                 if (r.style == "saisons") RangeeSaisons(r.elements) { v -> if (!v.liste) { pile.retour(); pile.aller(Ecran.Fiche(v.id)) } }     // autre saison : remplace la page
                 else if (r.style == "personnes") RangeePersonnes(r.titre, r.elements)      // pilotes… : comme la distribution d'un film
+                else if (r.style == "classement") r.classement?.let { c ->       // classement de la saison (tableau)
+                    fr.pdfl.tv.sport.TableauClassement(c, { url, m -> AsyncImage(url, null, contentScale = ContentScale.Fit, modifier = m) }, tele = false, marge = 56.dp)
+                }
                 else Rangee(r.titre, r.elements, lire = ::lireVignette) { ouvrir(pile, it) }
             }
             // rangée sans fin (« Dernières sorties ») : une grille qui se remplit vers le bas, comme une bibliothèque

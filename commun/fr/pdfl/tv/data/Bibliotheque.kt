@@ -48,6 +48,8 @@ class Bibliotheque(val s: Serveur) {
     suspend fun sports(): Accueil = s.get("/api/sports")
     /** Page d'une ligue (« l-nba ») : sur le NAS, puis toutes ses vidéos (suite : « sport:<ligue> »). */
     suspend fun ligue(id: String): Accueil = s.get("/api/sports/$id")
+    /** Résultat et compositions d'un match / d'une séance (fiche de sport). */
+    suspend fun detailsSport(id: String): DetailsSport = s.get("/api/sports/details/$id")
     /** Suite d'une rangée sans fin de Découvrir (40 vignettes à partir de « depuis »). */
     suspend fun suiteDecouvrir(rangee: String, depuis: Int): List<Vignette> = s.get("/api/decouvrir/suite", mapOf("rangee" to rangee, "depuis" to depuis.toString()))
     suspend fun rechercheTmdb(q: String): List<Vignette> = s.get("/api/decouvrir/recherche", mapOf("q" to q))

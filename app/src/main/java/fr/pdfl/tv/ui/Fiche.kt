@@ -127,6 +127,9 @@ fun EcranFiche(pile: Pile, id: String) {
     var plein by remember(id) { mutableStateOf(false) }   // bande-annonce en grand, avec le son
     var rafraichir by remember(id) { mutableStateOf(0) }
     val fLire = remember { FocusRequester() }
+    // sport : résultat (caché jusqu'au clic) et compositions
+    var detailsSport by remember(id) { mutableStateOf<fr.pdfl.tv.data.DetailsSport?>(null) }
+    val revele = remember(id) { mutableStateOf(false) }
 
     // choix de version / pistes (films) : mémorisés sur le serveur, pour ce profil
     var version by remember(id) { mutableStateOf<String?>(null) }
@@ -181,6 +184,7 @@ fun EcranFiche(pile: Pile, id: String) {
         delay(3000)
         bandeAnnonce = x.bandeAnnonce ?: x.bandesAnnonces.firstOrNull()?.yt
     }
+    LaunchedEffect(id, f?.sport != null) { if (f?.sport != null) runCatching { App.bib.detailsSport(id) }.onSuccess { detailsSport = it } }
     // retour du lecteur : la position et « vu » ont changé
     androidx.lifecycle.compose.LifecycleResumeEffect(id) {
         if (f != null) rafraichir++
@@ -245,7 +249,7 @@ fun EcranFiche(pile: Pile, id: String) {
         // Où s'arrête le fond (image / bande-annonce) et où commence le noir :
         //  film : juste sous Audio / Sous-titres ; série : au-dessus de la Distribution (sinon de « Titres similaires ») ; saga : nulle part.
         // Calculé au dessin d'après la liste (pas de recomposition à chaque cran de défilement) ; le noir monte avec la page.
-        val borne = when { x.estFilm && x.versions.isNotEmpty() -> "pistes"; x.casting.isNotEmpty() -> "distribution"; x.estSaga -> ""; else -> "similaires" }
+        val borne = when { x.estFilm && x.versions.isNotEmpty() -> "pistes"; x.sport != null -> "resultat"; x.casting.isNotEmpty() -> "distribution"; x.estSaga -> ""; else -> "similaires" }
         fun limiteDe(h: Float): Float {
             val infos = liste.layoutInfo
             val b = infos.visibleItemsInfo.firstOrNull { it.key == borne }
@@ -253,7 +257,7 @@ fun EcranFiche(pile: Pile, id: String) {
                 borne == "" -> h
                 b != null -> (b.offset - infos.viewportStartOffset + (if (borne == "pistes") b.size else 0)).toFloat()
                 borne == "pistes" -> if (liste.firstVisibleItemIndex > 0) 0f else h
-                borne == "distribution" && infos.visibleItemsInfo.any { it.key == "similaires" } -> 0f       // déjà passée
+                (borne == "distribution" || borne == "resultat") && infos.visibleItemsInfo.any { it.key == "similaires" } -> 0f       // déjà passée
                 else -> h                                                                                    // encore plus bas
             }.coerceIn(0f, h)
         }
@@ -462,6 +466,11 @@ fun EcranFiche(pile: Pile, id: String) {
                         if (versions.size > 1) Choix("Version", v.badges.joinToString(" · ") { it.t }.ifEmpty { v.nom }, Modifier.focusRequester(fPiste)) { choix = "version" }
                         Choix("Audio", audioPiste?.let { Pistes.nomAudio(it) } ?: "—", if (versions.size > 1) Modifier else Modifier.focusRequester(fPiste)) { choix = "audio" }
                         Choix("Sous-titres", sousPiste?.let { Pistes.nomSousTitre(it) } ?: "Aucun") { choix = "sous" }
+                    }
+                }
+                detailsSport?.let { d ->
+                    if (x.sport != null && (d.resultat != null || d.compos.size == 2)) item(key = "resultat") {
+                        fr.pdfl.tv.sport.SectionResultatSport(d, { url, m -> AsyncImage(url, null, contentScale = ContentScale.Fit, modifier = m) }, tele = true, marge = 28.dp, revele = revele)
                     }
                 }
                 val sdl = x.serieDl

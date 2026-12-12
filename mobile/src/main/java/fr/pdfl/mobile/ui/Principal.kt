@@ -201,14 +201,14 @@ fun PageRangees(pile: Pile, cle: String, charger: suspend () -> Accueil) {
         if (tour == 0 && page != null && System.currentTimeMillis() - (Cache.dates[cle] ?: 0) < 2 * 60_000) return@LaunchedEffect
         runCatching { charger() }
             .onSuccess { a -> val neuf = rafraichit && cle == "accueil"      // tiré vers le bas : d'autres films
-                val b = if (neuf) a.copy(rangees = a.rangees.filter { it.elements.isNotEmpty() })
-                    else a.copy(vedette = page?.vedette?.takeIf { it.isNotEmpty() } ?: a.vedette, rangees = fr.pdfl.tv.data.stabiliser(page?.rangees ?: emptyList(), a.rangees.filter { it.elements.isNotEmpty() })); Cache.pages[cle] = b; Cache.dates[cle] = System.currentTimeMillis(); page = b; erreur = "" }
+                val b = if (neuf) a.copy(rangees = a.rangees.filter { it.elements.isNotEmpty() || it.classement != null })
+                    else a.copy(vedette = page?.vedette?.takeIf { it.isNotEmpty() } ?: a.vedette, rangees = fr.pdfl.tv.data.stabiliser(page?.rangees ?: emptyList(), a.rangees.filter { it.elements.isNotEmpty() || it.classement != null })); Cache.pages[cle] = b; Cache.dates[cle] = System.currentTimeMillis(); page = b; erreur = "" }
             .onFailure { if (page == null) erreur = it.message ?: "erreur" }
         rafraichit = false
     }
     // téléchargements en cours : avancement relu toutes les 10 s
     val enCours = page?.rangees?.any { r -> r.elements.any { it.telechargement != null } } == true
-    LaunchedEffect(enCours) { while (enCours) { delay(10_000); runCatching { charger() }.onSuccess { a -> page = a.copy(rangees = fr.pdfl.tv.data.stabiliser(page?.rangees ?: emptyList(), a.rangees.filter { it.elements.isNotEmpty() })); Cache.pages[cle] = page!! } } }
+    LaunchedEffect(enCours) { while (enCours) { delay(10_000); runCatching { charger() }.onSuccess { a -> page = a.copy(rangees = fr.pdfl.tv.data.stabiliser(page?.rangees ?: emptyList(), a.rangees.filter { it.elements.isNotEmpty() || it.classement != null })); Cache.pages[cle] = page!! } } }
 
     val a = page
     if (a == null) { Chargement(erreur) { tour++ }; return }
@@ -227,7 +227,11 @@ fun PageRangees(pile: Pile, cle: String, charger: suspend () -> Accueil) {
             if (a.vedette.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }, key = "vedette") { Vedettes(a.vedette, ouvrir) }
             normales.forEachIndexed { i, r ->
                 item(span = { GridItemSpan(maxLineSpan) }, key = "r$i-${r.titre}") { if (r.style == "saisons") RangeeSaisons(r.elements) { v -> if (!v.liste) { pile.retour(); pile.aller(Ecran.Fiche(v.id)) } }
-                    else if (r.style == "personnes") RangeePersonnes(r.titre, r.elements) else Rangee(r.titre, r.elements, ouvrir = ouvrir) }
+                    else if (r.style == "personnes") RangeePersonnes(r.titre, r.elements)
+                    else if (r.style == "classement") r.classement?.let { c ->
+                        fr.pdfl.tv.sport.TableauClassement(c, { url, m -> AsyncImage(url, null, contentScale = ContentScale.Fit, modifier = m) }, tele = false, marge = 16.dp)
+                    }
+                    else Rangee(r.titre, r.elements, ouvrir = ouvrir) }
             }
             if (grille != null) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "titre-grille") { TitreSection(grille.titre) }

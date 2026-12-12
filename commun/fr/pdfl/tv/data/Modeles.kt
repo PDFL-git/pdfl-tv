@@ -103,8 +103,30 @@ data class Sport(val ligue: String = "", val nom: String = "", val sport: String
 @Serializable
 /** suite : rangée sans fin (« sorties ») — la suite se demande à /api/decouvrir/suite. */
 data class Rangee(val titre: String = "", val elements: List<Vignette> = emptyList(), val suite: String? = null,
-    /** « personnes » : photos rondes + nom + rôle, comme la distribution d'un film (pilotes de F1…). */
-    val style: String? = null)
+    /** « personnes » : photos rondes + nom + rôle, comme la distribution d'un film (pilotes de F1…) ; « classement » : tableau (classement). */
+    val style: String? = null, val classement: Classement? = null)
+
+// ---------------- sport : classements, résultats, compositions (serveur : resultats.js) ----------------
+@Serializable
+data class LigneClassement(val pos: Int = 0, val nom: String = "", val court: String = "", val logo: String? = null, val valeurs: List<String> = emptyList())
+@Serializable
+data class GroupeClassement(val nom: String = "", val lignes: List<LigneClassement> = emptyList())
+@Serializable
+data class Classement(val titre: String = "", val colonnes: List<String> = emptyList(), val groupes: List<GroupeClassement> = emptyList(), val note: String? = null)
+@Serializable
+data class EquipeResultat(val nom: String = "", val logo: String? = null, val couleur: String? = null)
+@Serializable
+data class ResultatSport(val titre: String = "", val texte: String = "", val lignes: List<String> = emptyList(), val score: List<String>? = null,
+    val equipes: List<EquipeResultat> = emptyList(), val vainqueur: Int? = null, val etat: String = "")
+@Serializable
+data class JoueurCompo(val nom: String = "", val numero: String = "", val poste: String = "", val x: Double = 0.5, val y: Double = 0.5,
+    val sorti: Boolean = false, val entre: Boolean = false)
+@Serializable
+data class Compo(val nom: String = "", val court: String = "", val logo: String? = null, val couleur: String? = null, val couleur2: String? = null,
+    val schema: String = "", val titulaires: List<JoueurCompo> = emptyList(), val remplacants: List<JoueurCompo> = emptyList())
+/** Fiche d'un match / d'une séance : résultat (caché jusqu'au clic), compositions (terrain : « foot », « rugby », « basket »). */
+@Serializable
+data class DetailsSport(val resultat: ResultatSport? = null, val compos: List<Compo> = emptyList(), val terrain: String? = null)
 
 /** Rangées où l'ordre récent compte : relues telles quelles. */
 private val RANGEES_VIVANTES = setOf("Continuer à regarder", "En téléchargement", "Derniers ajouts", "À suivre", "Nouvelles sorties", "Populaires sur C411", "Bientôt au cinéma")
