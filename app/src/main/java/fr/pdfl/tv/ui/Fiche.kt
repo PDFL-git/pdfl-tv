@@ -276,7 +276,7 @@ fun EcranFiche(pile: Pile, id: String) {
                   Box(Modifier.fillMaxWidth()) {
                     // son de la bande-annonce de fond : à droite, au-dessus de la ligne de Lecture (↑ depuis Lecture, ↓ pour y revenir), comme l'accueil
                     if (bandeAnnonce != null && !plein) BoutonSon(Modifier.align(Alignment.BottomEnd).padding(end = 48.dp).focusProperties { down = fLire })
-                    Column(Modifier.padding(start = 48.dp).fillMaxWidth(0.5f)) {
+                    Column(Modifier.padding(start = 28.dp).fillMaxWidth(0.5f)) {
                         if (x.logo != null) AsyncImage(x.logo, x.titre, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
                             modifier = Modifier.height(120.dp).fillMaxWidth(0.85f))
                         else Text(x.titre, fontSize = 44.sp, lineHeight = 50.sp, fontWeight = FontWeight.Black, color = Color.White)
@@ -303,12 +303,12 @@ fun EcranFiche(pile: Pile, id: String) {
                 item {
                     // pas encore sorti : simple indication au-dessus du bouton (rien à sélectionner)
                     val pasSorti = x.absent && x.telechargement?.actif != true && x.telechargeable && dispo?.versions == 0
-                    if (pasSorti) Row(Modifier.padding(start = 48.dp, top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (pasSorti) Row(Modifier.padding(start = 28.dp, top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                         androidx.tv.material3.Icon(Icons.Filled.Schedule, null, tint = Color.White, modifier = Modifier.size(22.dp))
                         Text("Pas encore disponible", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
                     }
                     // boutons
-                    Row(Modifier.padding(start = 48.dp, top = if (pasSorti) 10.dp else 22.dp, bottom = 10.dp).enHaut()
+                    Row(Modifier.padding(start = 28.dp, top = if (pasSorti) 10.dp else 22.dp, bottom = 10.dp).enHaut()
                         .focusProperties { enter = { fLire } }.focusGroup()
                         // ↑ depuis les boutons : rien n'est sélectionnable au-dessus, on remonte la fiche tout en haut
                         .onPreviewKeyEvent { k ->
@@ -400,7 +400,7 @@ fun EcranFiche(pile: Pile, id: String) {
                 if (x.absent && dm != null && x.telechargement?.actif != true) item {
                     Text(if (App.serveur.profil?.admin == true) "Demandé par " + dm.noms.joinToString(", ") + " : accepte-la dans Téléchargements, ou télécharge directement."
                         else "Ta demande est envoyée : l'administrateur va la valider. Tu seras prévenu.",
-                        color = Color(0xFFC084FC), fontSize = 15.sp, modifier = Modifier.padding(start = 48.dp, top = 4.dp, bottom = 8.dp))
+                        color = Color(0xFFC084FC), fontSize = 15.sp, modifier = Modifier.padding(start = 28.dp, top = 4.dp, bottom = 8.dp))
                 }
                 // téléchargement en cours : avancement en direct
                 val tl = x.telechargement
@@ -408,14 +408,14 @@ fun EcranFiche(pile: Pile, id: String) {
                 // la version que « Télécharger » prendra
                 val ch = dv?.choix
                 if (x.absent && tl == null && x.telechargeable && ch != null && dv!!.versions > 0) item {
-                    Column(Modifier.padding(start = 48.dp, top = 4.dp, bottom = 12.dp).fillMaxWidth(0.55f)) {
+                    Column(Modifier.padding(start = 28.dp, top = 4.dp, bottom = 12.dp).fillMaxWidth(0.55f)) {
                         Text("Version qui sera téléchargée : " + fr.pdfl.tv.data.texteChoix(ch), color = Color.White, fontSize = 15.sp)
                         Text(ch.titre, color = Couleurs.grisFonce, fontSize = 12.sp, maxLines = 2, modifier = Modifier.padding(top = 4.dp))
                         fr.pdfl.tv.data.textePlace(dv!!)?.let { Text(it, color = if (it.contains("pas assez")) Couleurs.rouge else Color(0xFFBBBBBB), fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp)) }
                     }
                 }
                 if (x.absent && tl == null && dv != null && dv.versions == 0) item {
-                    Column(Modifier.padding(start = 48.dp, top = 4.dp, bottom = 12.dp).fillMaxWidth(0.55f)) {
+                    Column(Modifier.padding(start = 28.dp, top = 4.dp, bottom = 12.dp).fillMaxWidth(0.55f)) {
                         Text(fr.pdfl.tv.data.texteSortie(dv), color = Color.White, fontSize = 15.sp)
                         Text(if (dv.surveille) "C411 est vérifié toutes les 30 min : le film se téléchargera tout seul et tu seras prévenu."
                             else "« Télécharger dès que disponible » : il se téléchargera tout seul dès sa sortie sur C411, et tu seras prévenu.",
@@ -424,7 +424,7 @@ fun EcranFiche(pile: Pile, id: String) {
                 }
                 if ((x.absent && tl != null) || messageTel.isNotEmpty()) item {
                     // (séries : messages de téléchargement des saisons ici aussi)
-                    Column(Modifier.padding(start = 48.dp, top = 4.dp, bottom = 12.dp).fillMaxWidth(0.5f)) {
+                    Column(Modifier.padding(start = 28.dp, top = 4.dp, bottom = 12.dp).fillMaxWidth(0.5f)) {
                         if (x.absent && tl != null) {
                             Text(texteTelechargement(tl), color = if (tl.etat == "erreur") Couleurs.rouge else Color.White, fontSize = 15.sp)
                             if (tl.etat == "en cours" || tl.etat == "import") Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x44FFFFFF))) {
@@ -436,7 +436,7 @@ fun EcranFiche(pile: Pile, id: String) {
                     }
                 }
                 if (x.estFilm && v != null) item {
-                    Row(Modifier.padding(start = 48.dp, top = 6.dp, bottom = 16.dp).enHaut()
+                    Row(Modifier.padding(start = 28.dp, top = 6.dp, bottom = 16.dp).enHaut()
                         .focusProperties { enter = { fPiste } }.focusGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (versions.size > 1) Choix("Version", v.badges.joinToString(" · ") { it.t }.ifEmpty { v.nom }, Modifier.focusRequester(fPiste)) { choix = "version" }
                         Choix("Audio", audioPiste?.let { Pistes.nomAudio(it) } ?: "—", if (versions.size > 1) Modifier else Modifier.focusRequester(fPiste)) { choix = "audio" }
@@ -446,8 +446,8 @@ fun EcranFiche(pile: Pile, id: String) {
                 val sdl = x.serieDl
                 if (x.estSerie && sdl != null && sdl.saisons.isNotEmpty()) item {
                     Column(Modifier.padding(top = 6.dp, bottom = 10.dp)) {
-                        Text("Télécharger saison par saison", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 48.dp, bottom = 8.dp))
-                        LazyRow(contentPadding = PaddingValues(horizontal = 48.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Télécharger saison par saison", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 28.dp, bottom = 8.dp))
+                        LazyRow(contentPadding = PaddingValues(horizontal = 28.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(sdl.saisons, key = { "dl" + it.numero }) { s -> CarteSaisonDl(s) { telechargerSerie(s.numero) } }
                         }
                     }
@@ -464,7 +464,7 @@ fun EcranFiche(pile: Pile, id: String) {
                     }
                     LaunchedEffect(episodes, kEp) { if (episodes.isNotEmpty()) runCatching { etatEps.scrollToItem(kEp) } }
                     Column(Modifier.padding(top = 10.dp)) {
-                        LazyRow(state = etatSaisons, contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        LazyRow(state = etatSaisons, contentPadding = PaddingValues(horizontal = 28.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.focusProperties { enter = { portee.launch { etatSaisons.scrollToItem(0) }; if (etatSaisons.firstVisibleItemIndex == 0) fSaison else FocusRequester.Default } }) {
                             itemsIndexed(x.saisons, key = { _, s -> s.numero }) { i, s ->
                                 Bouton(s.nom.ifEmpty { if (s.numero == 0) "Bonus" else "Saison ${s.numero}" }, actif = s.numero == saison,
@@ -472,7 +472,7 @@ fun EcranFiche(pile: Pile, id: String) {
                             }
                         }
                         Spacer(Modifier.height(14.dp))
-                        LazyRow(state = etatEps, contentPadding = PaddingValues(horizontal = 48.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        LazyRow(state = etatEps, contentPadding = PaddingValues(horizontal = 28.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
                             modifier = Modifier.focusProperties { enter = { if (etatEps.layoutInfo.visibleItemsInfo.any { it.index == kEp }) fEpisode else FocusRequester.Default } }) {
                             itemsIndexed(episodes, key = { _, e -> e.id }) { i, ep ->
                                 CarteEpisode(ep, if (i == kEp) Modifier.focusRequester(fEpisode) else Modifier) { if (!x.absent) lancer(ctx, listOf(ep.id), debut = if (ep.vu) 0L else reprise(ep.position)) }
@@ -485,8 +485,8 @@ fun EcranFiche(pile: Pile, id: String) {
                 if (sg != null && sg.films.isNotEmpty()) item { Rangee("${nomSaga(sg.nom)} : la saga", sg.films) { pile.aller(Ecran.Fiche(it.id)) } }
                 if (x.casting.isNotEmpty()) item(key = "distribution") {
                     Column(Modifier.padding(bottom = 18.dp)) {
-                        Text("Distribution", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 48.dp, bottom = 10.dp))
-                        LazyRow(state = etatActeurs, contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(18.dp),
+                        Text("Distribution", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 28.dp, bottom = 10.dp))
+                        LazyRow(state = etatActeurs, contentPadding = PaddingValues(horizontal = 28.dp), horizontalArrangement = Arrangement.spacedBy(18.dp),
                             modifier = Modifier.focusProperties { enter = { if (etatActeurs.firstVisibleItemIndex == 0) fActeur else FocusRequester.Default } }) {
                             itemsIndexed(x.casting.take(20)) { i, p ->
                                 // sélectionnable à la télécommande (cercle blanc autour de la photo)

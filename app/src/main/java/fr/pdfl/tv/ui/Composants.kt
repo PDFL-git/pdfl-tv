@@ -299,7 +299,7 @@ fun Rangee(
             }
     }
     Column(Modifier.padding(bottom = 18.dp)) {
-        Text(titre, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 48.dp, bottom = 10.dp))
+        Text(titre, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 28.dp, bottom = 10.dp))
         // vignettes : défilement horizontal sans le décalage vertical de l'accueil (titre de la rangée)
         val ext = LocalBringIntoViewSpec.current
         CompositionLocalProvider(LocalBringIntoViewSpec provides (if (ext is SpecNetflix && ext.decalagePx != 0f) remember(ext) { ext.sansDecalage() } else ext)) {
@@ -312,7 +312,7 @@ fun Rangee(
                 // ← sur la 1re vignette : directement le menu de gauche
                 .onPreviewKeyEvent { k -> k.type == KeyEventType.KeyDown && k.key == Key.DirectionLeft && indexFocus == 0 && fr.pdfl.tv.ui.MenuGauche.aller?.invoke() == true },
             state = etat,
-            contentPadding = PaddingValues(horizontal = 48.dp, vertical = 12.dp),
+            contentPadding = PaddingValues(horizontal = 28.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             itemsIndexed(tous, key = { _, e -> e.id }) { i, e ->
@@ -360,8 +360,8 @@ fun Bouton(
 fun RangeePersonnes(titre: String, elements: List<Vignette>, auFocus: (Vignette) -> Unit = {}, focusPremier: FocusRequester? = null) {
     if (elements.isEmpty()) return
     androidx.compose.foundation.layout.Column(Modifier.padding(bottom = 18.dp)) {
-        Text(titre, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 48.dp, bottom = 10.dp))
-        androidx.compose.foundation.lazy.LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 48.dp),
+        Text(titre, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 28.dp, bottom = 10.dp))
+        androidx.compose.foundation.lazy.LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 28.dp),
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(18.dp)) {
             items(elements.size) { i ->
                 val p = elements[i]
@@ -389,7 +389,7 @@ fun RangeeSaisons(elements: List<Vignette>, onChoix: (Vignette) -> Unit, focusPr
     if (elements.isEmpty()) return
     var ouvert by remember { mutableStateOf(false) }
     val actuel = elements.firstOrNull { it.liste } ?: elements.first()
-    Box(Modifier.padding(start = 48.dp, bottom = 14.dp)) {
+    Box(Modifier.padding(start = 28.dp, bottom = 14.dp)) {
         Choix("Saison", actuel.titre, if (focusPremier != null) Modifier.focusRequester(focusPremier) else Modifier) { ouvert = true }
     }
     if (ouvert) FenetreChoix("Saison", elements.map { it.id to it.titre }, actuel.id, { ouvert = false }) { id ->

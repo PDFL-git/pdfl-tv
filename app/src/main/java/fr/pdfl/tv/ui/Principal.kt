@@ -374,7 +374,7 @@ private fun Accueil(ouvrir: (Vignette) -> Unit, cache: CacheRangees = CacheAccue
         Column(Modifier.fillMaxSize()) {
             // infos du titre sélectionné
             // un peu plus haut qu'avant, avec de l'air sous le résumé avant la première rangée
-            Box(Modifier.fillMaxWidth().fillMaxHeight(0.49f).padding(start = 48.dp, top = 36.dp, bottom = 22.dp)) {
+            Box(Modifier.fillMaxWidth().fillMaxHeight(0.49f).padding(start = 28.dp, top = 36.dp, bottom = 22.dp)) {
                 choisi?.let { InfosEnTete(it) }
             }
             androidx.compose.runtime.CompositionLocalProvider(LocalSonSurCartes provides true) {
@@ -392,12 +392,12 @@ private fun Accueil(ouvrir: (Vignette) -> Unit, cache: CacheRangees = CacheAccue
                     // rangée sans fin (« Dernières sorties ») : grille qui se remplit vers le bas, comme une bibliothèque
                     grille?.let { r ->
                         item(key = "titre-" + r.titre) {
-                            Text(r.titre, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 48.dp, bottom = 10.dp))
+                            Text(r.titre, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 28.dp, bottom = 10.dp))
                         }
                         itemsIndexed(lignes, key = { j, _ -> "ligne-" + r.titre + "-" + j }) { j, ligne ->
                             val n = normales.size + 1 + j        // place de la ligne dans la liste (retour d'une fiche)
                             var col by remember { mutableStateOf(-1) }
-                            Row(Modifier.padding(start = 48.dp, end = 48.dp, top = 6.dp, bottom = 12.dp)
+                            Row(Modifier.padding(start = 28.dp, end = 48.dp, top = 6.dp, bottom = 12.dp)
                                 .onPreviewKeyEvent { k -> k.type == KeyEventType.KeyDown && k.key == Key.DirectionLeft && col == 0 && MenuGauche.aller?.invoke() == true },
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 ligne.forEachIndexed { c, f ->
@@ -553,7 +553,7 @@ private fun Grille(titre: String, charger: suspend () -> List<Vignette>, ouvrir:
     val portee = rememberCoroutineScope()
     var place by remember(titre) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(top = 28.dp)) {
-        Text(titre, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 48.dp, bottom = 8.dp))
+        Text(titre, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 28.dp, bottom = 8.dp))
         val liste = l
         when {
             liste == null -> Text("Chargement…", color = Couleurs.gris, modifier = Modifier.padding(48.dp))
@@ -596,7 +596,7 @@ private fun Grille(titre: String, charger: suspend () -> List<Vignette>, ouvrir:
                         LazyVerticalGrid(
                             state = etat,
                             columns = GridCells.Fixed(COLONNES),
-                            contentPadding = PaddingValues(horizontal = 48.dp, vertical = 16.dp),
+                            contentPadding = PaddingValues(horizontal = 28.dp, vertical = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                             verticalArrangement = Arrangement.spacedBy(22.dp),
                         ) {
@@ -661,7 +661,7 @@ private fun Recherche(ouvrir: (Vignette) -> Unit) {
         res = runCatching { App.bib.rechercheTout(texte.trim()) }.getOrDefault(emptyList())
     }
     Column(Modifier.fillMaxSize().padding(top = 32.dp)) {
-        Row(Modifier.padding(start = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 28.dp), verticalAlignment = Alignment.CenterVertically) {
             ChampTexte(texte, { texte = it }, modifier = Modifier.focusRequester(fr))
             Spacer(Modifier.width(16.dp))
             Text(if (res.isNotEmpty()) "${res.size} résultat${if (res.size > 1) "s" else ""}" else "Titres, sagas, séries…", color = Couleurs.gris)
@@ -670,7 +670,7 @@ private fun Recherche(ouvrir: (Vignette) -> Unit) {
         DefilementNetflix(0.1f) {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(5),
-                contentPadding = PaddingValues(horizontal = 48.dp, vertical = 16.dp),
+                contentPadding = PaddingValues(horizontal = 28.dp, vertical = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalArrangement = Arrangement.spacedBy(22.dp),
             ) { items(res, key = { it.id }) { e -> Carte(e, largeur = 300, onClick = ouvrir) } }
