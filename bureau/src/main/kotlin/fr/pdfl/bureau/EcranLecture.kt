@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
@@ -226,6 +227,7 @@ private fun Commandes() {
     var visibles by remember { mutableStateOf(true) }
     var dernierMouvement by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var panneau by remember { mutableStateOf(false) }
+    var panneauChap by remember { mutableStateOf(false) }
     val fr = remember { FocusRequester() }
     val e = EtatLecture
     fun reveiller() { dernierMouvement = System.currentTimeMillis(); visibles = true }
@@ -248,7 +250,7 @@ private fun Commandes() {
             .pointerInput(Unit) {
                 detectTapGestures(
                     onDoubleTap = { basculerPleinEcran() },
-                    onTap = { if (panneau) panneau = false else Lecteur.pauseLecture(); reveiller() },
+                    onTap = { if (panneau || panneauChap) { panneau = false; panneauChap = false } else Lecteur.pauseLecture(); reveiller() },
                 )
             }
             .focusRequester(fr).focusable()
@@ -263,9 +265,10 @@ private fun Commandes() {
                     Key.DirectionDown -> Lecteur.volume(e.volume.floatValue - 5)
                     Key.M -> Lecteur.muet(!e.muet.value)
                     Key.F, Key.Enter -> basculerPleinEcran()
-                    Key.Escape -> if (panneau) panneau = false else if (FenetreLecture.pleinEcran.value) basculerPleinEcran() else Lecteur.arreter()
+                    Key.Escape -> if (panneau || panneauChap) { panneau = false; panneauChap = false } else if (FenetreLecture.pleinEcran.value) basculerPleinEcran() else Lecteur.arreter()
                     Key.Backspace -> Lecteur.arreter()
-                    Key.S -> panneau = !panneau
+                    Key.S -> { panneau = !panneau; panneauChap = false }
+                    Key.C -> if (e.chapitres.value.size > 1) { panneauChap = !panneauChap; panneau = false }
                     Key.G -> Lecteur.decaler(-250)
                     Key.H -> Lecteur.decaler(250)
                     Key.N -> if (e.suivant.value != null) Lecteur.episodeSuivant()
@@ -317,12 +320,17 @@ private fun Commandes() {
                             }
                             Spacer(Modifier.width(22.dp))
                         }
-                        IconeBouton(Icons.Filled.Subtitles, "Audio et sous-titres", 40) { panneau = !panneau }
+                        if (e.chapitres.value.size > 1) {
+                            IconeBouton(Icons.AutoMirrored.Filled.List, "Chapitres (C)", 40) { panneauChap = !panneauChap; panneau = false }
+                            Spacer(Modifier.width(22.dp))
+                        }
+                        IconeBouton(Icons.Filled.Subtitles, "Audio et sous-titres", 40) { panneau = !panneau; panneauChap = false }
                         Spacer(Modifier.width(22.dp))
                         IconeBouton(if (pleinEcran) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen, "Plein écran", 42) { basculerPleinEcran() }
                     }
                 }
                 if (panneau) PanneauPistes(Modifier.align(Alignment.BottomEnd).padding(end = 32.dp, bottom = 130.dp)) { panneau = false }
+                if (panneauChap) PanneauChapitres(Modifier.align(Alignment.BottomEnd).padding(end = 32.dp, bottom = 130.dp)) { panneauChap = false }
             }
         }
         // infos techniques en direct (réglage, ou touche I), comme Plex
@@ -427,6 +435,25 @@ private fun PanneauPistes(modifier: Modifier, fermer: () -> Unit) {
                 val auto = Lecteur.decalageAuto()
                 if (auto != 0.0 && d == 0L) Text("calé auto (%+.1f s)".format(java.util.Locale.FRANCE, auto), color = Couleurs.gris, fontSize = 13.sp, modifier = Modifier.padding(start = 12.dp))
                 if (d != 0L) Text("Remettre", color = Couleurs.gris, fontSize = 14.sp, modifier = Modifier.padding(start = 12.dp).main().clickable { Lecteur.decaler(0) })
+            }
+        }
+    }
+}
+
+/** Chapitres du fichier : le chapitre en cours est coché ; clic = y aller. */
+@Composable
+private fun PanneauChapitres(modifier: Modifier, fermer: () -> Unit) {
+    val e = EtatLecture
+    val l = e.chapitres.value
+    val pos = e.position.longValue.toDouble()
+    val enCours = l.indexOfLast { it.debut <= pos + 0.5 }.coerceAtLeast(0)
+    val etat = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = (enCours - 3).coerceAtLeast(0))
+    Column(modifier.width(460.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xF2262626)).padding(20.dp).pointerInput(Unit) { detectTapGestures { } }) {
+        Text("Chapitres", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 10.dp))
+        LazyColumn(Modifier.height(320.dp), state = etat) {
+            items(l.size) { i ->
+                val c = l[i]
+                LignePiste("${temps(c.debut.toLong())}   ${c.titre}", i == enCours) { Lecteur.allerA(c.debut); fermer() }
             }
         }
     }

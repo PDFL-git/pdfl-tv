@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -113,6 +114,9 @@ class LecteurActivity : ComponentActivity() {
     private val sousTitre = mutableStateOf("")
     private val barre = mutableStateOf(true)
     private val panneau = mutableStateOf(false)
+    /** Chapitres du fichier (lus sur le serveur) et leur fenêtre. */
+    private val chapitres = mutableStateOf<List<fr.pdfl.tv.data.Chapitre>>(emptyList())
+    private val panneauChap = mutableStateOf(false)
     private val enPause = mutableStateOf(false)
     private val attente = mutableStateOf(true)
     private val position = mutableLongStateOf(0L)
@@ -240,6 +244,8 @@ class LecteurActivity : ComponentActivity() {
         if (v == null) { erreur.value = "Aucun fichier pour ce titre"; barre.value = true; attente.value = false; return }
         source = v
         pistes = v.pistes
+        chapitres.value = emptyList()
+        lifecycleScope.launch { chapitres.value = runCatching { App.bib.chapitres(v.id) }.getOrDefault(emptyList()) }
         cadrer()
         val memeVersion = versionDemandee != null || c.version == null || c.version == v.id
         val aVoulu = audioDemande ?: c.audio.takeIf { memeVersion }
@@ -431,6 +437,7 @@ class LecteurActivity : ComponentActivity() {
     @Composable
     private fun Ecran() {
         BackHandler(panneau.value) { panneau.value = false }
+        BackHandler(panneauChap.value) { panneauChap.value = false }
         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).clipToBounds(), contentAlignment = Alignment.Center) {
             val hEcran = maxHeight
             AndroidView(factory = { ctx ->
@@ -471,6 +478,7 @@ class LecteurActivity : ComponentActivity() {
                 modifier = Modifier.align(Alignment.Center).clip(RoundedCornerShape(30.dp)).background(Color(0x88000000)).padding(horizontal = 20.dp, vertical = 10.dp))
             AnimatedVisibility(barre.value || erreur.value.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) { Commandes() }
             if (panneau.value) PanneauPistes()
+            if (panneauChap.value) PanneauChapitres()
         }
     }
 
@@ -486,6 +494,7 @@ class LecteurActivity : ComponentActivity() {
                     if (sousTitre.value.isNotEmpty()) Text(sousTitre.value, color = Couleurs.gris, fontSize = 13.sp, maxLines = 1)
                     if (erreur.value.isNotEmpty()) Text(erreur.value, color = Couleurs.rose, fontSize = 13.sp)
                 }
+                if (chapitres.value.size > 1) IconButton({ panneauChap.value = true }) { Icon(Icons.AutoMirrored.Filled.List, "Chapitres", tint = Color.White) }
                 IconButton({ panneau.value = true }) { Icon(Icons.Filled.Subtitles, "Audio et sous-titres", tint = Color.White) }
             }
             // milieu : −10 s, lecture / pause, +10 s
@@ -538,6 +547,29 @@ class LecteurActivity : ComponentActivity() {
                         item { LignePiste("Aucun", choixSous.value == null) { choisirSous(null) } }
                         items(pistes.filter { it.Type == "Subtitle" }.sortedBy { it.Index }, key = { it.Index }) { p ->
                             LignePiste(Pistes.nomSousTitre(p), choixSous.value == p.Index) { choisirSous(p.Index) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** Chapitres du fichier : le chapitre en cours est coché ; toucher = y aller. */
+    @Composable
+    private fun PanneauChapitres() {
+        val l = chapitres.value
+        val pos = lecteur.currentPosition / 1000.0
+        val enCours = l.indexOfLast { it.debut <= pos + 0.5 }.coerceAtLeast(0)
+        val etat = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = (enCours - 3).coerceAtLeast(0))
+        Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable { panneauChap.value = false }) {
+            Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.6f).background(Color(0xF2181818)).clickable(enabled = false) {}
+                .safeDrawingPadding().padding(16.dp)) {
+                Text("Chapitres", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+                LazyColumn(state = etat) {
+                    items(l.size) { i ->
+                        val c = l[i]
+                        LignePiste("${temps((c.debut * 1000).toLong())}   ${c.titre}", i == enCours) {
+                            lecteur.seekTo((c.debut * 1000).toLong()); position.longValue = (c.debut * 1000).toLong(); panneauChap.value = false
                         }
                     }
                 }

@@ -46,6 +46,8 @@ object EtatLecture {
     val volume = mutableFloatStateOf(100f)
     val muet = mutableStateOf(false)
     val pistes = mutableStateOf<List<Piste>>(emptyList())
+    /** Chapitres du fichier (lus sur le serveur) : bouton « Chapitres ». */
+    val chapitres = mutableStateOf<List<fr.pdfl.tv.data.Chapitre>>(emptyList())
     val audio = mutableStateOf<Int?>(null)
     val sous = mutableStateOf<Int?>(null)
     val decalage = mutableLongStateOf(0L)          // décalage des sous-titres (ms), remis à 0 à chaque film
@@ -267,6 +269,8 @@ object Lecteur {
                 l.mpv_set_property_string(h, "sid", sid(sous))
                 l.mpv_set_property_string(h, "force-media-title", f.titre)
                 val url = App.bib.adresseFichier(v.id)
+                EtatLecture.chapitres.value = emptyList()
+                Thread { EtatLecture.chapitres.value = runCatching { runBlocking { App.bib.chapitres(v.id) } }.getOrDefault(emptyList()) }.start()
                 l.mpv_command(h, StringArray(arrayOf("loadfile", url, "replace"), "UTF-8"))
                 rechargement = false
                 var enRechargement = false
