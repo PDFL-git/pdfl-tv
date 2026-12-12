@@ -230,7 +230,11 @@ private fun Menu(actuel: Onglet, ouvert: Boolean, ouvrirMenu: (Boolean) -> Unit,
         Modifier.fillMaxHeight().width(largeur)
             .background(if (ouvert) Brush.horizontalGradient(listOf(Color(0xF2000000), Color(0xCC000000), Color.Transparent)) else Brush.horizontalGradient(listOf(Color(0xCC000000), Color.Transparent)))
             .onFocusChanged { ouvrirMenu(it.hasFocus) }
-            .focusProperties { enter = { if (GardeMenu.pret.value) cibles[actuel] ?: FocusRequester.Default else FocusRequester.Cancel } }
+            .focusProperties {
+                enter = { if (GardeMenu.pret.value) cibles[actuel] ?: FocusRequester.Default else FocusRequester.Cancel }
+                // ← (rien à gauche du menu), ↑ tout en haut, ↓ tout en bas : la sélection reste où elle est (avant : partait « dans le vide »)
+                exit = { d -> if (d == androidx.compose.ui.focus.FocusDirection.Right) FocusRequester.Default else FocusRequester.Cancel }
+            }
             .focusGroup(),
     ) {
         Column(Modifier.fillMaxHeight().padding(vertical = 28.dp), verticalArrangement = Arrangement.Center) {
