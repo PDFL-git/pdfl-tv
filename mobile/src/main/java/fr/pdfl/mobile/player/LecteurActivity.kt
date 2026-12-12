@@ -110,6 +110,8 @@ class LecteurActivity : ComponentActivity() {
     private var pistesAppliquees = false
     private var suivi: Job? = null
     private var enDirect = false
+    private var directUrlActuelle: String? = null
+    private var essaiHls = false
 
     private val titre = mutableStateOf("")
     private val sousTitre = mutableStateOf("")
@@ -224,6 +226,18 @@ class LecteurActivity : ComponentActivity() {
             }
             override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) { majPip(); cadrer() }
             override fun onPlayerError(error: PlaybackException) {
+                if (enDirect && !essaiHls && directUrlActuelle != null && error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED) {
+                    essaiHls = true
+                    lecteur.setMediaItem(
+                        MediaItem.Builder()
+                            .setUri(directUrlActuelle!!)
+                            .setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
+                            .build()
+                    )
+                    lecteur.prepare()
+                    lecteur.play()
+                    return
+                }
                 if (repliAudio(error)) return
                 erreur.value = "Lecture impossible : ${error.errorCodeName}" +
                     if (error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED || error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT)
@@ -254,6 +268,8 @@ class LecteurActivity : ComponentActivity() {
 
     /** Prépare file[rang] : choix venu de la fiche, sinon version / pistes mémorisées, sinon règle de la maison. */
     private fun chargerDirect(url: String, nom: String, groupe: String) {
+        directUrlActuelle = url
+        essaiHls = false
         titre.value = nom
         sousTitre.value = groupe
         erreur.value = ""
