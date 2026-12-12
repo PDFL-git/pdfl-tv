@@ -230,19 +230,29 @@ private fun Menu(actuel: Onglet, ouvert: Boolean, ouvrirMenu: (Boolean) -> Unit,
         }
         LaunchedEffect(Unit) { delay(150); runCatching { fr.requestFocus() } }
     }
+    var enHautMenu by remember { mutableStateOf(false) }
+    var enBasMenu by remember { mutableStateOf(false) }
+    val admin = App.serveur.profil?.admin == true
     Box(
         Modifier.fillMaxHeight().width(largeur)
             .background(if (ouvert) Brush.horizontalGradient(listOf(Color(0xF2000000), Color(0xCC000000), Color.Transparent)) else Brush.horizontalGradient(listOf(Color(0xCC000000), Color.Transparent)))
             .onFocusChanged { ouvrirMenu(it.hasFocus) }
-            .focusProperties {
-                enter = { if (GardeMenu.pret.value) cibles[actuel] ?: FocusRequester.Default else FocusRequester.Cancel }
-                // ← (rien à gauche du menu), ↑ tout en haut, ↓ tout en bas : la sélection reste où elle est (avant : partait « dans le vide »)
-                exit = { d -> if (d == androidx.compose.ui.focus.FocusDirection.Right) FocusRequester.Default else FocusRequester.Cancel }
+            .focusProperties { enter = { if (GardeMenu.pret.value) cibles[actuel] ?: FocusRequester.Default else FocusRequester.Cancel } }
+            // ← (rien à gauche du menu), ↑ sur Recherche, ↓ sur le dernier élément : touche ignorée, la sélection reste où elle est
+            // (avant : elle partait « dans le vide » puis revenait sur Recherche)
+            .onPreviewKeyEvent { k ->
+                if (k.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) false
+                else when (k.key) {
+                    androidx.compose.ui.input.key.Key.DirectionLeft -> true
+                    androidx.compose.ui.input.key.Key.DirectionUp -> enHautMenu
+                    androidx.compose.ui.input.key.Key.DirectionDown -> enBasMenu
+                    else -> false
+                }
             }
             .focusGroup(),
     ) {
         Column(Modifier.fillMaxHeight().padding(vertical = 28.dp), verticalArrangement = Arrangement.Center) {
-            ElementMenu(Icons.Filled.Search, "Recherche", actuel == Onglet.RECHERCHE, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.RECHERCHE))) { choisir(Onglet.RECHERCHE) }
+            ElementMenu(Icons.Filled.Search, "Recherche", actuel == Onglet.RECHERCHE, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.RECHERCHE)).onFocusChanged { enHautMenu = it.isFocused }) { choisir(Onglet.RECHERCHE) }
             ElementMenu(Icons.Filled.Home, "Accueil", actuel == Onglet.ACCUEIL, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.ACCUEIL))) { choisir(Onglet.ACCUEIL) }
             ElementMenu(Icons.Filled.Movie, "Films", actuel == Onglet.FILMS, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.FILMS))) { choisir(Onglet.FILMS) }
             ElementMenu(Icons.Filled.Tv, "Séries", actuel == Onglet.SERIES, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.SERIES))) { choisir(Onglet.SERIES) }
@@ -256,11 +266,12 @@ private fun Menu(actuel: Onglet, ouvert: Boolean, ouvrirMenu: (Boolean) -> Unit,
             ElementMenu(Icons.Filled.Refresh, "Rafraîchir l'accueil", false, ouvert) { fr.pdfl.tv.data.Graine.nouvelle(); CacheAccueil.vider(); choisir(Onglet.ACCUEIL) }
             Spacer(Modifier.height(30.dp))
             // profil : une seule entrée → petite fenêtre « Changer de profil » / « Changer la photo »
-            ElementMenu(null, if (nom.isNotEmpty()) nom else "Changer de profil", false, ouvert, lettre = nom.take(1).uppercase()) {
+            ElementMenu(null, if (nom.isNotEmpty()) nom else "Changer de profil", false, ouvert, lettre = nom.take(1).uppercase(),
+                modifier = if (admin) Modifier else Modifier.onFocusChanged { enBasMenu = it.isFocused }) {
                 if (App.serveur.profil != null) choixProfil = true else profils()
             }
             if (App.serveur.profil?.admin == true) ElementMenu(Icons.Filled.Settings, "Gérer la famille", false, ouvert) { famille() }
-            if (App.serveur.profil?.admin == true) ElementMenu(Icons.Filled.Insights, "Tableau de bord", false, ouvert) { tableau() }
+            if (admin) ElementMenu(Icons.Filled.Insights, "Tableau de bord", false, ouvert, modifier = Modifier.onFocusChanged { enBasMenu = it.isFocused }) { tableau() }
         }
     }
 }
