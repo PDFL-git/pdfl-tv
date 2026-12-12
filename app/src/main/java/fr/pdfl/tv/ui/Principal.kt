@@ -376,24 +376,25 @@ private fun Accueil(ouvrir: (Vignette) -> Unit, cache: CacheRangees = CacheAccue
     }
     Box(Modifier.fillMaxSize()) {
         // fond : image du titre sélectionné en haut à droite, fondue dans le noir
-        Crossfade(choisi, label = "fond", modifier = Modifier.fillMaxWidth().fillMaxHeight(0.72f).align(Alignment.TopEnd)) { e ->
+        // (comme l'appli PC : image / bande-annonce sur toute la largeur et plus haute, rangées plus bas)
+        Crossfade(choisi, label = "fond", modifier = Modifier.fillMaxWidth().fillMaxHeight(0.86f).align(Alignment.TopEnd)) { e ->
             if (e != null) Box(Modifier.fillMaxSize()) {
-                AsyncImage(e.fondGrand ?: e.fond?.replace("/w780/", "/w1280/"), null, contentScale = ContentScale.Crop, alignment = Alignment.TopEnd,
-                    modifier = Modifier.fillMaxWidth(0.75f).fillMaxHeight().align(Alignment.TopEnd))
+                AsyncImage(e.fondGrand ?: e.fond?.replace("/w780/", "/w1280/"), null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter,
+                    modifier = Modifier.fillMaxSize())
             }
         }
         val yt = bandeAnnonce
         AnimatedVisibility(yt != null, enter = fadeIn(), exit = fadeOut(),
-            modifier = Modifier.fillMaxWidth(0.75f).fillMaxHeight(0.72f).align(Alignment.TopEnd)) {
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.86f).align(Alignment.TopEnd)) {
             if (yt != null) BandeAnnonceFond(yt, local = baLocale)
         }
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Couleurs.fond, 0.3f to Couleurs.fond.copy(alpha = 0.92f), 0.55f to Color.Transparent)))
-        Box(Modifier.fillMaxWidth().fillMaxHeight(0.72f).background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Couleurs.fond)))
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Couleurs.fond, 0.26f to Couleurs.fond.copy(alpha = 0.85f), 0.5f to Color.Transparent)))
+        Box(Modifier.fillMaxWidth().fillMaxHeight(0.86f).background(Brush.verticalGradient(0.62f to Color.Transparent, 1f to Couleurs.fond)))
 
         Column(Modifier.fillMaxSize()) {
             // infos du titre sélectionné
             // un peu plus haut qu'avant, avec de l'air sous le résumé avant la première rangée
-            Box(Modifier.fillMaxWidth().fillMaxHeight(0.49f).padding(start = 28.dp, top = 36.dp, bottom = 22.dp)) {
+            Box(Modifier.fillMaxWidth().fillMaxHeight(0.6f).padding(start = 28.dp, top = 36.dp, bottom = 22.dp), contentAlignment = Alignment.BottomStart) {
                 choisi?.let { InfosEnTete(it) }
             }
             androidx.compose.runtime.CompositionLocalProvider(LocalSonSurCartes provides true) {
