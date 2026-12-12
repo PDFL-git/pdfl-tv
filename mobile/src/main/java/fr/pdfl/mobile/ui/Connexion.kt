@@ -155,7 +155,7 @@ fun EcranProfils(pile: Pile) {
         if (p.code) { pile.aller(Ecran.Code(p)); return }
         portee.launch {
             runCatching { App.bib.ouvrirProfil(p.id, null) }
-                .onSuccess { r -> s.jetonProfil = r.jeton; s.profil = r.profil ?: p; MemoireOnglet.onglet.value = Onglet.ACCUEIL; pile.remplacerTout(Ecran.Principal) }
+                .onSuccess { r -> s.jetonProfil = r.jeton; s.profil = r.profil ?: p; Cache.vider(); MemoireOnglet.onglet.value = Onglet.ACCUEIL; pile.remplacerTout(Ecran.Principal) }
                 .onFailure {
                     if (it is ErreurServeur && it.code == 401) { s.jetonAppareil = ""; pile.remplacerTout(Ecran.Autoriser) }
                     else erreur = it.message ?: "erreur"
@@ -206,7 +206,7 @@ fun EcranCode(pile: Pile, p: Profil) {
     val valider: () -> Unit = {
         portee.launch {
             runCatching { App.bib.ouvrirProfil(p.id, code) }
-                .onSuccess { r -> s.jetonProfil = r.jeton; s.profil = r.profil ?: p; MemoireOnglet.onglet.value = Onglet.ACCUEIL; pile.remplacerTout(Ecran.Principal) }
+                .onSuccess { r -> s.jetonProfil = r.jeton; s.profil = r.profil ?: p; Cache.vider(); MemoireOnglet.onglet.value = Onglet.ACCUEIL; pile.remplacerTout(Ecran.Principal) }
                 .onFailure { erreur = it.message ?: "Code incorrect"; code = "" }
         }
     }

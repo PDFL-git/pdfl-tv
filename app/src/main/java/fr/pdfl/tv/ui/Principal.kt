@@ -110,6 +110,11 @@ object CacheSports : CacheRangees()
 /** Pages des ligues (une jaquette de l'onglet Sports) : une mémoire par ligue. */
 private val cachesLigues = mutableMapOf<String, CacheRangees>()
 
+/** Changement de profil : tout ce qui est gardé en mémoire est oublié (sinon « Continuer à regarder »… du profil d'avant restait affiché). */
+fun viderCachesProfil() {
+    CacheAccueil.vider(); CacheDecouvrir.vider(); CacheConcerts.vider(); CacheSports.vider(); cachesLigues.clear(); MemoireGrille.vider()
+}
+
 /** Page d'une ligue : ses vidéos sur le NAS, puis toutes celles de C411. */
 @Composable
 fun EcranLigue(pile: Pile, id: String) {
