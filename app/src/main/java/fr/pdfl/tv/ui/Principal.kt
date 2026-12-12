@@ -724,24 +724,37 @@ private fun Recherche(ouvrir: (Vignette) -> Unit) {
 private fun EcranDirect(lancer: (ChaineDirect) -> Unit) {
     var chaines by remember { mutableStateOf<List<ChaineDirect>?>(null) }
     var erreur by remember { mutableStateOf("") }
+    var essai by remember { mutableStateOf(0) }
     val premier = remember { FocusRequester() }
+    val frRetry = remember { FocusRequester() }
 
-    LaunchedEffect(Unit) {
-        runCatching { Direct.chargerChaines(App.serveur.http) }
+    LaunchedEffect(essai) {
+        erreur = ""
+        chaines = null
+        runCatching { Direct.chargerChaines(App.serveur) }
             .onSuccess { chaines = it }
             .onFailure { erreur = it.message ?: "Erreur Dispatcharr" }
     }
-    LaunchedEffect(chaines?.isNotEmpty()) {
+    LaunchedEffect(chaines, erreur) {
         if (!chaines.isNullOrEmpty()) { delay(150); runCatching { premier.requestFocus() } }
+        else if (erreur.isNotEmpty() || chaines?.isEmpty() == true) { delay(150); runCatching { frRetry.requestFocus() } }
     }
 
     Column(Modifier.fillMaxSize().padding(top = 28.dp)) {
         Text("Direct", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 28.dp, bottom = 12.dp))
         val liste = chaines
         when {
-            erreur.isNotEmpty() -> Text("Impossible de charger Dispatcharr : $erreur", color = Couleurs.gris, modifier = Modifier.padding(48.dp))
-            liste == null -> Text("Chargement des chaînes…", color = Couleurs.gris, modifier = Modifier.padding(48.dp))
-            liste.isEmpty() -> Text("Aucune chaîne trouvée sur Dispatcharr.", color = Couleurs.gris, modifier = Modifier.padding(48.dp))
+            erreur.isNotEmpty() -> Column(Modifier.padding(48.dp)) {
+                Text("Impossible de charger Dispatcharr (${Direct.urlActive(App.serveur)}) : $erreur", color = Color.White, fontSize = 18.sp)
+                Spacer(Modifier.height(20.dp))
+                Bouton("Réessayer", principal = true, modifier = Modifier.focusRequester(frRetry)) { essai++ }
+            }
+            liste == null -> Text("Chargement des chaînes depuis ${Direct.urlActive(App.serveur)}…", color = Couleurs.gris, fontSize = 18.sp, modifier = Modifier.padding(48.dp))
+            liste.isEmpty() -> Column(Modifier.padding(48.dp)) {
+                Text("Aucune chaîne trouvée sur ${Direct.urlActive(App.serveur)}.", color = Color.White, fontSize = 18.sp)
+                Spacer(Modifier.height(20.dp))
+                Bouton("Réessayer", principal = true, modifier = Modifier.focusRequester(frRetry)) { essai++ }
+            }
             else -> DefilementNetflix(0.1f) {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(COLONNES),
