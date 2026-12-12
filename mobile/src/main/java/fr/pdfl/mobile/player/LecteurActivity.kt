@@ -109,6 +109,7 @@ class LecteurActivity : ComponentActivity() {
     private var sous: Int? = null
     private var pistesAppliquees = false
     private var suivi: Job? = null
+    private var enDirect = false
 
     private val titre = mutableStateOf("")
     private val sousTitre = mutableStateOf("")
@@ -188,11 +189,15 @@ class LecteurActivity : ComponentActivity() {
             hide(WindowInsetsCompat.Type.systemBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
+        val directUrl = intent.getStringExtra("direct_url")
+        enDirect = directUrl != null
         file = intent.getStringArrayListExtra("ids") ?: arrayListOf()
-        if (file.isEmpty()) { finish(); return }
+        if (!enDirect && file.isEmpty()) { finish(); return }
 
         val s = App.serveur
-        val donnees = OkHttpDataSource.Factory(s.http).setDefaultRequestProperties(mapOf("Authorization" to (s.entete() ?: "")))
+        val donnees = OkHttpDataSource.Factory(s.http).apply {
+            if (!enDirect) setDefaultRequestProperties(mapOf("Authorization" to (s.entete() ?: "")))
+        }
         compat = sonDecode
         // décodeurs du téléphone d'abord ; FFmpeg pour ce qu'il ne sait pas lire (TrueHD, DTS, DTS-HD…)
         val rendus = DefaultRenderersFactory(this)
@@ -208,7 +213,7 @@ class LecteurActivity : ComponentActivity() {
             override fun onPlaybackStateChanged(state: Int) {
                 attente.value = state == Player.STATE_BUFFERING || state == Player.STATE_IDLE
                 if (state == Player.STATE_READY) dureeMs.longValue = lecteur.duration.coerceAtLeast(0)
-                if (state == Player.STATE_ENDED) finDuFilm()
+                if (state == Player.STATE_ENDED && !enDirect) finDuFilm()
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) { enPause.value = !isPlaying; majPip() }
             override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
@@ -229,11 +234,36 @@ class LecteurActivity : ComponentActivity() {
 
         setContent { ThemePdfl { Ecran() } }
         horloge.post(tic)
-        lifecycleScope.launch { charger(intent.getStringExtra("version"), intent.getIntExtra("audio", Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE },
-            intent.getIntExtra("sous", Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE }, intent.getLongExtra("debut", 0L)) }
+        if (enDirect && directUrl != null) {
+            chargerDirect(
+                url = directUrl,
+                nom = intent.getStringExtra("direct_titre") ?: "Direct",
+                groupe = intent.getStringExtra("direct_groupe") ?: "",
+            )
+        } else {
+            lifecycleScope.launch {
+                charger(
+                    intent.getStringExtra("version"),
+                    intent.getIntExtra("audio", Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE },
+                    intent.getIntExtra("sous", Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE },
+                    intent.getLongExtra("debut", 0L),
+                )
+            }
+        }
     }
 
     /** Prépare file[rang] : choix venu de la fiche, sinon version / pistes mémorisées, sinon règle de la maison. */
+    private fun chargerDirect(url: String, nom: String, groupe: String) {
+        titre.value = nom
+        sousTitre.value = groupe
+        erreur.value = ""
+        pistesAppliquees = true
+        lecteur.setMediaItem(MediaItem.fromUri(url))
+        lecteur.prepare()
+        lecteur.play()
+        montrerBarre()
+    }
+
     private suspend fun charger(versionDemandee: String?, audioDemande: Int?, sousDemande: Int?, debutS: Long) {
         attente.value = true
         val e = runCatching { App.bib.fiche(file[rang]) }.getOrNull()
