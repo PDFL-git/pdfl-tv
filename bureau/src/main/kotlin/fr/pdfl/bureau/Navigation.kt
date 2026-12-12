@@ -21,7 +21,7 @@ import fr.pdfl.tv.data.Profil
 import kotlinx.coroutines.delay
 
 object Couleurs {
-    val fond = Color(0xFF141414)
+    val fond = Color(0xFF000000)       // noir partout, comme la Shield
     /** Couleur d'accent (rose des prez PDFL ; s'appelait « rouge » du temps du style Netflix). */
     val rouge = Color(0xFFFF1493)
     val violet = Color(0xFFC084FC)

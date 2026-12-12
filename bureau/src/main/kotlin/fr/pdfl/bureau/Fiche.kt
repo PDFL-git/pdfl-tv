@@ -58,6 +58,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -164,20 +168,53 @@ fun EcranFiche(pile: Pile, id: String) {
         val sousPiste: Piste? = if (sous == -1) null else pistes.firstOrNull { it.Type == "Subtitle" && it.Index == sous } ?: Pistes.sousTitreSelon(pistes, audioPiste)
         val memoriser: (String?, Int?, Int?) -> Unit = { ve, a, st -> portee.launch { runCatching { App.bib.memoriserChoix(id, ve, a, st ?: -1) } } }
 
-        BoxWithConstraints(Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
             val hautImage = maxHeight * 0.72f
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 80.dp)) {
-                // ---- grande image + titre + boutons ----
-                item {
+            val hEcran = constraints.maxHeight.toFloat()
+            val liste = androidx.compose.foundation.lazy.rememberLazyListState()
+            // comme la Shield : le fond (image / bande-annonce) va jusque sous Audio / Sous-titres (fin du résumé),
+            // le noir commence là et monte avec la page ; saga : image plein écran, fixe.
+            val borne = if (x.estSaga) "" else "resume"
+            fun limiteDe(h: Float): Float {
+                if (borne == "") return h
+                val infos = liste.layoutInfo
+                val b = infos.visibleItemsInfo.firstOrNull { it.key == borne }
+                return when {
+                    b != null -> (b.offset - infos.viewportStartOffset + b.size).toFloat()
+                    liste.firstVisibleItemIndex > 1 -> 0f
+                    else -> h
+                }.coerceIn(0f, h)
+            }
+            var hauteurFond by remember(x.id) { mutableStateOf(0f) }
+            LaunchedEffect(x.id, hEcran) {
+                androidx.compose.runtime.snapshotFlow { if (liste.firstVisibleItemIndex == 0 && liste.firstVisibleItemScrollOffset == 0) limiteDe(hEcran) else -1f }
+                    .collect { if (it > 0f) hauteurFond = it }
+            }
+            val densite = androidx.compose.ui.platform.LocalDensity.current
+            // bande-annonce : films et séries seulement (pas les sagas ni le sport)
+            val yt = if ((x.estFilm || x.estSerie) && !x.estSaga && x.sport == null) x.bandeAnnonce ?: x.bandesAnnonces.firstOrNull()?.yt else null
+            Box(Modifier.fillMaxWidth().then(if (hauteurFond > 0f) Modifier.height(with(densite) { hauteurFond.toDp() }) else Modifier.fillMaxSize())
+                .graphicsLayer { translationY = if (hauteurFond > 0f) (limiteDe(hEcran) - hauteurFond).coerceAtMost(0f) else 0f }) {
+                val jaq = x.sport
+                if (jaq != null && (x.fondGrand ?: x.fond) == null) fr.pdfl.tv.sport.JaquetteSport(jaq, Modifier.fillMaxSize())        // sport : jaquette de la ligue
+                else AsyncImage(x.fondGrand ?: x.fond, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
+                BandeAnnonceFond(yt, x.bandeAnnonceLocale && yt == x.bandeAnnonce, coinSon = null)
+                val ba = yt != null && BandeAnnonce.affichee.value && BandeAnnonce.enCours.value == yt
+                Box(Modifier.fillMaxSize().background(if (ba) Brush.horizontalGradient(0f to Color(0xCC000000), 0.3f to Color(0x66000000), 0.55f to Color.Transparent)
+                    else Brush.horizontalGradient(0f to Color(0xF0000000), 0.3f to Color(0xAA000000), 0.6f to Color.Transparent)))
+            }
+            // noir sous la limite (fondu de 70 dp au-dessus)
+            Box(Modifier.fillMaxSize().drawBehind {
+                val l = limiteDe(size.height); val fondu = 70.dp.toPx()
+                if (l > 0f) drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = l - fondu, endY = l),
+                    topLeft = Offset(0f, (l - fondu).coerceAtLeast(0f)), size = Size(size.width, minOf(fondu, l)))
+                drawRect(Color.Black, topLeft = Offset(0f, l), size = Size(size.width, size.height - l))
+            })
+            LazyColumn(Modifier.fillMaxSize(), state = liste, contentPadding = PaddingValues(bottom = 80.dp)) {
+                // ---- titre + boutons (le fond est dessiné derrière la liste) ----
+                item(key = "haut") {
                     Box(Modifier.fillMaxWidth().height(hautImage)) {
-                        val jaq = x.sport
-                        if (jaq != null && (x.fondGrand ?: x.fond) == null) fr.pdfl.tv.sport.JaquetteSport(jaq, Modifier.fillMaxSize())        // sport : jaquette de la ligue
-                        else AsyncImage(x.fondGrand ?: x.fond, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
-                        BandeAnnonceFond(x.bandeAnnonce ?: x.bandesAnnonces.firstOrNull()?.yt, x.bandeAnnonceLocale && x.bandeAnnonce != null, coinSon = Modifier.align(Alignment.BottomEnd).padding(end = 56.dp, bottom = 40.dp))
-                        val ba = BandeAnnonce.affichee.value && BandeAnnonce.enCours.value == (x.bandeAnnonce ?: x.bandesAnnonces.firstOrNull()?.yt)
-                        Box(Modifier.fillMaxSize().background(if (ba) Brush.horizontalGradient(0f to Color(0xAA000000), 0.38f to Color(0x22000000), 0.6f to Color.Transparent)
-                            else Brush.horizontalGradient(0f to Color(0xE6000000), 0.5f to Color(0x55000000), 0.75f to Color.Transparent)))
-                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient((if (ba) 0.78f else 0.55f) to Color.Transparent, 1f to Couleurs.fond)))
+                        BoutonSonBandeAnnonce(yt, Modifier.align(Alignment.BottomEnd).padding(end = 56.dp, bottom = 40.dp))
                         Column(Modifier.align(Alignment.BottomStart).padding(start = 56.dp, bottom = 26.dp).fillMaxWidth(0.5f)) {
                             if (x.logo != null) AsyncImage(x.logo, x.titre, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
                                 modifier = Modifier.height(140.dp).fillMaxWidth(0.8f))
@@ -404,7 +441,7 @@ fun EcranFiche(pile: Pile, id: String) {
                     }
                 }
                 // ---- résumé + distribution ----
-                item {
+                item(key = "resume") {
                     Row(Modifier.padding(horizontal = 56.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(48.dp)) {
                         Column(Modifier.weight(0.62f)) {
                             if (x.slogan.isNotEmpty()) Text(x.slogan, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))

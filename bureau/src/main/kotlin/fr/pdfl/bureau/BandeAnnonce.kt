@@ -395,7 +395,7 @@ object BandeAnnonce {
  * l'écran disparaît ou quand un film démarre. Bouton son en bas à droite.
  */
 @Composable
-fun BoxScope.BandeAnnonceFond(yt: String?, local: Boolean = false, delai: Long = 2500, coinSon: Modifier = Modifier.align(Alignment.BottomEnd).padding(end = 56.dp, bottom = 40.dp)) {
+fun BoxScope.BandeAnnonceFond(yt: String?, local: Boolean = false, delai: Long = 2500, coinSon: Modifier? = Modifier.align(Alignment.BottomEnd).padding(end = 56.dp, bottom = 40.dp)) {
     if (yt == null || !Reglages.bandesAnnonces.value) return
     var demarree by remember(yt) { mutableStateOf(false) }
     LaunchedEffect(yt) { BandeAnnonce.precharger(yt, local); delay(if (local) 1500 else delai); demarree = true; BandeAnnonce.lire(yt, local) }
@@ -420,9 +420,16 @@ fun BoxScope.BandeAnnonceFond(yt: String?, local: Boolean = false, delai: Long =
             }
         }
     }
-    if (visible) {
+    if (visible && coinSon != null) BoutonSonBandeAnnonce(yt, coinSon)
+}
+
+/** Bouton son de la bande-annonce [yt], visible seulement pendant qu'elle passe (à placer où on veut). */
+@Composable
+fun BoutonSonBandeAnnonce(yt: String?, modifier: Modifier) {
+    if (yt == null || !(BandeAnnonce.affichee.value && BandeAnnonce.enCours.value == yt)) return
+    run {
         val muet = BandeAnnonce.muet.value
-        Box(coinSon.size(44.dp).clip(CircleShape).border(2.dp, Color(0xB3FFFFFF), CircleShape).background(Color(0x66000000)).main()
+        Box(modifier.size(44.dp).clip(CircleShape).border(2.dp, Color(0xB3FFFFFF), CircleShape).background(Color(0x66000000)).main()
             .clickable { BandeAnnonce.changerMuet(!muet) }, contentAlignment = Alignment.Center) {
             Icon(if (muet) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp, if (muet) "Activer le son" else "Couper le son",
                 tint = Color.White, modifier = Modifier.size(24.dp))
