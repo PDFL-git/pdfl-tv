@@ -106,7 +106,16 @@ fun BandeAnnonceFond(id: String, son: Boolean = false, local: Boolean = false) {
     // l'écran passe derrière le lecteur du film : la bande-annonce s'arrête (sinon elle garde la sortie son
     // et le film ne peut plus envoyer son DTS / TrueHD à l'ampli : AUDIO_TRACK_WRITE_FAILED)
     val vue = androidx.compose.runtime.remember { arrayOfNulls<WebView>(1) }
-    SuivreCycle({ vue[0]?.onPause() }, { vue[0]?.onResume() })
+    // à l'arrêt : vidéo YouTube mise en pause ET muette (sinon, quand le film se met en pause et rend la sortie son,
+    // la bande-annonce restée derrière reprenait avec le son) ; au retour sur la fiche : elle repart (avec le son s'il était activé)
+    SuivreCycle({
+        vue[0]?.evaluateJavascript("try{ if (lecteur) { lecteur.mute(); lecteur.pauseVideo(); } }catch(e){}", null)
+        vue[0]?.onPause(); vue[0]?.pauseTimers()
+    }, {
+        vue[0]?.resumeTimers(); vue[0]?.onResume()
+        val sonOn = son || SonBandeAnnonce.actif.value
+        vue[0]?.evaluateJavascript("try{ if (lecteur) { ${if (sonOn) "lecteur.unMute(); lecteur.setVolume(100);" else "lecteur.mute();"} lecteur.playVideo(); } }catch(e){}", null)
+    })
     AndroidView(
         factory = { ctx ->
             WebView(ctx).also { vue[0] = it }.apply {
