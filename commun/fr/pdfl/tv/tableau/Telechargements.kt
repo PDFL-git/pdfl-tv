@@ -98,9 +98,10 @@ fun ListeTelechargements(
                     item(key = "titre-$nom") { Tx("$nom (${lignes.size})", 18, Color(0xFFC084FC), gras = true, modifier = Modifier.padding(top = 8.dp)) }
                     items(lignes, key = { it.id }) { d ->
                     Ligne(d, image, Modifier.then(if (tete == d.id) Modifier.focusRequester(premier) else Modifier), ouvrir,
-                        annuler?.let { a -> { portee.launch { runCatching { a(d.id) }; tour++ } } },
-                        decider?.let { dc -> { oui: Boolean -> portee.launch { runCatching { dc(d.id, oui) }.onFailure { erreur = it.message ?: "erreur" }; refocus++; tour++ } } }, admin,
-                        accepterGratuit?.takeIf { cpt?.proposer == true }?.let { ag -> { portee.launch { runCatching { ag(d.id) }.onFailure { erreur = it.message ?: "erreur" }; refocus++; tour++ } } },
+                        // après une action : liste relue tout de suite, PUIS sélection remise sur la 1re ligne (la ligne choisie a pu disparaître)
+                        annuler?.let { a -> { portee.launch { runCatching { a(d.id) }; runCatching { charger() }.onSuccess { l = it }; refocus++; tour++ } } },
+                        decider?.let { dc -> { oui: Boolean -> portee.launch { runCatching { dc(d.id, oui) }.onFailure { erreur = it.message ?: "erreur" }; runCatching { charger() }.onSuccess { l = it }; refocus++; tour++ } } }, admin,
+                        accepterGratuit?.takeIf { cpt?.proposer == true }?.let { ag -> { portee.launch { runCatching { ag(d.id) }.onFailure { erreur = it.message ?: "erreur" }; runCatching { charger() }.onSuccess { l = it }; refocus++; tour++ } } },
                         cpt?.dl)
                     }
                 }
@@ -108,7 +109,11 @@ fun ListeTelechargements(
         }
     }
     if (tele) LaunchedEffect(l?.isNotEmpty()) { if (l?.isNotEmpty() == true) { delay(150); runCatching { premier.requestFocus() } } }
-    if (tele) LaunchedEffect(l, refocus) { if (refocus > 0 && l?.isNotEmpty() == true) { delay(120); runCatching { premier.requestFocus() } } }
+    // (une seule fois par action : avant, chaque relecture de la liste, toutes les 3 s, ramenait la sélection en tête)
+    if (tele) LaunchedEffect(refocus) {
+        if (refocus == 0) return@LaunchedEffect
+        repeat(12) { delay(120); if (l?.isNotEmpty() == true && runCatching { premier.requestFocus() }.isSuccess) return@LaunchedEffect }
+    }
 }
 
 @Composable

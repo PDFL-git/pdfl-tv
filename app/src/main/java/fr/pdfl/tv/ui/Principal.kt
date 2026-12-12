@@ -161,7 +161,11 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
                     charger = { App.bib.telechargements() },
                     image = { url, m -> AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = m) },
                     ouvrir = { pile.aller(Ecran.Fiche(it)) },
-                    annuler = if (App.serveur.profil?.admin == true) { id -> App.bib.annulerTelechargement(id) } else null,
+                    annuler = if (App.serveur.profil?.admin == true) { id ->
+                        GardeMenu.pret.value = false          // la ligne peut disparaître : le menu ne prend pas la sélection en attendant
+                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch { delay(3000); GardeMenu.pret.value = true }
+                        App.bib.annulerTelechargement(id)
+                    } else null,
                     tele = true,
                     decider = { id, oui ->
                         // la ligne va disparaître : le menu de gauche ne doit pas prendre la sélection en attendant
@@ -242,9 +246,9 @@ private fun Menu(actuel: Onglet, ouvert: Boolean, ouvrirMenu: (Boolean) -> Unit,
             ElementMenu(Icons.Filled.Home, "Accueil", actuel == Onglet.ACCUEIL, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.ACCUEIL))) { choisir(Onglet.ACCUEIL) }
             ElementMenu(Icons.Filled.Movie, "Films", actuel == Onglet.FILMS, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.FILMS))) { choisir(Onglet.FILMS) }
             ElementMenu(Icons.Filled.Tv, "Séries", actuel == Onglet.SERIES, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.SERIES))) { choisir(Onglet.SERIES) }
-            ElementMenu(Icons.Filled.Schedule, "À venir", actuel == Onglet.MA_LISTE, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.MA_LISTE))) { choisir(Onglet.MA_LISTE) }
             ElementMenu(Icons.Filled.MusicNote, "Concerts", actuel == Onglet.CONCERTS, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.CONCERTS))) { choisir(Onglet.CONCERTS) }
             ElementMenu(Icons.Filled.SportsSoccer, "Sports", actuel == Onglet.SPORTS, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.SPORTS))) { choisir(Onglet.SPORTS) }
+            ElementMenu(Icons.Filled.Schedule, "À venir", actuel == Onglet.MA_LISTE, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.MA_LISTE))) { choisir(Onglet.MA_LISTE) }
             ElementMenu(Icons.Filled.Download, "Téléchargements", actuel == Onglet.TELECHARGEMENTS, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.TELECHARGEMENTS))) { choisir(Onglet.TELECHARGEMENTS) }
             val nn = fr.pdfl.tv.data.CentreNotifications.liste.value.count { !it.lu }
             ElementMenu(Icons.Filled.Notifications, if (nn > 0) "Notifications ($nn)" else "Notifications", nn > 0, ouvert) { PanneauNotifs.ouvert.value = true }
