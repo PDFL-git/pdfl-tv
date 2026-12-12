@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Pause
@@ -560,7 +561,7 @@ class LecteurActivity : ComponentActivity() {
                     Text(titre.value + if (sousTitre.value.isNotEmpty()) " · ${sousTitre.value}" else "", color = Color.White, fontSize = 20.sp,
                         fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
                     if (rang + 1 < file.size) BoutonLecteur(Icons.Filled.SkipNext, "Suivant") { finDuFilm() }
-                    if (chapitres.value.size > 1) BoutonLecteur(androidx.compose.material.icons.Icons.Filled.FormatListBulleted, "Chapitres") { panneauChap.value = true }
+                    if (chapitres.value.size > 1) BoutonLecteur(Icons.AutoMirrored.Filled.List, "Chapitres") { panneauChap.value = true }
                     BoutonLecteur(Icons.Filled.Subtitles, "Audio et sous-titres") { panneau.value = true }
                     BoutonLecteur(Icons.Filled.Info, if (infos.value) "Masquer les infos" else "Infos") { basculerInfos() }
                 }
