@@ -393,15 +393,15 @@ private fun EcranDirect() {
         erreur.isNotEmpty() -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Impossible de charger Dispatcharr (${Direct.urlActive(App.serveur)}) : $erreur", color = Color.White, textAlign = TextAlign.Center)
             Spacer(Modifier.height(16.dp))
-            Button(onClick = { essai++ }, colors = ButtonDefaults.buttonColors(containerColor = Couleurs.rouge)) { Text("Réessayer") }
+            Button(onClick = { essai++ }, colors = ButtonDefaults.buttonColors(containerColor = Couleurs.rose)) { Text("Réessayer") }
         }
         liste == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = Couleurs.rouge)
+            CircularProgressIndicator(color = Couleurs.rose)
         }
         liste.isEmpty() -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Aucune chaîne trouvée.", color = Color.White)
             Spacer(Modifier.height(16.dp))
-            Button(onClick = { essai++ }, colors = ButtonDefaults.buttonColors(containerColor = Couleurs.rouge)) { Text("Réessayer") }
+            Button(onClick = { essai++ }, colors = ButtonDefaults.buttonColors(containerColor = Couleurs.rose)) { Text("Réessayer") }
         }
         else -> LazyVerticalGrid(
             columns = GridCells.Fixed(3),
