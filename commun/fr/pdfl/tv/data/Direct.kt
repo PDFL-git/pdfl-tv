@@ -18,7 +18,7 @@ object Direct {
     var urlLocale: String = "http://192.168.1.79:9191/output/m3u"
 
     /** Adresse extérieure de Dispatcharr (depuis l'extérieur, ex. chez ton père). */
-    var urlExterieure: String = "https://pdfl-duckdns.org/output/m3u"
+    var urlExterieure: String = "https://pdfl-direct.duckdns.org/output/m3u"
 
     fun urlActive(serveur: Serveur): String = if (serveur.dehors) urlExterieure else urlLocale
 
