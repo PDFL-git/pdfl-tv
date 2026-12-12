@@ -110,6 +110,7 @@ class LecteurActivity : ComponentActivity() {
     private var sous: Int? = null
     private var pistesAppliquees = false
     private var suivi: Job? = null
+    private var enDirect = false
 
     // état de l'écran
     private val titre = mutableStateOf("")
@@ -163,12 +164,15 @@ class LecteurActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         App.preparer(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val directUrl = intent.getStringExtra("direct_url")
+        enDirect = directUrl != null
         file = intent.getStringArrayListExtra("ids") ?: arrayListOf()
-        if (file.isEmpty()) { finish(); return }
+        if (!enDirect && file.isEmpty()) { finish(); return }
 
         val s = App.serveur
-        val donnees = OkHttpDataSource.Factory(s.http).setDefaultRequestProperties(mapOf("Authorization" to (s.entete() ?: "")))
-            .setTransferListener(mesures)   // octets reçus, pour le débit en direct du panneau d'infos
+        val donnees = OkHttpDataSource.Factory(s.http).apply {
+            if (!enDirect) setDefaultRequestProperties(mapOf("Authorization" to (s.entete() ?: "")))
+        }.setTransferListener(mesures)   // octets reçus, pour le débit en direct du panneau d'infos
         // le son n'a pas pu être envoyé tel quel à l'ampli (AUDIO_TRACK_WRITE_FAILED : ampli éteint, mauvaise entrée…) :
         // son décodé par l'appareil jusqu'à ce que l'appli soit fermée (pas retenu : l'ampli peut revenir)
         compat = sonDecode
@@ -192,7 +196,7 @@ class LecteurActivity : ComponentActivity() {
             override fun onTracksChanged(tracks: Tracks) { if (!pistesAppliquees && !tracks.isEmpty) { pistesAppliquees = true; appliquerPistes() } }
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_READY) dureeMs.longValue = lecteur.duration.coerceAtLeast(0)
-                if (state == Player.STATE_ENDED) finDuFilm()
+                if (state == Player.STATE_ENDED && !enDirect) finDuFilm()
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) { enPause.value = !isPlaying }
             override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
@@ -215,14 +219,39 @@ class LecteurActivity : ComponentActivity() {
             ) { ThemePdfl { Ecran() } }
         }
         horloge.post(tic)
-        lifecycleScope.launch { charger(intent.getStringExtra("version"), intent.getIntExtra("audio", Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE },
-            intent.getIntExtra("sous", Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE }, intent.getLongExtra("debut", 0L)) }
+        if (enDirect && directUrl != null) {
+            chargerDirect(
+                url = directUrl,
+                nom = intent.getStringExtra("direct_titre") ?: "Direct",
+                groupe = intent.getStringExtra("direct_groupe") ?: "",
+            )
+        } else {
+            lifecycleScope.launch {
+                charger(
+                    intent.getStringExtra("version"),
+                    intent.getIntExtra("audio", Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE },
+                    intent.getIntExtra("sous", Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE },
+                    intent.getLongExtra("debut", 0L),
+                )
+            }
+        }
     }
 
     /**
      * Prépare le titre file[rang]. Sans choix venu de la fiche : version / pistes mémorisées pour ce profil,
      * sinon règle de la maison. debutS : secondes ; négatif = reprendre là où on s'était arrêté (−5 s).
      */
+    private fun chargerDirect(url: String, nom: String, groupe: String) {
+        titre.value = nom
+        sousTitre.value = groupe
+        erreur.value = ""
+        pistesAppliquees = true
+        lecteur.setMediaItem(MediaItem.fromUri(url))
+        lecteur.prepare()
+        lecteur.play()
+        montrerBarre()
+    }
+
     private suspend fun charger(versionDemandee: String?, audioDemande: Int?, sousDemande: Int?, debutS: Long) {
         val e = runCatching { App.bib.fiche(file[rang]) }.getOrNull()
         if (e == null) { erreur.value = "Titre introuvable sur le serveur"; barre.value = true; return }
@@ -437,8 +466,8 @@ class LecteurActivity : ComponentActivity() {
                 KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE -> {
                     if (lecteur.isPlaying) lecteur.pause() else lecteur.play(); signaler(); focusVoulu.value = "lecture"; montrerBarre()
                 }
-                KeyEvent.KEYCODE_DPAD_LEFT -> { avancer(if (event.repeatCount > 4) -30_000 else -10_000); focusVoulu.value = "barre"; montrerBarre() }
-                KeyEvent.KEYCODE_DPAD_RIGHT -> { avancer(if (event.repeatCount > 4) 30_000 else 10_000); focusVoulu.value = "barre"; montrerBarre() }
+                KeyEvent.KEYCODE_DPAD_LEFT -> { if (!enDirect) { avancer(if (event.repeatCount > 4) -30_000 else -10_000); focusVoulu.value = "barre" } else focusVoulu.value = "lecture"; montrerBarre() }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> { if (!enDirect) { avancer(if (event.repeatCount > 4) 30_000 else 10_000); focusVoulu.value = "barre" } else focusVoulu.value = "lecture"; montrerBarre() }
                 KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> { focusVoulu.value = "lecture"; montrerBarre() }
             }
             return true
@@ -520,49 +549,55 @@ class LecteurActivity : ComponentActivity() {
                 if (erreur.value.isNotEmpty()) Text(erreur.value, color = Couleurs.rouge, fontSize = 18.sp, modifier = Modifier.padding(top = 12.dp))
             }
             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 56.dp, vertical = 36.dp)) {
-                val d = dureeMs.longValue.coerceAtLeast(1)
-                val p = position.longValue
-                // barre de progression : sélectionnable, ← → pour reculer / avancer de 10 s
-                val srcBarre = remember { MutableInteractionSource() }
-                val surBarre by srcBarre.collectIsFocusedAsState()
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f).height(28.dp).focusRequester(frBarre)
-                        .onKeyEvent { e ->
-                            if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
-                            when (e.key) {
-                                Key.DirectionLeft -> { avancer(-10_000); true }
-                                Key.DirectionRight -> { avancer(10_000); true }
-                                Key.DirectionCenter, Key.Enter -> { if (lecteur.isPlaying) lecteur.pause() else lecteur.play(); true }
-                                else -> false
+                if (!enDirect) {
+                    val d = dureeMs.longValue.coerceAtLeast(1)
+                    val p = position.longValue
+                    // barre de progression : sélectionnable, ← → pour reculer / avancer de 10 s
+                    val srcBarre = remember { MutableInteractionSource() }
+                    val surBarre by srcBarre.collectIsFocusedAsState()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f).height(28.dp).focusRequester(frBarre)
+                            .onKeyEvent { e ->
+                                if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
+                                when (e.key) {
+                                    Key.DirectionLeft -> { avancer(-10_000); true }
+                                    Key.DirectionRight -> { avancer(10_000); true }
+                                    Key.DirectionCenter, Key.Enter -> { if (lecteur.isPlaying) lecteur.pause() else lecteur.play(); true }
+                                    else -> false
+                                }
+                            }
+                            .focusable(interactionSource = srcBarre), contentAlignment = Alignment.CenterStart) {
+                            val f = (p.toFloat() / d).coerceIn(0f, 1f)
+                            val h = if (surBarre) 8.dp else 5.dp
+                            Box(Modifier.fillMaxWidth().height(h).clip(RoundedCornerShape(4.dp)).background(Color(0x55FFFFFF))) {
+                                Box(Modifier.fillMaxWidth(f).height(h).background(Couleurs.rouge))
+                            }
+                            // pastille au bout de la barre
+                            Box(Modifier.fillMaxWidth(f.coerceAtLeast(0.001f)), contentAlignment = Alignment.CenterEnd) {
+                                Box(Modifier.size(if (surBarre) 22.dp else 14.dp).clip(RoundedCornerShape(50)).background(if (surBarre) Color.White else Couleurs.rouge))
                             }
                         }
-                        .focusable(interactionSource = srcBarre), contentAlignment = Alignment.CenterStart) {
-                        val f = (p.toFloat() / d).coerceIn(0f, 1f)
-                        val h = if (surBarre) 8.dp else 5.dp
-                        Box(Modifier.fillMaxWidth().height(h).clip(RoundedCornerShape(4.dp)).background(Color(0x55FFFFFF))) {
-                            Box(Modifier.fillMaxWidth(f).height(h).background(Couleurs.rouge))
-                        }
-                        // pastille au bout de la barre
-                        Box(Modifier.fillMaxWidth(f.coerceAtLeast(0.001f)), contentAlignment = Alignment.CenterEnd) {
-                            Box(Modifier.size(if (surBarre) 22.dp else 14.dp).clip(RoundedCornerShape(50)).background(if (surBarre) Color.White else Couleurs.rouge))
-                        }
+                        Spacer(Modifier.width(20.dp))
+                        Text(temps((d - p).coerceAtLeast(0)), color = Color.White, fontSize = 18.sp)
                     }
-                    Spacer(Modifier.width(20.dp))
-                    Text(temps((d - p).coerceAtLeast(0)), color = Color.White, fontSize = 18.sp)
+                    Spacer(Modifier.height(18.dp))
                 }
-                Spacer(Modifier.height(18.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     BoutonLecteur(if (enPause.value) Icons.Filled.PlayArrow else Icons.Filled.Pause, null, Modifier.focusRequester(frLecture)) {
                         if (lecteur.isPlaying) lecteur.pause() else lecteur.play(); signaler()
                     }
-                    BoutonLecteur(Icons.Filled.Replay10, null) { avancer(-10_000) }
-                    BoutonLecteur(Icons.Filled.Forward10, null) { avancer(10_000) }
+                    if (!enDirect) {
+                        BoutonLecteur(Icons.Filled.Replay10, null) { avancer(-10_000) }
+                        BoutonLecteur(Icons.Filled.Forward10, null) { avancer(10_000) }
+                    } else {
+                        Text("● EN DIRECT", color = Couleurs.rouge, fontSize = 16.sp, fontWeight = FontWeight.Black)
+                    }
                     Spacer(Modifier.width(16.dp))
                     Text(titre.value + if (sousTitre.value.isNotEmpty()) " · ${sousTitre.value}" else "", color = Color.White, fontSize = 20.sp,
                         fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
-                    if (rang + 1 < file.size) BoutonLecteur(Icons.Filled.SkipNext, "Suivant") { finDuFilm() }
-                    if (chapitres.value.size > 1) BoutonLecteur(Icons.AutoMirrored.Filled.List, "Chapitres") { panneauChap.value = true }
-                    BoutonLecteur(Icons.Filled.Subtitles, "Audio et sous-titres") { panneau.value = true }
+                    if (!enDirect && rang + 1 < file.size) BoutonLecteur(Icons.Filled.SkipNext, "Suivant") { finDuFilm() }
+                    if (!enDirect && chapitres.value.size > 1) BoutonLecteur(Icons.AutoMirrored.Filled.List, "Chapitres") { panneauChap.value = true }
+                    if (!enDirect) BoutonLecteur(Icons.Filled.Subtitles, "Audio et sous-titres") { panneau.value = true }
                     BoutonLecteur(Icons.Filled.Info, if (infos.value) "Masquer les infos" else "Infos") { basculerInfos() }
                 }
             }
@@ -570,7 +605,7 @@ class LecteurActivity : ComponentActivity() {
         LaunchedEffect(focusVoulu.value, barre.value) {
             if (!barre.value) return@LaunchedEffect
             delay(80)
-            runCatching { (if (focusVoulu.value == "barre") frBarre else frLecture).requestFocus() }
+            runCatching { (if (!enDirect && focusVoulu.value == "barre") frBarre else frLecture).requestFocus() }
         }
     }
 
