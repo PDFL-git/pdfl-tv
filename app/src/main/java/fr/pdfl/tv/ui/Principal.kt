@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -87,6 +88,8 @@ import fr.pdfl.tv.App
 import fr.pdfl.tv.data.ErreurServeur
 import fr.pdfl.tv.data.Notes
 import fr.pdfl.tv.data.Rangee as RangeeDonnees
+import fr.pdfl.tv.data.ChaineDirect
+import fr.pdfl.tv.data.Direct
 import fr.pdfl.tv.data.Vignette
 import kotlinx.coroutines.delay
 
@@ -155,6 +158,17 @@ fun EcranPrincipal(pile: Pile, ongletDepart: Onglet) {
         Box(Modifier.fillMaxSize().padding(start = 72.dp)) {
             when (onglet) {
                 Onglet.ACCUEIL -> androidx.compose.runtime.key(fr.pdfl.tv.data.Graine.tour.intValue) { Accueil(ouvrir) }
+                Onglet.DIRECT -> {
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    EcranDirect { chaine ->
+                        memoriserEcrans()
+                        ctx.startActivity(android.content.Intent(ctx, fr.pdfl.tv.player.LecteurActivity::class.java).apply {
+                            putExtra("direct_url", chaine.url)
+                            putExtra("direct_titre", chaine.nom)
+                            putExtra("direct_groupe", chaine.groupe)
+                        })
+                    }
+                }
                 Onglet.FILMS -> Grille("Films", { App.bib.films() }, ouvrir, alphabet = true)
                 Onglet.SERIES -> Grille("Séries", { App.bib.series() }, ouvrir, alphabet = true)
                 Onglet.MA_LISTE -> Grille("À venir", { App.bib.aVenir() }, ouvrir, vide = { MemoireGrille.vider(); onglet = Onglet.ACCUEIL })
@@ -259,6 +273,7 @@ private fun Menu(actuel: Onglet, ouvert: Boolean, ouvrirMenu: (Boolean) -> Unit,
         Column(Modifier.fillMaxHeight().padding(vertical = 28.dp), verticalArrangement = Arrangement.Center) {
             ElementMenu(Icons.Filled.Search, "Recherche", actuel == Onglet.RECHERCHE, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.RECHERCHE)).onFocusChanged { enHautMenu = it.isFocused }) { choisir(Onglet.RECHERCHE) }
             ElementMenu(Icons.Filled.Home, "Accueil", actuel == Onglet.ACCUEIL, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.ACCUEIL))) { choisir(Onglet.ACCUEIL) }
+            ElementMenu(Icons.Filled.LiveTv, "Direct", actuel == Onglet.DIRECT, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.DIRECT))) { choisir(Onglet.DIRECT) }
             ElementMenu(Icons.Filled.Movie, "Films", actuel == Onglet.FILMS, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.FILMS))) { choisir(Onglet.FILMS) }
             ElementMenu(Icons.Filled.Tv, "Séries", actuel == Onglet.SERIES, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.SERIES))) { choisir(Onglet.SERIES) }
             ElementMenu(Icons.Filled.MusicNote, "Concerts", actuel == Onglet.CONCERTS, ouvert, modifier = Modifier.focusRequester(cibles.getValue(Onglet.CONCERTS))) { choisir(Onglet.CONCERTS) }
@@ -702,4 +717,64 @@ private fun Recherche(ouvrir: (Vignette) -> Unit) {
         }
     }
     LaunchedEffect(Unit) { delay(150); runCatching { fr.requestFocus() } }
+}
+
+// ---------------- direct (Dispatcharr) ----------------
+@Composable
+private fun EcranDirect(lancer: (ChaineDirect) -> Unit) {
+    var chaines by remember { mutableStateOf<List<ChaineDirect>?>(null) }
+    var erreur by remember { mutableStateOf("") }
+    val premier = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        runCatching { Direct.chargerChaines(App.serveur.http) }
+            .onSuccess { chaines = it }
+            .onFailure { erreur = it.message ?: "Erreur Dispatcharr" }
+    }
+    LaunchedEffect(chaines?.isNotEmpty()) {
+        if (!chaines.isNullOrEmpty()) { delay(150); runCatching { premier.requestFocus() } }
+    }
+
+    Column(Modifier.fillMaxSize().padding(top = 28.dp)) {
+        Text("Direct", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 28.dp, bottom = 12.dp))
+        val liste = chaines
+        when {
+            erreur.isNotEmpty() -> Text("Impossible de charger Dispatcharr : $erreur", color = Couleurs.gris, modifier = Modifier.padding(48.dp))
+            liste == null -> Text("Chargement des chaînes…", color = Couleurs.gris, modifier = Modifier.padding(48.dp))
+            liste.isEmpty() -> Text("Aucune chaîne trouvée sur Dispatcharr.", color = Couleurs.gris, modifier = Modifier.padding(48.dp))
+            else -> DefilementNetflix(0.1f) {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(COLONNES),
+                    contentPadding = PaddingValues(horizontal = 28.dp, vertical = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                ) {
+                    itemsIndexed(liste, key = { _, c -> "${c.numero}-${c.id}" }) { i, c ->
+                        val src = remember { MutableInteractionSource() }
+                        val focus by src.collectIsFocusedAsState()
+                        Column(
+                            (if (i == 0) Modifier.focusRequester(premier) else Modifier)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (focus) Color.White else Color(0xFF1C1C1E))
+                                .clickable(interactionSource = src, indication = null) { lancer(c) }
+                                .padding(14.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            if (c.logo != null) {
+                                AsyncImage(c.logo, c.nom, contentScale = ContentScale.Fit, modifier = Modifier.height(64.dp).fillMaxWidth())
+                            } else {
+                                Box(Modifier.height(64.dp), contentAlignment = Alignment.Center) {
+                                    Text("${c.numero}", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = if (focus) Color.Black else Couleurs.violet)
+                                }
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Text(c.nom, color = if (focus) Color.Black else Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(c.groupe, color = if (focus) Color.DarkGray else Couleurs.gris, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
