@@ -379,6 +379,7 @@ private fun EcranDirect() {
     var chaines by remember { mutableStateOf<List<ChaineDirect>?>(null) }
     var erreur by remember { mutableStateOf("") }
     var essai by remember { mutableStateOf(0) }
+    var categorieActive by remember { mutableStateOf("Tout") }
 
     LaunchedEffect(essai) {
         erreur = ""
@@ -386,6 +387,17 @@ private fun EcranDirect() {
         runCatching { Direct.chargerChaines(App.serveur) }
             .onSuccess { chaines = it }
             .onFailure { erreur = it.message ?: "Erreur Dispatcharr" }
+    }
+
+    val categories = remember(chaines) {
+        val base = chaines.orEmpty()
+        val ordonnees = listOf("Tout", "France", "Sports", "Infos", "Divertissement", "Cinéma & Séries", "Musique", "Jeunesse", "Autres")
+        ordonnees.filter { cat -> cat == "Tout" || base.any { it.categorie == cat } }
+    }
+
+    val affiches = remember(chaines, categorieActive) {
+        val base = chaines.orEmpty()
+        if (categorieActive == "Tout") base else base.filter { it.categorie == categorieActive }
     }
 
     val liste = chaines
@@ -398,42 +410,63 @@ private fun EcranDirect() {
         liste == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(color = Couleurs.rose)
         }
-        liste.isEmpty() -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Aucune chaîne trouvée.", color = Color.White)
+        affiches.isEmpty() -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Aucune chaîne dans cette catégorie.", color = Color.White)
             Spacer(Modifier.height(16.dp))
-            Button(onClick = { essai++ }, colors = ButtonDefaults.buttonColors(containerColor = Couleurs.rose)) { Text("Réessayer") }
+            Button(onClick = { categorieActive = "Tout" }, colors = ButtonDefaults.buttonColors(containerColor = Couleurs.rose)) { Text("Voir tout") }
         }
-        else -> LazyVerticalGrid(
-            columns = GridCells.Fixed(3),
-            contentPadding = PaddingValues(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            itemsIndexed(liste, key = { _, c -> "${c.numero}-${c.id}" }) { _, c ->
-                Column(
-                    Modifier.clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFF18181B))
-                        .clickable {
-                            ctx.startActivity(android.content.Intent(ctx, fr.pdfl.mobile.player.LecteurActivity::class.java).apply {
-                                putExtra("direct_url", c.url)
-                                putExtra("direct_titre", c.nom)
-                                putExtra("direct_groupe", c.groupe)
-                            })
+        else -> Column(Modifier.fillMaxSize()) {
+            androidx.compose.foundation.lazy.LazyRow(
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(categories, key = { it }) { cat ->
+                    val actif = cat == categorieActive
+                    FilterChip(
+                        selected = actif,
+                        onClick = { categorieActive = cat },
+                        label = { Text(cat, fontSize = 12.sp, maxLines = 1) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Couleurs.rose,
+                            selectedLabelColor = Color.White,
+                            containerColor = Color(0xFF1C1C20),
+                            labelColor = Couleurs.gris,
+                        ),
+                    )
+                }
+            }
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(3),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                itemsIndexed(affiches, key = { _, c -> "${c.numero}-${c.id}" }) { _, c ->
+                    Column(
+                        Modifier.clip(RoundedCornerShape(8.dp))
+                            .background(Color(0xFF18181B))
+                            .clickable {
+                                ctx.startActivity(android.content.Intent(ctx, fr.pdfl.mobile.player.LecteurActivity::class.java).apply {
+                                    putExtra("direct_url", c.url)
+                                    putExtra("direct_titre", c.nom)
+                                    putExtra("direct_groupe", c.groupe)
+                                })
+                            }
+                            .padding(10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        if (c.logo != null) {
+                            AsyncImage(c.logo, c.nom, contentScale = ContentScale.Fit, modifier = Modifier.height(48.dp).fillMaxWidth())
+                        } else {
+                            Box(Modifier.height(48.dp), contentAlignment = Alignment.Center) {
+                                Text("${c.numero}", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Couleurs.violet)
+                            }
                         }
-                        .padding(10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    if (c.logo != null) {
-                        AsyncImage(c.logo, c.nom, contentScale = ContentScale.Fit, modifier = Modifier.height(48.dp).fillMaxWidth())
-                    } else {
-                        Box(Modifier.height(48.dp), contentAlignment = Alignment.Center) {
-                            Text("${c.numero}", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Couleurs.violet)
-                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text("${c.numero}. ${c.nom}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(c.categorie, color = Couleurs.gris, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    Spacer(Modifier.height(6.dp))
-                    Text(c.nom, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(c.groupe, color = Couleurs.gris, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
