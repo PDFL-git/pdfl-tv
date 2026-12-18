@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+<title>PDFL TV</title>
+<style>
+:root{--fond:#0f0f12;--carte:#1b1b21;--rose:#ff1493;--gris:#a1a1aa}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#2a1238 0%,var(--fond) 60%);color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:40px 16px}
+main{width:100%;max-width:560px}
+h1{margin:0;text-align:center;font-size:56px;font-weight:900;letter-spacing:1px;background:linear-gradient(90deg,#c084fc,#f472b6,#ff1493);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sous{color:var(--gris);text-align:center;margin:6px 0 30px}
+h2{font-size:17px;margin:30px 0 12px;color:#e4e4e7}
+.applis{display:grid;gap:12px}
+a.appli{display:flex;align-items:center;gap:16px;text-decoration:none;color:#fff;background:var(--carte);border:1px solid #2e2e38;border-radius:14px;padding:16px 18px;transition:border-color .15s,transform .15s}
+a.appli:hover,a.appli:focus{border-color:var(--rose);transform:translateY(-1px);outline:none}
+.ico{font-size:30px;width:44px;text-align:center}.nom{font-weight:700;font-size:18px}.info{color:var(--gris);font-size:14px;margin-top:2px}
+details{background:var(--carte);border:1px solid #2e2e38;border-radius:12px;padding:12px 16px;margin-top:10px}
+summary{cursor:pointer;font-weight:600}
+details p,details li{color:#d4d4d8;line-height:1.55;font-size:15px}
+.etape{display:flex;gap:12px;align-items:flex-start;background:var(--carte);border:1px solid #2e2e38;border-radius:12px;padding:14px 16px;color:#d4d4d8;line-height:1.5}
+.etape b.n{background:var(--rose);color:#fff;border-radius:999px;min-width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:14px}
+.pied{color:#71717a;font-size:13px;text-align:center;margin-top:34px}
+</style></head><body><main>
+<h1>PDFL TV</h1>
+<p class="sous">Films, séries, sport et chaînes en direct, à la maison comme dehors.</p>
+
+<h2>1. Télécharge l'appli</h2>
+<div class="applis">
+  <a class="appli" href="https://github.com/PDFL-git/pdfl-tv/releases/latest/download/pdfl-tv.apk">
+    <span class="ico">📺</span><span><div class="nom">Android TV (Shield, Google TV…)</div><div class="info">pdfl-tv.apk</div></span></a>
+  <a class="appli" id="mobile" href="https://github.com/PDFL-git/pdfl-tv/releases">
+    <span class="ico">📱</span><span><div class="nom">Téléphone Android</div><div class="info" id="mobile-info">pdfl-tv-mobile.apk</div></span></a>
+  <a class="appli" id="pc" href="https://github.com/PDFL-git/pdfl-tv/releases">
+    <span class="ico">💻</span><span><div class="nom">PC Windows</div><div class="info" id="pc-info">pdfl-tv-pc-setup.exe</div></span></a>
+</div>
+
+<h2>2. Installe-la</h2>
+<details><summary>📺 Sur une TV Android (Shield, Google TV)</summary>
+  <ol><li>Sur la TV, installe l'appli <b>Downloader</b> depuis le Play Store.</li>
+  <li>Dans Downloader, tape l'adresse de cette page et choisis <b>Android TV</b>.</li>
+  <li>Autorise Downloader à installer des applis quand la TV le demande, puis <b>Installer</b>.</li></ol></details>
+<details><summary>📱 Sur un téléphone Android</summary>
+  <ol><li>Touche <b>Téléphone Android</b> ci-dessus, puis ouvre le fichier téléchargé.</li>
+  <li>Si le téléphone le demande, autorise ton navigateur à <b>installer des applis inconnues</b>, puis <b>Installer</b>.</li></ol></details>
+<details><summary>💻 Sur un PC Windows</summary>
+  <ol><li>Clique sur <b>PC Windows</b> ci-dessus et lance le fichier téléchargé.</li>
+  <li>Si Windows affiche « Windows a protégé votre ordinateur », clique sur <b>Informations complémentaires</b> puis <b>Exécuter quand même</b>.</li></ol></details>
+
+<h2>3. Connecte-toi</h2>
+<div class="etape"><b class="n">✓</b><span>Ouvre l'appli et tape l'<b>identifiant</b> et le <b>mot de passe de ta famille</b>
+(ceux qu'on t'a donnés). C'est tout : l'appli trouve le serveur toute seule, chez toi comme ailleurs, et se met à jour toute seule.</span></div>
+
+<p class="pied">Une question ? Demande à la personne qui t'a donné ce lien.</p>
+</main>
+<script>
+  // dernières versions téléphone (mob-0.N) et PC (pc-0.N) : jamais « latest » (réservé à la TV)
+  Promise.all([1, 2].map((p) => fetch("https://api.github.com/repos/PDFL-git/pdfl-tv/releases?per_page=100&page=" + p).then((r) => r.json()).catch(() => [])))
+    .then((ps) => [].concat(...ps.filter(Array.isArray))).then((l) => {
+      const num = (t) => +((/(\d+)$/.exec(t) || [0, 0])[1]);
+      for (const [pre, id] of [["mob-", "mobile"], ["pc-", "pc"]]) {
+        const v = l.filter((x) => x.tag_name.startsWith(pre)).sort((a, b) => num(b.tag_name) - num(a.tag_name))[0];
+        const f = v && v.assets.find((a) => /\.(apk|exe)$/.test(a.name));
+        if (f) { document.getElementById(id).href = f.browser_download_url;
+                 document.getElementById(id + "-info").textContent = f.name + " · version 0." + num(v.tag_name); }
+      }
+    }).catch(() => {});
+</script>
+</body></html>
