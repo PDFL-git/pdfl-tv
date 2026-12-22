@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://raw.githubusercontent.com https://api.github.com; img-src data:; base-uri 'none'; form-action 'none'">
+<title>PDFL</title>
+<style>
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#2a1238 0%,#0f0f12 60%);color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:32px 20px;box-sizing:border-box}
+main{width:100%;max-width:440px}
+h1{margin:0 0 4px;font-size:38px;font-weight:900;background:linear-gradient(90deg,#c084fc,#f472b6,#ff1493);-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font-size:15px;margin:26px 0 8px;color:#e4e4e7}
+p,li{color:#a1a1aa;line-height:1.5}
+input{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:12px;border-radius:10px;border:1px solid #2e2e38;background:#1b1b21;color:#fff}
+button,a.b{display:block;width:100%;box-sizing:border-box;margin-top:12px;font:inherit;font-weight:700;border:0;border-radius:10px;padding:13px;cursor:pointer;color:#fff;background:#ff1493;text-align:center;text-decoration:none}
+.s{background:#2e2e38!important}
+.err{color:#f87171;margin-top:12px}.ok{color:#4ade80}
+.carte{background:#17171c;border:1px solid #26262e;border-radius:14px;padding:14px 16px;margin-top:14px}
+details{margin-top:8px}summary{cursor:pointer;color:#e4e4e7}
+small{color:#71717a}
+</style></head><body><main>
+<h1>PDFL</h1>
+<div id="verrou">
+  <p>Page privée.</p>
+  <input id="phrase" type="password" placeholder="Phrase secrète" autocomplete="current-password">
+  <button id="ouvrir">Ouvrir</button>
+  <div class="err" id="err"></div>
+</div>
+<div id="contenu" hidden>
+  <p id="etat"></p>
+  <div id="portes"></div>
+  <h2>Certificat PDFL (une seule fois par appareil)</h2>
+  <p>Tant qu'il n'est pas installé, le navigateur affiche un avertissement sur PDFL Admin.</p>
+  <button class="s" id="ca">Télécharger le certificat PDFL</button>
+  <p id="caok"></p>
+  <details><summary>Android</summary><ol><li>Paramètres → Sécurité → Plus de paramètres → Chiffrement et identifiants → Installer un certificat → Certificat CA.</li><li>Choisir <b>autorite-pdfl.crt</b> dans Téléchargements.</li></ol></details>
+  <details><summary>Windows</summary><ol><li>Double-cliquer sur <b>autorite-pdfl.crt</b> → Installer le certificat.</li><li>Utilisateur actuel → Placer tous les certificats dans le magasin suivant → <b>Autorités de certification racines de confiance</b>.</li><li>Fermer et rouvrir le navigateur.</li></ol></details>
+  <details><summary>iPhone / iPad</summary><ol><li>Ouvrir le fichier téléchargé → Réglages → Profil téléchargé → Installer.</li><li>Réglages → Général → Informations → Réglages des certificats → activer <b>Autorité PDFL</b>.</li></ol></details>
+  <button class="s" id="fermer">Verrouiller</button>
+</div>
+<script>
+'use strict';
+const DEPOT = 'PDFL-git/pdfl-tv', BRANCHE = 'porte';
+const $ = (i) => document.getElementById(i);
+const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+let pem = null;
+
+async function lire() {
+  const sources = [
+    `https://raw.githubusercontent.com/${DEPOT}/${BRANCHE}/porte.json?t=${Date.now()}`,
+    `https://api.github.com/repos/${DEPOT}/contents/porte.json?ref=${BRANCHE}`,
+  ];
+  for (const u of sources) {
+    try {
+      const r = await fetch(u, { cache: 'no-store', headers: u.includes('api.github') ? { Accept: 'application/vnd.github.raw+json' } : {} });
+      if (r.ok) return await r.json();
+    } catch (e) { /* source suivante */ }
+  }
+  throw new Error('adresse introuvable pour le moment, réessaie dans une minute');
+}
+async function dechiffrer(o, phrase) {
+  if (!o.perso) throw new Error('pas encore de page perso publiée');
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(phrase), 'PBKDF2', false, ['deriveKey']);
+  const cle = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(o.perso.sel), iterations: o.perso.iter, hash: 'SHA-256' },
+    base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  try {
+    const d = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(o.perso.iv) }, cle, b64(o.perso.d));
+    return JSON.parse(new TextDecoder().decode(d));
+  } catch (e) { throw new Error('phrase incorrecte'); }
+}
+async function empreinte(p) {
+  const der = b64(p.replace(/-----[^-]+-----/g, '').replace(/\s/g, ''));
+  return hex(await crypto.subtle.digest('SHA-256', der));
+}
+function lien(texte, url, secondaire) {
+  const a = document.createElement('a'); a.className = 'b' + (secondaire ? ' s' : ''); a.textContent = texte; a.href = url; a.rel = 'noopener noreferrer'; return a;
+}
+async function ouvrir() {
+  $('err').textContent = ''; $('ouvrir').disabled = true; $('ouvrir').textContent = 'Ouverture…';
+  try {
+    const o = await lire();
+    const c = await dechiffrer(o, $('phrase').value);
+    $('phrase').value = '';
+    pem = o.ca && (await empreinte(o.ca)) === c.ca ? o.ca : null;
+    const min = Math.round((Date.now() - c.maj) / 60000);
+    $('etat').textContent = 'Adresse mise à jour ' + (min < 2 ? 'à l\'instant' : min < 120 ? `il y a ${min} min` : `il y a ${Math.round(min / 60)} h`) + '.';
+    const box = $('portes'); box.textContent = '';
+    c.portes.forEach((p, i) => {
+      const d = document.createElement('div'); d.className = 'carte';
+      const t = document.createElement('div'); t.textContent = c.portes.length > 1 ? `Accès ${i + 1}` : 'Accès par Proton'; t.style.fontWeight = '700';
+      const base = `https://${p.ip}:${p.port}`;
+      d.append(t, lien('PDFL Admin', base + '/_admin/'));
+      box.append(d);
+    });
+    $('caok').innerHTML = pem ? '<span class="ok">✔ Certificat vérifié (empreinte chiffrée identique).</span>' : '<span class="err">Certificat absent ou différent : ne pas l\'installer.</span>';
+    $('ca').disabled = !pem;
+    $('verrou').hidden = true; $('contenu').hidden = false;
+  } catch (e) { $('err').textContent = e.message; }
+  $('ouvrir').disabled = false; $('ouvrir').textContent = 'Ouvrir';
+}
+try { localStorage.removeItem('pdfl_perso_phrase'); } catch (e) { /* rien */ }   // efface une phrase retenue par l'essai du 18/12
+$('ouvrir').onclick = ouvrir;
+$('phrase').onkeydown = (e) => { if (e.key === 'Enter') ouvrir(); };
+$('ca').onclick = () => {
+  if (!pem) return;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([pem], { type: 'application/x-x509-ca-cert' }));
+  a.download = 'autorite-pdfl.crt'; document.body.append(a); a.click(); a.remove();
+};
+$('fermer').onclick = () => { $('portes').textContent = ''; pem = null; $('contenu').hidden = true; $('verrou').hidden = false; };
+</script>
+</main></body></html>
